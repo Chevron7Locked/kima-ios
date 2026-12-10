@@ -174,14 +174,7 @@ struct HistorySection: View {
         guard !retryingIds.contains(id) else { return }
         retryingIds.insert(id)
         defer { retryingIds.remove(id) }
-        do {
-            _ = try await env.client.retryDownload(id: id)
-            // Job moved to active queue — remove from history view
-            history.removeAll { $0.id == id }
-            toast.show("download restarted", style: .success)
-        } catch {
-            toast.show(AcquirePermission.failureMessage(error, fallback: "couldn't retry. try again."), style: .error)
-        }
+        await env.activity.retry(id: id, client: env.client, toast: toast)
     }
 }
 

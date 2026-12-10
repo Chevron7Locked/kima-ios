@@ -10,6 +10,26 @@ private struct NotificationSuccessResponse: Decodable {
     let success: Bool?
 }
 
+/// POST /notifications/downloads/:id/retry reply. `{success:true, newJobId}` is a retry the server took on (it can also
+/// carry `deduplicated`, or `alreadyInLibrary` / `alreadyQueued` with no job: ticket 36). A retry that could not
+/// start answers `{success:false, newJobId, error}` (200 from the album path; other paths refuse with a 4xx/5xx whose
+/// body has this shape too: see `init(failureBody:)`). Every field is optional so a thinner reply still decodes.
+struct DownloadRetryReply: Decodable, Equatable {
+    let success: Bool?
+    let newJobId: String?
+    let error: String?
+
+    /// A reply that omits `success` is a start, as before.
+    var started: Bool { success ?? true }
+
+    /// The reply inside a refused retry's body (`APIError.http`), or nil when the body is not one JSON object.
+    init?(failureBody body: String?) {
+        guard let data = body?.data(using: .utf8),
+              let reply = try? JSONDecoder().decode(DownloadRetryReply.self, from: data) else { return nil }
+        self = reply
+    }
+}
+
 // MARK: - KimaAPIClient extension
 
 extension KimaAPIClient {
@@ -69,10 +89,10 @@ extension KimaAPIClient {
         try await postSuccess("/notifications/downloads/clear-all")
     }
 
-    /// POST /api/notifications/downloads/:id/retry — requeue a failed download job.
-    @discardableResult
-    func retryDownload(id: String) async throws -> Bool {
-        try await postSuccess("/notifications/downloads/\(id)/retry")
+    /// POST /api/notifications/downloads/:id/retry — requeue a failed download job. A 200 can still be a retry that
+    /// did not start (`success == false`); any non-2xx (400, 403, 404, 409, 429, 500) throws with its body.
+    func retryDownload(id: String) async throws -> DownloadRetryReply {
+        try await post("/notifications/downloads/\(id)/retry", body: [:], authed: true)
     }
 
     // MARK: Imports
@@ -91,7 +111,7 @@ extension KimaAPIClient {
     // MARK: Private helpers
 
     /// POST to `path` with an empty body; returns `success` (defaults to `true` when absent).
-    /// Routes 8 mark/clear/retry/cancel endpoints that differ only in path through one impl.
+    /// Routes the mark/clear/cancel endpoints that differ only in path through one impl.
     private func postSuccess(_ path: String) async throws -> Bool {
         let r: NotificationSuccessResponse = try await post(path, body: [:], authed: true)
         return r.success ?? true

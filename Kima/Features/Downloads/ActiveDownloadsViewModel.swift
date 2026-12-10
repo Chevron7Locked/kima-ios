@@ -95,22 +95,24 @@ final class ActiveDownloadsViewModel {
 
     // MARK: - Cancel actions
 
-    /// DELETE /api/downloads/:id — cancels a single job and removes it from the local list.
+    /// DELETE /api/downloads/:id — cancels a single job, then re-reads the active list. A 200 is not
+    /// proof the row is gone: when Lidarr still holds the album the server answers `deleted:false`,
+    /// keeps the row, and drops it once Lidarr lets go (web parity: refetch after the delete).
     func cancelDownload(id: String, client: KimaAPIClient, toast: ToastCenter) async {
         guard !cancellingIds.contains(id) else { return }
         cancellingIds.insert(id)
         defer { cancellingIds.remove(id) }
         do {
             try await client.deleteDownload(id: id)
-            downloads.removeAll { $0.id == id }
         } catch {
             toast.show("couldn't cancel the download", style: .error)
-            // Reconcile with server — the job's true state is now uncertain.
-            await fetch(client: client, showSpinner: false)
         }
+        // Success or failure, the server decides: a held row stays, a failed cancel's state is uncertain.
+        await fetch(client: client, showSpinner: false)
     }
 
-    /// Cancels every active download in parallel.
+    /// Cancels every active download in parallel, then re-reads the active list: a row Lidarr
+    /// still holds stays, and comes off once Lidarr lets go.
     func cancelAll(client: KimaAPIClient, toast: ToastCenter) async {
         // Capture the exact set being cancelled up front so it can't drift if the poll
         // loop mutates `downloads` mid-operation.
@@ -125,14 +127,11 @@ final class ActiveDownloadsViewModel {
                 }
                 try await group.waitForAll()
             }
-            // Remove only the jobs we actually cancelled — preserve any that arrived
-            // since `ids` was captured.
-            downloads.removeAll { ids.contains($0.id) }
         } catch {
-            // Partial failure — refresh from server for accuracy.
-            await fetch(client: client, showSpinner: false)
             toast.show("couldn't cancel some downloads", style: .error)
         }
+        // Success or partial failure, the server decides which rows remain.
+        await fetch(client: client, showSpinner: false)
     }
 
     // MARK: - Dismiss failed

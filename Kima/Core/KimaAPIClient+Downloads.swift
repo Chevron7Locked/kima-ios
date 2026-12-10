@@ -126,7 +126,9 @@ extension KimaAPIClient {
 
     /// DELETE /api/downloads/:id — cancel and remove a download job.
     ///
-    /// Idempotent: the server returns success even if the job was already absent.
+    /// Idempotent: the server returns success even if the job was already absent. A 200 does not mean
+    /// the row is gone: `{"success":true,"deleted":false}` is a download Lidarr still holds (or a
+    /// repeat delete). The body is not read; callers re-read the active list.
     func deleteDownload(id: String) async throws {
         try await deleteChecked("/downloads/\(id)", authed: true)
     }

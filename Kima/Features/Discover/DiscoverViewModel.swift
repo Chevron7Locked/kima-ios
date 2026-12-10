@@ -5,6 +5,8 @@ import Observation
 // Live `discover:*` events reload the screen while a build runs (DiscoverView). Events sent while the
 // live connection is down are lost, so a slow batch-status poll backs them up; after 5 minutes it
 // stops watching, refetches, and says the build is still running.
+// A generation that has not made its week yet sends no events: batch-status says `generating` for it,
+// and that is read every 10 s (web `useDiscoverData`: running week 30 s, generation 10 s).
 
 @MainActor
 @Observable
@@ -15,7 +17,8 @@ final class DiscoverViewModel {
     var playlistPhase: LoadPhase<DiscoverPlaylist> = .loading
     var batchStatus: DiscoverBatchStatus?
 
-    /// True while a generation batch is in flight (pending or active on server).
+    /// True while a generation is under way: asked for here and not yet answered, a week running on
+    /// the server (`active`), or a generation job the server says is waiting or running (`generating`).
     var isGenerating: Bool = false
 
     /// True while the retry-unavailable request is in flight.
@@ -30,10 +33,16 @@ final class DiscoverViewModel {
     private var pollTask: Task<Void, Never>?
     private var pollStart: Date?
     private let pollInterval: Duration
+    private let generationPollInterval: Duration
     private let pollTimeout: TimeInterval
 
-    init(pollInterval: Duration = .seconds(20), pollTimeout: TimeInterval = 300) {
+    init(
+        pollInterval: Duration = .seconds(20),
+        generationPollInterval: Duration = .seconds(10),
+        pollTimeout: TimeInterval = 300
+    ) {
         self.pollInterval = pollInterval
+        self.generationPollInterval = generationPollInterval
         self.pollTimeout = pollTimeout
     }
 
@@ -64,7 +73,7 @@ final class DiscoverViewModel {
     func load(using client: KimaAPIClient) async {
         if case .loaded = playlistPhase {} else { playlistPhase = .loading }
         async let playlistFetch: Void = fetchPlaylist(client)
-        async let batchFetch: Void   = syncBatchStatus(client, endsWhenIdle: true)
+        async let batchFetch = syncBatchStatus(client, endsWhenIdle: true)
         _ = await (playlistFetch, batchFetch)
     }
 
@@ -79,7 +88,14 @@ final class DiscoverViewModel {
         isGenerating = true
         do {
             try await client.generateDiscoverWeekly()
-            await syncBatchStatus(client)
+            let status = await syncBatchStatus(client)
+            // The first read after the server took the request says whether it is generating, so the
+            // local pending ends there. A server before 1.13.1 sends no `generating`: an idle read proves
+            // nothing, and the poll decides.
+            if let status, status.isIdle {
+                isGenerating = false
+                return true
+            }
             startPolling(client)
             return true
         } catch {
@@ -101,10 +117,7 @@ final class DiscoverViewModel {
             return false   // keep showing generating; caller toasts the failure
         }
         stopPolling()
-        batchStatus = DiscoverBatchStatus(
-            active: false, status: nil, batchId: nil,
-            progress: nil, completed: nil, failed: nil, total: nil
-        )
+        batchStatus = .idle
         isGenerating = false
         return true
     }
@@ -174,26 +187,36 @@ final class DiscoverViewModel {
 
     /// `endsWhenIdle`: a reload (first load, pull, a live event) that finds no batch running ends
     /// the "building" state at once. Not after starting a build, which may not show as running yet.
-    private func syncBatchStatus(_ client: KimaAPIClient, endsWhenIdle: Bool = false) async {
+    @discardableResult
+    private func syncBatchStatus(_ client: KimaAPIClient, endsWhenIdle: Bool = false) async -> DiscoverBatchStatus? {
         do {
             let status = try await client.getDiscoverBatchStatus()
             batchStatus = status
-            if status.active {
+            if status.isBuilding {
                 isGenerating = true
                 if pollTask == nil { startPolling(client) }
             } else if endsWhenIdle, isGenerating {
                 stopPolling()
                 isGenerating = false
             }
-        } catch { /* non-fatal */ }
+            return status
+        } catch {
+            return nil   // non-fatal
+        }
+    }
+
+    /// How long until the next read: a generation with no week yet sends no events, so it is read sooner.
+    /// Read once per loop, before the sleep; a status that changes during it takes effect one read later.
+    private var readInterval: Duration {
+        batchStatus?.isQueued == true ? generationPollInterval : pollInterval
     }
 
     private func startPolling(_ client: KimaAPIClient) {
         stopPolling()
         pollStart = Date()
-        let interval = pollInterval
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
+                guard let interval = await self?.readInterval else { return }
                 try? await Task.sleep(for: interval)
                 guard let self, !Task.isCancelled else { return }
                 if await self.tick(client) { return }
@@ -214,7 +237,7 @@ final class DiscoverViewModel {
         do {
             let status = try await client.getDiscoverBatchStatus()
             batchStatus = status
-            if !status.active {
+            if !status.isBuilding {
                 endPolling()
                 isGenerating = false
                 await fetchPlaylist(client)

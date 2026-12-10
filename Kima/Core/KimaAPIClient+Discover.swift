@@ -112,6 +112,25 @@ struct DiscoverBatchStatus: Codable, Sendable {
     let completed: Int?
     let failed: Int?
     let total: Int?
+    /// True while the person's generation job is waiting, running or waiting to retry, before its week
+    /// runs; false once it finished, failed for good or was cancelled. Absent on a reply with a running
+    /// week and on a server before 1.13.1.
+    let generating: Bool?
+
+    /// A week is running, or a generation is on its way to making one.
+    var isBuilding: Bool { active || generating == true }
+
+    /// A generation job waiting or running with no week yet. Not on a reply from a server before 1.13.1.
+    var isQueued: Bool { !active && generating == true }
+
+    /// The server says nothing is running or queued. A reply with no `generating` key is not this: it
+    /// proves nothing about a generation just asked for.
+    var isIdle: Bool { !active && generating == false }
+
+    static let idle = DiscoverBatchStatus(
+        active: false, status: nil, batchId: nil,
+        progress: nil, completed: nil, failed: nil, total: nil, generating: false
+    )
 }
 
 // MARK: - Private response envelopes

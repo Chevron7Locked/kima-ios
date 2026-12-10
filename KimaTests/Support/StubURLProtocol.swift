@@ -102,6 +102,14 @@ extension KimaAPIClient {
     }
 }
 
+extension KimaAPIClient {
+    /// A client whose every request fails at the connection level (`FailingURLProtocol`): no HTTP status.
+    static func offline(baseURL: URL = URL(string: "https://stub.test")!) -> KimaAPIClient {
+        KimaAPIClient(server: KimaServer(baseURL: baseURL), credential: .jwt("test"),
+                      sessions: StubSessionFactory(protocolClasses: [FailingURLProtocol.self]))
+    }
+}
+
 extension PlaybackController {
     /// A controller that never touches the audio session and never syncs the queue.
     @MainActor

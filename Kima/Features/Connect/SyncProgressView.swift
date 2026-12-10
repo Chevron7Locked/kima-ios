@@ -18,8 +18,19 @@ final class SyncProgressViewModel {
     let server: KimaServer
     var phase: Phase = .starting
     private var pollTask: Task<Void, Never>?
+    /// API-client seam: the signed-in client for `server`, nil when the session is gone. Tests hand in a stub.
+    private let makeClient: (KimaServer) -> KimaAPIClient?
+    private let pollInterval: Duration
 
-    init(server: KimaServer) { self.server = server }
+    init(server: KimaServer,
+         pollInterval: Duration = .seconds(2),
+         makeClient: @escaping (KimaServer) -> KimaAPIClient? = { server in
+             KimaCredential.fromKeychain(for: server).map { KimaAPIClient(server: server, credential: $0) }
+         }) {
+        self.server = server
+        self.pollInterval = pollInterval
+        self.makeClient = makeClient
+    }
 
     func start() {
         pollTask?.cancel()
@@ -32,11 +43,10 @@ final class SyncProgressViewModel {
     }
 
     private func run() async {
-        guard let credential = KimaCredential.fromKeychain(for: server) else {
+        guard let client = makeClient(server) else {
             phase = .failed("session expired — go back and sign in again.")
             return
         }
-        let client = KimaAPIClient(server: server, credential: credential)
         do {
             let scan = try await client.libraryScan()
             phase = .scanning(jobId: scan.jobId, progress: 0)
@@ -67,7 +77,7 @@ final class SyncProgressViewModel {
                 // Network blip — keep polling; don't surface transient errors
             }
             ticks += 1
-            try? await Task.sleep(for: .seconds(2))
+            try? await Task.sleep(for: pollInterval)
         }
         // Bounded out (not cancelled): non-destructive — the scan keeps running on the server,
         // so tell the user they can continue rather than hard-failing a still-valid scan.

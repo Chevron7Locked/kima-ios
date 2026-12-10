@@ -65,6 +65,9 @@ struct LibraryScanStatus: Codable {
     }
 
     let result: ScanResult?
+
+    /// What a status read of a job the server no longer knows (404) means: the scan is over.
+    static let ended = LibraryScanStatus(status: "completed", progress: 100, result: nil)
 }
 
 /// `GET /api/library/{albums|artists|tracks}` returns `{ <kind>: [...], total, offset, limit }`.

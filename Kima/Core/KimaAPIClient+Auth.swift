@@ -71,7 +71,15 @@ extension KimaAPIClient {
 
     /// GET /api/library/scan/status/:jobId — poll scan progress until status is
     /// `"completed"` or `"failed"`. Callers should poll on a 2-second interval.
+    /// A 404 reads as completed (`LibraryScanStatus.ended`): since server 1.13.1 it answers both
+    /// for a job that never existed and for a finished one the queue removed as it was read, and
+    /// either way there is nothing left to wait for (web `useScanStatus`). Every other failure
+    /// still throws, so the callers' own failed-poll rules apply. Both pollers read through here.
     func libraryScanStatus(jobId: String) async throws -> LibraryScanStatus {
-        try await get("/library/scan/status/\(jobId)", authed: true)
+        do {
+            return try await get("/library/scan/status/\(jobId)", authed: true)
+        } catch APIError.http(status: 404, _) {
+            return .ended
+        }
     }
 }

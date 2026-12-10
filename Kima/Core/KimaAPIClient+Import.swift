@@ -29,7 +29,7 @@ extension KimaAPIClient {
 
     /// POST /api/spotify/import — start a full import backed by a completed preview.
     ///
-    /// `albumMbidsToDownload`: for each entry in `preview.albumsToDownload` use
+    /// `albumMbidsToDownload`: for each entry in `preview.fetchableAlbums` use
     /// `albumMbid ?? spotifyAlbumId`. Pass `previewJobId` so the server skips re-fetching.
     func startImport(
         spotifyPlaylistId: String,
@@ -131,6 +131,24 @@ struct ImportPreview: Decodable {
     let summary: PreviewSummary
     let albumsToDownload: [AlbumToDownload]
 
+    /// The albums a source can fetch: the ones the import asks for, and the ones the note counts.
+    var fetchableAlbums: [AlbumToDownload] { albumsToDownload.filter(\.canDownload) }
+
+    /// The line under the stats: how many albums will be downloaded, and how many no source can fetch.
+    /// Nil when the preview lists no albums.
+    var downloadNote: String? {
+        let n = fetchableAlbums.count
+        let skipped = albumsToDownload.count - n
+        func albums(_ count: Int) -> String { "\(count) album\(count == 1 ? "" : "s")" }
+        let why = "no MusicBrainz id, needs Soulseek"
+        switch (n, skipped) {
+        case (0, 0): return nil
+        case (_, 0): return "\(albums(n)) will be downloaded — track progress in activity"
+        case (0, _): return "\(albums(skipped)) can't be downloaded (\(why))"
+        default:     return "\(albums(n)) will be downloaded; \(skipped) can't be (\(why)) — track progress in activity"
+        }
+    }
+
     private enum K: String, CodingKey { case playlist, summary, albumsToDownload }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: K.self)
@@ -181,16 +199,22 @@ struct AlbumToDownload: Decodable {
     let albumName: String
     let artistName: String
     let albumMbid: String?
+    /// False when no source can fetch the album (no MusicBrainz match and no Soulseek). Missing on older
+    /// previews, which means downloadable.
+    let downloadable: Bool?
+    /// Web `canDownload`: an album with no `downloadable` mark is downloadable.
+    var canDownload: Bool { downloadable != false }
     /// Identifier to send in `albumMbidsToDownload`. Prefers MusicBrainz MBID; falls back
     /// to Spotify album ID (the server accepts either via `.includes(a.albumMbid || a.spotifyAlbumId)`).
     var downloadId: String { albumMbid ?? spotifyAlbumId }
 
-    private enum K: String, CodingKey { case spotifyAlbumId, albumName, artistName, albumMbid }
+    private enum K: String, CodingKey { case spotifyAlbumId, albumName, artistName, albumMbid, downloadable }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: K.self)
         spotifyAlbumId = (try? c.decode(String.self, forKey: .spotifyAlbumId)) ?? ""
         albumName      = (try? c.decode(String.self, forKey: .albumName))      ?? "unknown album"
         artistName     = (try? c.decode(String.self, forKey: .artistName))     ?? "unknown artist"
         albumMbid      =  try? c.decode(String.self, forKey: .albumMbid)
+        downloadable   =  try? c.decode(Bool.self, forKey: .downloadable)
     }
 }

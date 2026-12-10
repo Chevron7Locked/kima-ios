@@ -95,7 +95,7 @@ final class ImportViewModel {
 
         state = .confirming
         let name = playlistName.trimmingCharacters(in: .whitespaces)
-        let mbids = canAcquire ? preview.albumsToDownload.map(\.downloadId) : []
+        let mbids = canAcquire ? preview.fetchableAlbums.map(\.downloadId) : []
 
         do {
             let r = try await client.startImport(

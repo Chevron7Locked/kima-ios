@@ -179,13 +179,12 @@ struct ImportView: View {
                 Text(AcquirePermission.lockedLabel)
                     .font(KimaType.meta)
                     .foregroundStyle(KimaColor.textMuted)
-            } else if !preview.albumsToDownload.isEmpty {
-                let n = preview.albumsToDownload.count
-                Text("\(n) album\(n == 1 ? "" : "s") will be downloaded — track progress in activity")
+            } else if let note = preview.downloadNote {
+                Text(note)
                     .font(KimaType.meta)
                     .foregroundStyle(KimaColor.textMuted)
                     .tracking(0)
-                    .lineLimit(2)
+                    .lineLimit(3)
             }
         }
     }

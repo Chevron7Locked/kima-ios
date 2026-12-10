@@ -266,7 +266,8 @@ final class SearchViewModel {
 
     /// Fires a Soulseek download. Marks the row "downloading" at once and clears it when the POST
     /// returns or after a 5 s ceiling (the POST can block ~120 s server-side). Success shows up in
-    /// the Downloads/Activity feed; a client-side failure never creates a job, so it is toasted here.
+    /// the Downloads/Activity feed; a client-side failure never creates a job, so it is toasted here, as is a reply
+    /// that started nothing (already in the library, already queued).
     func downloadSoulseek(_ result: SoulseekResult, client: KimaAPIClient, toast: ToastCenter) {
         let key = result.id
         guard !inFlightDownloads.contains(key) else { return }
@@ -275,7 +276,7 @@ final class SearchViewModel {
 
         Task { [weak self] in
             do {
-                try await client.downloadFromSoulseek(
+                let reply = try await client.downloadFromSoulseek(
                     username: result.username,
                     filepath: result.path,
                     filename: result.filename,
@@ -284,6 +285,7 @@ final class SearchViewModel {
                     album:    result.parsedAlbum,
                     title:    result.parsedTitle
                 )
+                if let notice = reply.nothingFetched { toast.show(notice.message, style: .info) }
             } catch {
                 soulseekLog.error("Soulseek download failed: \(error.localizedDescription, privacy: .public)")
                 toast.show(AcquirePermission.failureMessage(error, fallback: "couldn't start download — try again."),

@@ -11,13 +11,15 @@ private struct NotificationSuccessResponse: Decodable {
 }
 
 /// POST /notifications/downloads/:id/retry reply. `{success:true, newJobId}` is a retry the server took on (it can also
-/// carry `deduplicated`, or `alreadyInLibrary` / `alreadyQueued` with no job: ticket 36). A retry that could not
-/// start answers `{success:false, newJobId, error}` (200 from the album path; other paths refuse with a 4xx/5xx whose
-/// body has this shape too: see `init(failureBody:)`). Every field is optional so a thinner reply still decodes.
-struct DownloadRetryReply: Decodable, Equatable {
+/// carry `deduplicated`, or `alreadyInLibrary` / `alreadyQueued` with no job: see `nothingFetched`). A retry that could
+/// not start answers `{success:false, newJobId, error}` (200 from the album path; other paths refuse with a 4xx/5xx
+/// whose body has this shape too: see `init(failureBody:)`). Every field is optional so a thinner reply still decodes.
+struct DownloadRetryReply: Decodable, Equatable, NothingFetchedReply {
     let success: Bool?
     let newJobId: String?
     let error: String?
+    let alreadyInLibrary: Bool?
+    let alreadyQueued: Bool?
 
     /// A reply that omits `success` is a start, as before.
     var started: Bool { success ?? true }

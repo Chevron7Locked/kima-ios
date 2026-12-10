@@ -61,13 +61,15 @@ private struct SoulseekDownloadBody: Encodable, Sendable {
     let title:    String?
 }
 
-/// POST /soulseek/download response. Success shape `{success, filePath, message}`; failure
-/// shape `{success:false, error}` arrives as a non-2xx and is never decoded here — see
-/// `downloadFromSoulseek`, which discards the body entirely.
-private struct SoulseekDownloadResponse: Decodable, Sendable {
-    let success:  Bool?
-    let filePath: String?
-    let message:  String?
+/// POST /soulseek/download reply. A started download answers `{success, filePath, message}`; with nothing started it
+/// answers `{success:true, alreadyInLibrary}` or `{success:true, alreadyQueued}` (see `nothingFetched`). A refusal
+/// `{success:false, error}` arrives as a non-2xx and is thrown, never decoded here. Every field is optional.
+struct SoulseekDownloadReply: Decodable, Sendable, NothingFetchedReply {
+    let success:          Bool?
+    let filePath:         String?
+    let message:          String?
+    let alreadyInLibrary: Bool?
+    let alreadyQueued:    Bool?
 }
 
 // MARK: - KimaAPIClient + Soulseek
@@ -103,8 +105,9 @@ extension KimaAPIClient {
     }
 
     /// POST /api/soulseek/download — starts the real P2P transfer; the server blocks up to ~120s, so this goes over
-    /// the long-timeout session (`postJSONLongTimeout`). The response body is discarded: progress surfaces through the
-    /// Downloads/Activity feed (a `DownloadJob` is created server-side and ticks `env.events.downloadTick`).
+    /// the long-timeout session (`postJSONLongTimeout`). A started download's progress surfaces through the
+    /// Downloads/Activity feed (a `DownloadJob` is created server-side and ticks `env.events.downloadTick`); the reply
+    /// says when nothing started (`nothingFetched`).
     func downloadFromSoulseek(
         username: String,
         filepath: String,
@@ -113,7 +116,7 @@ extension KimaAPIClient {
         artist:   String?,
         album:    String?,
         title:    String?
-    ) async throws {
+    ) async throws -> SoulseekDownloadReply {
         let body = SoulseekDownloadBody(
             username: username,
             filepath: filepath,
@@ -123,7 +126,7 @@ extension KimaAPIClient {
             album:    album,
             title:    title
         )
-        let _: SoulseekDownloadResponse = try await postJSONLongTimeout(
+        return try await postJSONLongTimeout(
             "/soulseek/download",
             body: body,
             authed: true

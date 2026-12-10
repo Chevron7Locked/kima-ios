@@ -88,4 +88,33 @@ final class HistoryRetryTests: XCTestCase {
         XCTAssertTrue(store.history.isEmpty)
         XCTAssertEqual(toast.current?.message, "download restarted")
     }
+
+    // Ticket 36: a 200 that fetched nothing says why, and only "queued by another user" keeps the row.
+
+    func testARetryAlreadyQueuedByAnotherUserKeepsTheRowAndSaysSo() async throws {
+        let (store, toast) = try await runRetry(200, #"{"success":true,"alreadyQueued":true}"#)
+        XCTAssertEqual(store.history.map(\.id), ["job-1"], "the other person's download may still fail")
+        XCTAssertEqual(toast.current?.message, "already queued by another user")
+        XCTAssertEqual(toast.current?.style, .info)
+    }
+
+    func testAReplyBothInTheLibraryAndQueuedSaysTheLibraryFirst() async throws {
+        let (store, toast) = try await runRetry(200, #"{"success":true,"alreadyInLibrary":true,"alreadyQueued":true}"#)
+        XCTAssertTrue(store.history.isEmpty, "the song is already there, so there is nothing left to retry")
+        XCTAssertEqual(toast.current?.message, "already in your library")
+    }
+
+    func testARetryThatFailedIsAFailureEvenWithAFlagSet() async throws {
+        let (store, toast) = try await runRetry(200, #"{"success":false,"alreadyQueued":true,"error":"Lidarr could not be reached"}"#)
+        XCTAssertEqual(store.history.map(\.id), ["job-1"])
+        XCTAssertEqual(toast.current?.message, "lidarr could not be reached")
+        XCTAssertEqual(toast.current?.style, .error)
+    }
+
+    func testARetryAlreadyInTheLibraryRemovesTheRowAndSaysSo() async throws {
+        let (store, toast) = try await runRetry(200, #"{"success":true,"alreadyInLibrary":true}"#)
+        XCTAssertTrue(store.history.isEmpty)
+        XCTAssertEqual(toast.current?.message, "already in your library")
+        XCTAssertEqual(toast.current?.style, .info)
+    }
 }

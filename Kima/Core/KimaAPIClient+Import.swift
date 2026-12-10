@@ -49,11 +49,11 @@ extension KimaAPIClient {
     }
 
     /// POST /api/spotify/import/quick — fire-and-forget import that skips the preview step.
-    /// Returns the import jobId; progress surfaces in Activity via import:progress SSE.
-    func quickImport(url: String, playlistName: String? = nil) async throws -> String {
+    /// Returns the reply: the import jobId (progress surfaces in Activity via import:progress SSE), or a
+    /// refusal the caller must check with `refusal` before following the job.
+    func quickImport(url: String, playlistName: String? = nil) async throws -> StartImportResponse {
         let body = QuickImportBody(url: url, playlistName: playlistName)
-        let r: QuickImportResponse = try await postJSON("/spotify/import/quick", body: body, authed: true)
-        return r.jobId
+        return try await postJSON("/spotify/import/quick", body: body, authed: true)
     }
 
 }
@@ -62,7 +62,6 @@ extension KimaAPIClient {
 
 private struct PreviewStartBody: Encodable { let url: String }
 private struct PreviewStartResponse: Decodable { let jobId: String }
-private struct QuickImportResponse: Decodable { let jobId: String }
 
 // Zod schema uses .optional() (not .nullish()), so nil optional fields must be *omitted*
 // from the JSON body — null would fail validation. Custom encode(to:) uses encodeIfPresent.
@@ -101,10 +100,18 @@ private struct StartImportBody: Encodable {
 
 // MARK: - Response models (internal — used by ImportViewModel / ImportView)
 
+/// Reply from POST /api/spotify/import and /import/quick. `status == "failed"` means the server refused the
+/// import before queueing it (and has told the notification tray); `message` says why. Older servers send only
+/// `jobId`, so `status` may be absent.
 struct StartImportResponse: Decodable {
     let jobId: String
-    let status: String
+    let status: String?
     let message: String?
+
+    /// Why the server refused to start the import, or nil when it started (web `importRefusal`).
+    var refusal: String? {
+        status == "failed" ? (message ?? "the import could not be started.") : nil
+    }
 }
 
 /// Outer envelope from GET /api/spotify/preview/:jobId.

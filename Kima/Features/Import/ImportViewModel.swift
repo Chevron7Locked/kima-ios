@@ -104,7 +104,7 @@ final class ImportViewModel {
                 albumMbidsToDownload: mbids,
                 previewJobId: jobId
             )
-            state = .done(jobId: r.jobId)
+            finishStart(r)
         } catch {
             state = .error(error.localizedDescription)
         }
@@ -116,8 +116,8 @@ final class ImportViewModel {
         guard !url.isEmpty, !isBusy, !isDone else { return }
         state = .confirming
         do {
-            let jobId = try await client.quickImport(url: url, playlistName: nil)
-            state = .done(jobId: jobId)
+            let reply = try await client.quickImport(url: url, playlistName: nil)
+            finishStart(reply)
         } catch {
             state = .error(error.localizedDescription)
         }
@@ -132,6 +132,15 @@ final class ImportViewModel {
     }
 
     // MARK: - Private
+
+    /// A refused start shows the server's reason and follows no job; a queued one is done.
+    private func finishStart(_ reply: StartImportResponse) {
+        if let refusal = reply.refusal {
+            state = .error(refusal.lowercased())
+        } else {
+            state = .done(jobId: reply.jobId)
+        }
+    }
 
     /// Poll every 1.5 s, up to 60 times (≈ 90 s), until status leaves "pending".
     private func pollPreview(jobId: String, using client: KimaAPIClient) async throws {

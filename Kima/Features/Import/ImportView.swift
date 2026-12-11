@@ -154,7 +154,7 @@ struct ImportView: View {
 
             HStack(spacing: KimaSpacing.sm) {
                 KimaStatTile(value: "\(preview.summary.inLibrary)", label: "in library", tint: KimaColor.textSecondary)
-                KimaStatTile(value: "\(preview.summary.downloadable)",
+                KimaStatTile(value: "\(preview.toDownloadCount(canAcquire: env.acquire.canAcquire))",
                              label: env.acquire.canAcquire ? "to download" : "not in library")
                 KimaStatTile(value: "\(preview.summary.notFound)", label: "not found", tint: KimaColor.danger)
             }

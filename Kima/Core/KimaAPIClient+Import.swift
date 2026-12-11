@@ -134,6 +134,22 @@ struct ImportPreview: Decodable {
     /// The albums a source can fetch: the ones the import asks for, and the ones the note counts.
     var fetchableAlbums: [AlbumToDownload] { albumsToDownload.filter(\.canDownload) }
 
+    /// The songs a source can fetch: `tracksNeeded` summed over `fetchableAlbums` (web `songsToDownload`);
+    /// `summary.downloadable` counts every song the library lacks, fetchable or not. A preview whose
+    /// fetchable albums carry no `tracksNeeded` at all (no server sends that) falls back to
+    /// `summary.downloadable`, so the count never reads 0 for a preview that has songs to fetch.
+    var songsToDownload: Int {
+        let counts = fetchableAlbums.compactMap(\.tracksNeededCount)
+        if !fetchableAlbums.isEmpty, counts.isEmpty { return summary.downloadable }
+        return counts.reduce(0, +)
+    }
+
+    /// The middle stat tile: the fetchable songs when the user may download ("to download"), else every
+    /// song the library lacks ("not in library").
+    func toDownloadCount(canAcquire: Bool) -> Int {
+        canAcquire ? songsToDownload : summary.downloadable
+    }
+
     /// The line under the stats: how many albums will be downloaded, and how many no source can fetch.
     /// Nil when the preview lists no albums.
     var downloadNote: String? {
@@ -199,6 +215,9 @@ struct AlbumToDownload: Decodable {
     let albumName: String
     let artistName: String
     let albumMbid: String?
+    /// How many songs of the album the library lacks: the length of the server's `tracksNeeded` array,
+    /// which the app does not show. Nil when the server sent none.
+    let tracksNeededCount: Int?
     /// False when no source can fetch the album (no MusicBrainz match and no Soulseek). Missing on older
     /// previews, which means downloadable.
     let downloadable: Bool?
@@ -208,7 +227,7 @@ struct AlbumToDownload: Decodable {
     /// to Spotify album ID (the server accepts either via `.includes(a.albumMbid || a.spotifyAlbumId)`).
     var downloadId: String { albumMbid ?? spotifyAlbumId }
 
-    private enum K: String, CodingKey { case spotifyAlbumId, albumName, artistName, albumMbid, downloadable }
+    private enum K: String, CodingKey { case spotifyAlbumId, albumName, artistName, albumMbid, downloadable, tracksNeeded }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: K.self)
         spotifyAlbumId = (try? c.decode(String.self, forKey: .spotifyAlbumId)) ?? ""
@@ -216,5 +235,9 @@ struct AlbumToDownload: Decodable {
         artistName     = (try? c.decode(String.self, forKey: .artistName))     ?? "unknown artist"
         albumMbid      =  try? c.decode(String.self, forKey: .albumMbid)
         downloadable   =  try? c.decode(Bool.self, forKey: .downloadable)
+        tracksNeededCount = (try? c.decode([TrackNeeded].self, forKey: .tracksNeeded))?.count
     }
+
+    /// One `tracksNeeded` entry, counted and not read.
+    private struct TrackNeeded: Decodable {}
 }

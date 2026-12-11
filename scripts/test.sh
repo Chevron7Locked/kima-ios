@@ -7,7 +7,7 @@
 # Every run regenerates Kima.xcodeproj first (xcodegen), so a file added since the last
 # generate is compiled rather than silently left out. A whole-target green
 # (-only-testing:KimaTests) records its tree for the pre-commit hook (scripts/kimatests-green.sh).
-# Destination: the UDID pinned by .git/hooks/pre-commit (xcodebuild boots it itself);
+# Destination: the UDID pinned by .git/hooks/pre-commit, booted here and left booted;
 # override with KIMA_TEST_UDID=<udid> (xcrun simctl list devices available).
 set -uo pipefail
 cd "$(git rev-parse --show-toplevel)" || exit 2
@@ -16,8 +16,8 @@ cd "$(git rev-parse --show-toplevel)" || exit 2
 # those classes need production :3030. When UI tests are in scope, probe :3030 up front so a
 # red can be classified BEFORE the run rather than after 40 minutes of it: while prod is
 # down, data-backed classes fail environmentally, not as regressions (CLAUDE.md §Server contract).
-if printf '%s\n' "$@" | grep -q -- '-only-testing:'; then
-    ui_in_scope=$(printf '%s\n' "$@" | grep -qi -- 'KimaUITests' && echo 1 || echo 0)
+if grep -q -- '-only-testing:' <<< "$*"; then
+    ui_in_scope=$(grep -qi -- 'KimaUITests' <<< "$*" && echo 1 || echo 0)
 else
     echo "scope: FULL SCHEME — KimaUITests included (many need prod :3030); unit-only: -only-testing:KimaTests"
     ui_in_scope=1
@@ -49,6 +49,11 @@ if [ "$*" = "-only-testing:KimaTests" ]; then
     tested_tree=$(scripts/kimatests-green.sh fingerprint) || tested_tree=""
 fi
 xcodegen generate >/dev/null || { echo "xcodegen generate failed" >&2; exit 2; }
+# Boot the simulator here, not in xcodebuild: xcodebuild shuts down a simulator it booted when it
+# exits, so every run cold-booted it (76 boots on 2026-12-11), and about 1 boot in 10 crashed the
+# simulator's SpringBoard or PosterBoard while it set up the wallpaper. Booted here, it stays up
+# between runs. A failed boot is not fatal: xcodebuild then boots it as before.
+xcrun simctl bootstatus "$UDID" -b >/dev/null 2>&1 || echo "warning: could not pre-boot $UDID; xcodebuild will boot it" >&2
 # Run start, for scripts/crash-report.py: only crash reports newer than this are this run's.
 since=$(mktemp "${TMPDIR:-/tmp}/kima-test-since.XXXXXX") || exit 2
 trap 'rm -f "$since"' EXIT

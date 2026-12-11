@@ -38,7 +38,7 @@ struct MoreView: View {
     /// Stats asked for from outside More (the full player, what's new) while a menu screen is open:
     /// pushed from inside that screen, so it stacks on top and back returns to it.
     @State private var statsOnTop = false
-    @State private var librarySync = LibrarySyncModel()
+    @State private var scanJob = ScanJob()
     @State private var isAdmin = false
 
     /// Whether the search surface (vs the menu) is showing — driven by the field having text.
@@ -127,10 +127,10 @@ struct MoreView: View {
         }
         .onDisappear {
             searchVM.cancelInFlight()
-            librarySync.cancel()
+            scanJob.cancel()
         }
         .onChange(of: env.events.lastScan) { _, scan in
-            if let scan { librarySync.apply(scan) }
+            if let scan { scanJob.apply(scan) }
         }
         // Consume a go-to-target from the whats-new gate (routes /stats* here).
         // .task covers "tab created by the jump" (onChange misses first render);
@@ -255,9 +255,9 @@ struct MoreView: View {
                         MoreRow(
                             icon: "arrow.triangle.2.circlepath",
                             title: "sync library",
-                            description: librarySync.description,
+                            description: scanJob.syncRowDescription,
                             showDivider: false
-                        ) { librarySync.start(client: env.client) }
+                        ) { scanJob.start(client: env.client) }
                     }
                 }
 

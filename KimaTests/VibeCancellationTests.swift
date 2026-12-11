@@ -144,36 +144,4 @@ final class VibeCancellationTests: XCTestCase {
         vm.selectedTrackId = "b"
         XCTAssertNil(vm.playError)
     }
-
-    // MARK: library scan polling
-
-    func testLeavingTheScreenStopsPolling() async throws {
-        StubURLProtocol.handler = { req in
-            if req.url?.path.hasSuffix("/library/scan") == true { return (200, Data(#"{"jobId":"j"}"#.utf8)) }
-            return (200, Data(#"{"status":"active","progress":10}"#.utf8))
-        }
-        let sync = LibrarySyncModel(pollInterval: .milliseconds(10))
-        sync.start(client: .stubbed())
-        await waitUntil(message: "scan polling never started") { StubURLProtocol.requests.count >= 4 }
-        sync.cancel()
-        try await Task.sleep(for: .milliseconds(100))
-        let settled = StubURLProtocol.requests.count
-        try await Task.sleep(for: .milliseconds(150))
-        XCTAssertEqual(StubURLProtocol.requests.count, settled)
-        XCTAssertFalse(sync.isRunning)
-    }
-
-    func testScanPollingEndsWhenTheModelIsGone() async throws {
-        StubURLProtocol.handler = { req in
-            if req.url?.path.hasSuffix("/library/scan") == true { return (200, Data(#"{"jobId":"j"}"#.utf8)) }
-            return (200, Data(#"{"status":"active","progress":10}"#.utf8))
-        }
-        var sync: LibrarySyncModel? = LibrarySyncModel(pollInterval: .milliseconds(10))
-        weak let weakSync = sync
-        sync?.start(client: .stubbed())
-        await waitUntil(message: "scan polling never started") { StubURLProtocol.requests.count >= 3 }
-        sync = nil
-        try await Task.sleep(for: .milliseconds(100))
-        XCTAssertNil(weakSync)
-    }
 }

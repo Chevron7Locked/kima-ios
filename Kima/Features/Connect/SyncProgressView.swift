@@ -3,88 +3,63 @@ import Observation
 
 // MARK: - ViewModel
 
-/// Manages the initial library scan: POST /api/library/scan → poll
-/// GET /api/library/scan/status/:jobId every 2 s until "completed" or "failed".
+/// The first-run screen's model: a `ScanJob` over the keychain-built client (this screen runs before
+/// `AppEnvironment`, so it has no live scan events), and the words the screen shows for each of the job's states.
 @MainActor
 @Observable
 final class SyncProgressViewModel {
     enum Phase: Equatable {
         case starting
-        case scanning(jobId: String, progress: Double)
+        case scanning(progress: Double)
         case completed
         case failed(String)
+        /// The server stopped answering: before the scan began (`scanStarted` false) or after.
+        case lostTouch(scanStarted: Bool)
     }
 
+    static let lostTouchTitle = "lost touch with the server"
+    static let startRetryInterval: Duration = .seconds(10)
+
     let server: KimaServer
-    var phase: Phase = .starting
-    private var pollTask: Task<Void, Never>?
+    private let job: ScanJob
+    private var sessionExpired = false
     /// API-client seam: the signed-in client for `server`, nil when the session is gone. Tests hand in a stub.
     private let makeClient: (KimaServer) -> KimaAPIClient?
-    private let pollInterval: Duration
 
     init(server: KimaServer,
-         pollInterval: Duration = .seconds(2),
+         job: ScanJob? = nil,
          makeClient: @escaping (KimaServer) -> KimaAPIClient? = { server in
              KimaCredential.fromKeychain(for: server).map { KimaAPIClient(server: server, credential: $0) }
          }) {
         self.server = server
-        self.pollInterval = pollInterval
+        self.job = job ?? ScanJob(startRetryInterval: Self.startRetryInterval)
         self.makeClient = makeClient
     }
 
+    var phase: Phase {
+        if sessionExpired { return .failed("session expired — go back and sign in again.") }
+        switch job.state {
+        case .idle, .starting: return .starting
+        case .running(let progress): return .scanning(progress: progress)
+        case .completed: return .completed
+        case .failed: return .failed("library scan failed. you can scan again from kima's web settings.")
+        case .startFailed:
+            return .failed("couldn't start the library scan. tap skip; you can scan later from kima's web settings.")
+        case .waitingToStart: return .lostTouch(scanStarted: false)
+        case .unreachable: return .lostTouch(scanStarted: true)
+        }
+    }
+
     func start() {
-        pollTask?.cancel()
-        pollTask = Task { await run() }
-    }
-
-    func stop() {
-        pollTask?.cancel()
-        pollTask = nil
-    }
-
-    private func run() async {
         guard let client = makeClient(server) else {
-            phase = .failed("session expired — go back and sign in again.")
+            sessionExpired = true
             return
         }
-        do {
-            let scan = try await client.libraryScan()
-            phase = .scanning(jobId: scan.jobId, progress: 0)
-            await poll(jobId: scan.jobId, using: client)
-        } catch {
-            guard !Task.isCancelled else { return }
-            phase = .failed("couldn't start the library scan. tap skip; you can scan later from kima's web settings.")
-        }
+        sessionExpired = false
+        job.start(client: client)
     }
 
-    private func poll(jobId: String, using client: KimaAPIClient) async {
-        var ticks = 0
-        let maxTicks = 900   // ~30 min at 2s — generous (huge libraries scan slowly), but bounded
-        while !Task.isCancelled, ticks < maxTicks {
-            do {
-                let status = try await client.libraryScanStatus(jobId: jobId)
-                switch status.status {
-                case "completed":
-                    phase = .completed
-                    return
-                case "failed":
-                    phase = .failed("library scan failed. you can scan again from kima's web settings.")
-                    return
-                default:
-                    phase = .scanning(jobId: jobId, progress: status.progress ?? 0)
-                }
-            } catch {
-                // Network blip — keep polling; don't surface transient errors
-            }
-            ticks += 1
-            try? await Task.sleep(for: pollInterval)
-        }
-        // Bounded out (not cancelled): non-destructive — the scan keeps running on the server,
-        // so tell the user they can continue rather than hard-failing a still-valid scan.
-        if !Task.isCancelled {
-            phase = .failed("this is taking a while. tap Skip — your library keeps building on the server and will fill in as you use the app.")
-        }
-    }
+    func stop() { job.cancel() }
 
     // MARK: - Display helpers
 
@@ -93,26 +68,33 @@ final class SyncProgressViewModel {
     var displayProgress: Double {
         switch phase {
         case .starting:                  return 0
-        case .scanning(_, let p):        return min(p, 90)
+        case .scanning(let p):           return min(p, 90)
         case .completed:                 return 100
-        case .failed:                    return 0
+        case .failed, .lostTouch:        return 0
+        }
+    }
+
+    /// The title over the progress: web's "lost touch with the server" while the job cannot reach it.
+    var title: String {
+        switch phase {
+        case .completed: return "done"
+        case .lostTouch: return Self.lostTouchTitle
+        default: return "scanning your library"
         }
     }
 
     var statusMessage: String {
         switch phase {
-        case .starting:
-            return "scanning your library…"
-        case .scanning(_, let p):
-            if p >= 90 { return "scanning your library…" }
-            if p >= 60 { return "scanning your library…" }
-            if p >= 30 { return "scanning your library…" }
-            if p >  0  { return "scanning your library…" }
+        case .starting, .scanning:
             return "scanning your library…"
         case .completed:
             return "done"
         case .failed(let msg):
             return msg
+        case .lostTouch(let scanStarted):
+            return scanStarted
+                ? "the server stopped answering, so the scan's outcome is not known. this page keeps checking."
+                : "the server is not answering, so the scan has not started. this page keeps trying."
         }
     }
 
@@ -120,7 +102,7 @@ final class SyncProgressViewModel {
         switch phase {
         case .completed:
             return ["tracks", "library", "albums", "indexes"]
-        case .scanning(_, let p):
+        case .scanning(let p):
             var ids = Set<String>()
             if p >= 15 { ids.insert("tracks") }
             if p >= 30 { ids.insert("library") }
@@ -135,7 +117,7 @@ final class SyncProgressViewModel {
     var isActive: Bool {
         switch phase {
         case .starting, .scanning: return true
-        case .completed, .failed:  return false
+        case .completed, .failed, .lostTouch: return false
         }
     }
 }
@@ -197,7 +179,7 @@ struct SyncProgressView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: KimaSpacing.sm) {
-            Text(vm.phase == .completed ? "done" : "scanning your library")
+            Text(vm.title)
                 .font(KimaType.pageTitle).foregroundStyle(KimaColor.textPrimary).tracking(-0.4)
             Text(vm.isActive
                  ? "scanning your library on \(host). this can take a few minutes."

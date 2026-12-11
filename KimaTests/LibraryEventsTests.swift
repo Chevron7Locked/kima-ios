@@ -26,10 +26,10 @@ final class LibraryEventsTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(200))
         XCTAssertEqual(sse.libraryTick, 0)
 
-        let sync = LibrarySyncModel()
+        let sync = ScanJob()
         sync.apply(try XCTUnwrap(sse.lastScan))
-        XCTAssertEqual(sync.state, .scanning(40))
+        XCTAssertEqual(sync.state, .running(progress: 40))
         sync.apply(SSEManager.ScanEvent(jobId: "7", progress: 100, finished: true, failed: false))
-        XCTAssertEqual(sync.state, .done)
+        XCTAssertEqual(sync.state, .completed)
     }
 }

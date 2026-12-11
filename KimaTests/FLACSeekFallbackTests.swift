@@ -32,13 +32,16 @@ final class FLACSeekFallbackTests: FLACClockTestCase {
 
     /// Skips to 60, whose restarted stream won't play: the whole track comes back playing, past the
     /// top, with no failure or stall reaching the recovery ladder.
-    private func assertTheSkipFallsBackToTheWholeTrack(file: StaticString = #filePath, line: UInt = #line) async throws {
+    private func assertTheSkipFallsBackToTheWholeTrack(
+        onceRestarted: () async -> Void = {}, file: StaticString = #filePath, line: UInt = #line
+    ) async throws {
         var handedToTheLadder = 0
         engine.onFailed = { _ in handedToTheLadder += 1 }
         engine.onStalled = { handedToTheLadder += 1 }
         let stateChanges = countStateChanges()
         engine.seek(to: 60)
         await waitUntil(5, message: "the skip never restarted the stream", file: file, line: line) { self.engine.isRestartedStream }
+        await onceRestarted()
         await waitUntil(10, file: file, line: line) { !self.engine.isRestartedStream && self.engine.status == .playing }
         XCTAssertEqual(handedToTheLadder, 0, file: file, line: line)
         XCTAssertEqual(stateChanges(), 0, "the shown state flickered across the fallback", file: file, line: line)
@@ -60,10 +63,17 @@ final class FLACSeekFallbackTests: FLACClockTestCase {
 
     /// A restarted stream that stops sending is the same dead end as one that fails: the stall
     /// watchdog puts the whole track back too, rather than the ladder's rebuild-and-restart loop.
+    /// Only the restart's window is cut to 1 s: a window takes the limit when it arms, so the whole
+    /// track's gets the app's 15 s. It turns ready ~33 ms after the fallback; under load that took
+    /// over 1 s, and a shared 1 s limit gave it up as stalled (ticket 42, reproduced by starving the
+    /// main actor 1.5 s at the fallback). A fallback that never plays is the next test's.
     func testARestartedStreamThatStallsFallsBackToTheWholeTrack() async throws {
         try await playingWithTheRestartAt60(.hang)
         engine.stallLimit = .seconds(1)
-        try await assertTheSkipFallsBackToTheWholeTrack()
+        try await assertTheSkipFallsBackToTheWholeTrack(onceRestarted: {
+            await self.waitUntil(5, message: "the restart's stall window never armed") { self.engine.isRestartedStream && self.engine.stallTask != nil }
+            self.engine.stallLimit = .seconds(15)
+        })
     }
 
     /// The swap's held playing ends when no sound ever comes: the restarted stream and the whole

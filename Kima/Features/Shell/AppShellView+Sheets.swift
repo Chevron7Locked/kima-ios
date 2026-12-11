@@ -21,17 +21,22 @@ extension AppShellView {
                 .appEnvironment(env, toastCenter)
         }
         // Activity sheet — app-level, above the tab structure.
-        .sheet(isPresented: $showActivity) {
+        .sheet(isPresented: $showActivity, onDismiss: openPendingNotification) {
             ActivitySheet(onDeepLink: { note in
+                notificationToOpen = note
                 showActivity = false           // dismiss so the pushed detail is visible
-                env.router.open(note)
             })
             .appEnvironment(env, toastCenter)
         }
         // Quick issue-report sheet, opened from the More tab. App-level, above the tab structure, so it
         // publishes accessibility elements. Captures now-playing + screen context on appear.
-        .sheet(isPresented: Binding(get: { env.router.showIssueReporter }, set: { env.router.showIssueReporter = $0 })) {
+        .sheet(isPresented: routerFlag(\.showIssueReporter)) {
             IssueReportSheet()
+                .appEnvironment(env, toastCenter)
+        }
+        // Import sheet, raised by a notification's `/import/playlist` (NavigationRouter.open).
+        .sheet(isPresented: routerFlag(\.showImport)) {
+            ImportView()
                 .appEnvironment(env, toastCenter)
         }
         // Add-to-Playlist sheet — app-level; driven by env.playlistPicker.source.
@@ -52,6 +57,18 @@ extension AppShellView {
             .presentationDetents([.large])
             .appEnvironment(env, toastCenter)
         }
+    }
+
+    /// Binding to one of the router's sheet flags (`showIssueReporter`, `showImport`).
+    private func routerFlag(_ flag: ReferenceWritableKeyPath<NavigationRouter, Bool>) -> Binding<Bool> {
+        Binding(get: { env.router[keyPath: flag] }, set: { env.router[keyPath: flag] = $0 })
+    }
+
+    /// Runs when the activity sheet has gone: opens the notification it was closed for, if any.
+    private func openPendingNotification() {
+        guard let note = notificationToOpen else { return }
+        notificationToOpen = nil
+        env.router.open(note)
     }
 
     /// Binding to the app-wide Add-to-Playlist source, for `.sheet(item:)`. Reading/writing

@@ -5,6 +5,8 @@ import Foundation
 /// Optional deep-link fields from `notification.metadata`.
 /// Only the keys the UI actually uses are decoded; all other fields are silently ignored.
 struct NotificationMetadata: Codable {
+    /// A web path the server attaches to some notices (`/discover`, `/playlist/<id>`, ...); see `NotificationDestination`.
+    let href: String?
     let playlistId: String?
     let albumId: String?
     let artistId: String?

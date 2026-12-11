@@ -211,9 +211,7 @@ struct NotificationRow: View {
     }
 
     private var hasDeepLink: Bool {
-        notification.metadata?.playlistId != nil
-        || notification.metadata?.albumId   != nil
-        || notification.metadata?.artistId  != nil
+        NotificationDestination(notification) != nil
     }
 
     private var relativeTime: String {

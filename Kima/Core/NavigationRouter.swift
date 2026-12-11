@@ -6,8 +6,8 @@ enum AppTab: Int, Hashable {
 }
 
 /// Cross-tab navigation coordinator for notification deep-links. Held on AppEnvironment,
-/// so any view can request navigation via `env.router`. Kept deliberately small: the only
-/// deep-link targets today are playlist/album/artist (all LibraryRoute, Library tab) —
+/// so any view can request navigation via `env.router`. Kept deliberately small: the deep-link
+/// targets are the Library tab's routes (playlist/album/artist/discover) and the import sheet,
 /// matching the web NotificationsTab getLink contract.
 @MainActor
 @Observable
@@ -29,6 +29,9 @@ final class NavigationRouter {
     /// Requests the quick issue-report sheet (More tab's "report a problem"). AppShellView presents it, for the
     /// same reason as the vibe map.
     var showIssueReporter = false
+    /// Requests the import sheet (a notification's `/import/playlist`). AppShellView presents it, for the same
+    /// reason as the issue reporter.
+    var showImport = false
     /// A pending false-starts audit confirmation, presented by AppShellView
     /// (see StatsConfirm — dialogs from inside a tab publish no AX elements).
     var statsConfirm: StatsConfirm?
@@ -50,17 +53,17 @@ final class NavigationRouter {
     /// True when the currently-selected tab is at its NavigationStack root (nothing pushed).
     var activeTabAtRoot: Bool { (navDepthByTab[selectedTab] ?? 0) == 0 }
 
-    /// Resolve a notification to a deep-link and navigate. First-match priority mirrors the web
-    /// NotificationsTab getLink logic: playlist > album > artist; no podcastId/audiobookId targets.
+    /// Resolve a notification to a destination (`NotificationDestination`, web `getLink` parity) and navigate.
+    /// A notification with no destination does nothing.
     func open(_ notification: KimaNotification) {
-        guard let meta = notification.metadata else { return }
-        let route: LibraryRoute?
-        if let id = meta.playlistId      { route = .playlistDetail(id: id) }
-        else if let id = meta.albumId    { route = .album(id: id) }
-        else if let id = meta.artistId   { route = .artist(id: id) }
-        else                             { route = nil }
-        guard let route else { return }
-        selectedTab = .library          // hosts album/artist/playlist
-        pendingLibraryRoute = route
+        switch NotificationDestination(notification) {
+        case .library(let route):
+            selectedTab = .library          // hosts album/artist/playlist/discover
+            pendingLibraryRoute = route
+        case .importPlaylist:
+            showImport = true               // the shell raises it once the activity sheet has gone (onDismiss)
+        case nil:
+            break
+        }
     }
 }

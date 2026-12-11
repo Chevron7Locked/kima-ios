@@ -32,6 +32,9 @@ struct AppShellView: View {
 
     /// Controls ActivitySheet presentation. Toggled by ActivityBell tap.
     @State var showActivity = false
+    /// The notification the activity sheet was closed for. It is opened in the sheet's `onDismiss`: a second
+    /// sheet (the import sheet) raised while this one is still going is dropped by SwiftUI.
+    @State var notificationToOpen: KimaNotification?
 
     /// True while the software keyboard is on-screen — set from the keyboard notifications (which
     /// fire exactly once per show/hide). The floating mini-player is hidden while it's true: a card

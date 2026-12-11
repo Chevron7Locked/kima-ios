@@ -3,10 +3,11 @@ import Observation
 
 // MARK: - DiscoverViewModel
 // Live `discover:*` events reload the screen while a build runs (DiscoverView). Events sent while the
-// live connection is down are lost, so a slow batch-status poll backs them up; after 5 minutes it
-// stops watching, refetches, and says the build is still running.
+// live connection is down are lost, so a slow batch-status poll backs them up; a running week watched
+// for 5 minutes stops being watched: it refetches and says the build is still running.
 // A generation that has not made its week yet sends no events: batch-status says `generating` for it,
-// and that is read every 10 s (web `useDiscoverData`: running week 30 s, generation 10 s).
+// and that is read every 10 s (web `useDiscoverData`: running week 30 s, generation 10 s) with no
+// limit, as on web: a queued or retrying generation can take longer than 5 minutes.
 
 @MainActor
 @Observable
@@ -31,7 +32,9 @@ final class DiscoverViewModel {
     // MARK: - Private
 
     private var pollTask: Task<Void, Never>?
-    private var pollStart: Date?
+    /// When the running week was first seen by this watch; nil while there is none (a generation
+    /// still waiting is not limited).
+    private var weekWatchStart: Date?
     private let pollInterval: Duration
     private let generationPollInterval: Duration
     private let pollTimeout: TimeInterval
@@ -79,28 +82,56 @@ final class DiscoverViewModel {
 
     // MARK: - Generate
 
-    /// Triggers generation. Returns `false` when the request failed so the caller can
-    /// toast the error (the VM holds no ToastCenter — the View surfaces errors, mirroring
-    /// `retryUnavailable`).
+    /// What a generate request came to, for the caller to toast (the VM holds no ToastCenter — the
+    /// View surfaces it, mirroring `RetryOutcome`).
+    enum GenerateOutcome {
+        case started
+        case alreadyGenerating   // 409: a generation is already waiting or running
+        case failed
+
+        /// The toast for the outcome (web `useDiscoverActions`).
+        var notice: (message: String, style: ToastStyle) {
+            switch self {
+            case .started:           ("building this week's playlist", .success)
+            case .alreadyGenerating: ("a discover playlist is already being generated", .info)
+            case .failed:            ("couldn't start. try again.", .error)
+            }
+        }
+    }
+
+    /// Triggers generation. The local pending ends once the status read after the request returns,
+    /// whatever it answered (web `useDiscoverActions`).
     @discardableResult
-    func generate(using client: KimaAPIClient) async -> Bool {
-        guard !isGenerating else { return false }
+    func generate(using client: KimaAPIClient) async -> GenerateOutcome {
+        guard !isGenerating else { return .failed }
         isGenerating = true
         do {
             try await client.generateDiscoverWeekly()
-            let status = await syncBatchStatus(client)
-            // The first read after the server took the request says whether it is generating, so the
-            // local pending ends there. A server before 1.13.1 sends no `generating`: an idle read proves
-            // nothing, and the poll decides.
-            if let status, status.isIdle {
-                isGenerating = false
-                return true
-            }
-            startPolling(client)
-            return true
+        } catch APIError.http(status: 409, _) {
+            // A generation is already waiting or running, so this page was out of sync: read it again,
+            // which shows generating and starts the poll when the server says so.
+            settlePending(afterRead: await syncBatchStatus(client), client)
+            return .alreadyGenerating
         } catch {
             isGenerating = false
-            return false
+            return .failed
+        }
+        settlePending(afterRead: await syncBatchStatus(client), client)
+        return .started
+    }
+
+    /// The first read after the server took (or refused, with a 409) the request ends the local pending
+    /// (web `useDiscoverActions`). It says whether the server is generating; a server before 1.13.1 sends
+    /// no `generating`, so there an idle read proves nothing and the poll decides. A failed read ends the
+    /// pending too, but the poll stays: web's cache still says generating then, and the next read shows it.
+    private func settlePending(afterRead status: DiscoverBatchStatus?, _ client: KimaAPIClient) {
+        if status?.isIdle == true {
+            isGenerating = false
+        } else if status == nil {
+            isGenerating = false
+            startPolling(client)
+        } else if pollTask == nil {
+            startPolling(client)
         }
     }
 
@@ -213,7 +244,7 @@ final class DiscoverViewModel {
 
     private func startPolling(_ client: KimaAPIClient) {
         stopPolling()
-        pollStart = Date()
+        if let status = batchStatus { watchWeek(status) }
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
                 guard let interval = await self?.readInterval else { return }
@@ -225,9 +256,10 @@ final class DiscoverViewModel {
     }
 
     /// One poll. True when polling is over. Ends with `endPolling`, not `stopPolling`: cancelling
-    /// its own task would cancel the playlist refetch that follows.
+    /// its own task would cancel the playlist refetch that follows. Only a running week is limited
+    /// (`pollTimeout`, from when it was first seen); a generation still waiting is read until it ends.
     private func tick(_ client: KimaAPIClient) async -> Bool {
-        if let start = pollStart, Date().timeIntervalSince(start) > pollTimeout {
+        if let start = weekWatchStart, Date().timeIntervalSince(start) > pollTimeout {
             endPolling()
             isGenerating = false
             stoppedWatchingBuild = true
@@ -236,8 +268,12 @@ final class DiscoverViewModel {
         }
         do {
             let status = try await client.getDiscoverBatchStatus()
+            guard !Task.isCancelled else { return true }   // cancelled while reading: its answer is stale
             batchStatus = status
-            if !status.isBuilding {
+            watchWeek(status)
+            if status.isBuilding {
+                isGenerating = true   // a poll started after a failed read is how the build shows
+            } else {
                 endPolling()
                 isGenerating = false
                 await fetchPlaylist(client)
@@ -247,10 +283,15 @@ final class DiscoverViewModel {
         return false
     }
 
+    /// A running week starts the clock the first time it is seen; no week clears it.
+    private func watchWeek(_ status: DiscoverBatchStatus) {
+        weekWatchStart = status.active ? (weekWatchStart ?? Date()) : nil
+    }
+
     /// Lets go of the running poll without cancelling it.
     private func endPolling() {
         pollTask = nil
-        pollStart = nil
+        weekWatchStart = nil
     }
 
     /// Cancels the batch-status poll loop. Internal so the View can call it from
@@ -258,7 +299,7 @@ final class DiscoverViewModel {
     func stopPolling() {
         pollTask?.cancel()
         pollTask = nil
-        pollStart = nil
+        weekWatchStart = nil
     }
 
     private func applyLikedState(albumId: String, liked: Bool, in playlist: inout DiscoverPlaylist) {

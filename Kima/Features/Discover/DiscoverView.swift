@@ -212,9 +212,8 @@ struct DiscoverView: View {
                 ) {
                     Button("build it") {
                         Task {
-                            let ok = await vm.generate(using: env.client)
-                            toast.show(ok ? "building this week's playlist" : "couldn't start. try again.",
-                                       style: ok ? .success : .error)
+                            let notice = await vm.generate(using: env.client).notice
+                            toast.show(notice.message, style: notice.style)
                         }
                     }
                     Button("cancel", role: .cancel) {}

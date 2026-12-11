@@ -16,14 +16,15 @@ enum FLACClockFixture {
     }
 
     /// Writes the fixture once per test run (the encode takes about a second) and returns its URL.
-    /// `ext` picks the container and codec: "flac" (FLAC) or "wav" (24-bit PCM, for the not-FLAC path).
+    /// `ext` picks the container and codec: "flac" (FLAC), "wav" (24-bit PCM, for the not-FLAC path) or "aiff"
+    /// (24-bit big-endian PCM, the AIFF the hub streams as `audio/aiff`).
     static func url(seconds: Double = 90, ext: String = "flac") throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("kima-clock-v2-\(Int(seconds)).\(ext)")
         if FileManager.default.fileExists(atPath: url.path) { return url }
         let settings: [String: Any] = [
             AVFormatIDKey: ext == "flac" ? kAudioFormatFLAC : kAudioFormatLinearPCM, AVSampleRateKey: sampleRate,
             AVNumberOfChannelsKey: 2, AVLinearPCMBitDepthKey: 24,
-            AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false,
+            AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: ext == "aiff",
         ]
         let partial = url.deletingPathExtension().appendingPathExtension("partial.\(ext)")   // the extension picks the container
         try? FileManager.default.removeItem(at: partial)

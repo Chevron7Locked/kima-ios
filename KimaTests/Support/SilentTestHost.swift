@@ -43,9 +43,15 @@ func makeSilentClipURL() throws -> URL {
     return url
 }
 
-private extension Data {
+extension Data {
     mutating func appendLE32(_ value: Int) {
         for shift in stride(from: 0, through: 24, by: 8) {
+            append(UInt8((value >> shift) & 0xFF))
+        }
+    }
+
+    mutating func appendLE64(_ value: Int) {
+        for shift in stride(from: 0, through: 56, by: 8) {
             append(UInt8((value >> shift) & 0xFF))
         }
     }

@@ -18,9 +18,8 @@ struct AlbumDetailView: View {
     @State private var heroHeight: CGFloat = 0
 
     var body: some View {
-        ZStack {
-            KimaScreenGround()
-            phaseContent
+        KimaPhaseScreen(phase: vm.phase, retry: reload) { content in
+            albumContent(content.album)
         }
         .navigationBarTitleDisplayMode(.inline)
         #if DEBUG
@@ -30,35 +29,21 @@ struct AlbumDetailView: View {
             showMetadataEditor = true
         }
         #endif
-        .task { await vm.load(id: albumId, using: env.client) }
+        .task { await vm.load(id: albumId, using: env.client, toast: toast) }
         .sheet(isPresented: $showMetadataEditor) {
-            if case .loaded(let album) = vm.phase {
-                MetadataEditorView(kind: .album(album)) {
-                    Task { await vm.load(id: albumId, using: env.client) }
-                }
-                .appEnvironment(env, toast)
+            if case .loaded(let content) = vm.phase {
+                MetadataEditorView(kind: .album(content.album)) { reload() }
+                    .appEnvironment(env, toast)
             }
         }
         .sheet(item: $trackForEdit) { track in
-            MetadataEditorView(kind: .track(track)) {
-                Task { await vm.load(id: albumId, using: env.client) }
-            }
-            .appEnvironment(env, toast)
+            MetadataEditorView(kind: .track(track)) { reload() }
+                .appEnvironment(env, toast)
         }
     }
 
-    @ViewBuilder
-    private var phaseContent: some View {
-        switch vm.phase {
-        case .loading:
-            KimaLoadingState { Task { await vm.load(id: albumId, using: env.client) } }
-        case .failed(let msg):
-            KimaErrorState(message: msg) {
-                Task { await vm.load(id: albumId, using: env.client) }
-            }
-        case .loaded(let album):
-            albumContent(album)
-        }
+    private func reload() {
+        Task { await vm.load(id: albumId, using: env.client, toast: toast) }
     }
 
     @ViewBuilder
@@ -107,12 +92,9 @@ struct AlbumDetailView: View {
             .kimaHeroGround(heroHeight: heroHeight) {
                 AlbumHeroBackdrop(coverId: AlbumHeroView.coverId(for: album))
             }
-            // Pull-to-refresh re-fetches via the same library→discovery path as `load`, keeping
-            // the current album on screen until the fresh one lands. Failures toast.
-            .refreshable {
-                do { try await vm.refresh(id: albumId, using: env.client) }
-                catch { toast.show("couldn't refresh album", style: .error) }
-            }
+            // Pull-to-refresh is a reload: the current album stays on screen until the fresh one lands, and a
+            // failure toasts "couldn't refresh album".
+            .refreshable { await vm.load(id: albumId, using: env.client, toast: toast) }
             .onDisappear { vm.preview.stop() }
         }
     }

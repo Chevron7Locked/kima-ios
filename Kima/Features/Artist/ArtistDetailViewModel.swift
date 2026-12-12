@@ -17,7 +17,8 @@ final class ArtistDetailViewModel {
 
     // MARK: - Observable state
 
-    var phase: LoadPhase<Artist> = .loading
+    private let page = PageLoad<Artist>(noun: "artist")
+    var phase: LoadPhase<Artist> { page.phase }
     var albumSortOrder: AlbumSort = .year
     var palette: CoverArtPalette? = nil
     var isLoadingAction: Bool = false  // true while playAll / radio fetch is in flight
@@ -45,41 +46,42 @@ final class ArtistDetailViewModel {
     /// Load artist data, trying the library endpoint first then falling back to discovery.
     /// `name` is passed by callers that have the full artist so a backend 5xx can fall back to discovery by name;
     /// a numeric library id 404s on the discovery route. Navigation routes carry only the id, so it is optional.
-    func load(id: String, name: String? = nil, using client: KimaAPIClient) async {
-        let hadContent: Bool
-        if case .loaded = phase { hadContent = true } else { hadContent = false; phase = .loading }
-        do {
-            phase = .loaded(try await client.getArtist(id: id))
-            return
-        } catch {
-            if Task.isCancelled { return }
-            if hadContent { return }
-            recordLoadFailure(id: id, name: name, attempt: .library, error: error)
+    /// A reload (re-entry, an edit) keeps the shown artist when it fails and toasts "couldn't refresh artist": it
+    /// neither retries nor falls back, so a failed re-entry cannot swap the library artist for a discovery one.
+    func load(id: String, name: String? = nil, using client: KimaAPIClient, toast: ToastCenter? = nil) async {
+        // Read before the await: whether a page is shown is a fact about the load that is starting.
+        let reloading = page.value != nil
+        await page.load(
+            { try await client.getArtist(id: id) },
+            fallbacks: reloading ? [] : fallbacks(id: id, name: name, using: client),
+            toast: toast)
+    }
 
-            // Transient backend enrichment failures (5xx) on a real library id: retry the
-            // library endpoint once before falling back — the enrichment often succeeds on retry.
-            if isServerError(error), let artist = try? await client.getArtist(id: id) {
-                phase = .loaded(artist)
-                return
-            }
-
-            guard shouldTryDiscovery(after: error, id: id) else {
-                phase = .failed(error.localizedDescription)
-                return
-            }
-
-            // Prefer discovery BY NAME (avoids the failing library-id enrichment path); fall
-            // back to the id only when no name is available (near-guaranteed 404 for a numeric id,
-            // but the true cause is already on the breadcrumb by then).
-            let discoveryKey = (name?.isEmpty == false) ? name! : id
-            do {
-                phase = .loaded(try await client.getArtistDiscovery(nameOrMbid: discoveryKey))
-            } catch let discoveryError {
-                if Task.isCancelled { return }
-                recordLoadFailure(id: id, name: name, attempt: .discovery, error: discoveryError)
-                phase = .failed(discoveryError.localizedDescription)
-            }
-        }
+    /// The sources tried after the library fetch fails: a retry of a 5xx, then discovery. The first rule also writes
+    /// the library failure to the breadcrumb, so it must stay first (it runs once, before either step).
+    private func fallbacks(id: String, name: String?, using client: KimaAPIClient) -> [PageLoad<Artist>.Fallback] {
+        [
+            // Transient backend enrichment failures (5xx) on a real library id: retry the library endpoint
+            // once before falling back — the enrichment often succeeds on retry.
+            { [self] error in
+                recordLoadFailure(id: id, name: name, attempt: .library, error: error)
+                return isServerError(error) ? { try await client.getArtist(id: id) } : nil
+            },
+            { [self] error in
+                guard shouldTryDiscovery(after: error, id: id) else { return nil }
+                // Prefer discovery BY NAME (avoids the failing library-id enrichment path); fall back to the
+                // id only when no name is available (near-guaranteed 404 for a numeric id, but the true cause
+                // is already on the breadcrumb by then).
+                let discoveryKey = (name?.isEmpty == false) ? name! : id
+                return { [self] in
+                    do { return try await client.getArtistDiscovery(nameOrMbid: discoveryKey) }
+                    catch {
+                        if !Task.isCancelled { recordLoadFailure(id: id, name: name, attempt: .discovery, error: error) }
+                        throw error
+                    }
+                }
+            },
+        ]
     }
 
     /// Retry via discovery when the first failure is a genuine 404, a backend 5xx (discovery-by-name may still

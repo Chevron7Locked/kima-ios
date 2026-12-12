@@ -5,83 +5,53 @@ import Observation
 @Observable
 final class AlbumDetailViewModel {
 
-    var phase: LoadPhase<Album> = .loading {
-        didSet { rebuildTrackCache() }
-    }
+    /// The album page's content: the album with the track caches built once from it.
+    ///
+    /// `AlbumTrackListView` reads `combinedTracks`, `discSections` and the owned play queue on every body re-render.
+    /// Building them with the album, in the fetch step, pays the cost once per load, not once per frame.
+    struct AlbumPage: Sendable {
+        let album: Album
+        let sections: [DiscSection]
+        let ownedQueue: [Track]
 
-    // MARK: - Precomputed track caches
-    //
-    // `AlbumTrackListView` reads `combinedTracks`, `discSections` and the owned play queue on every body re-render.
-    // Rebuilding them in `phase.didSet` pays the cost once per load, not once per frame.
-
-    /// @ObservationIgnored — the cache is invalidated via `phase.didSet`; the parent view's
-    /// observation of `phase` already triggers a body refresh on load, so AlbumTrackListView
-    /// will re-read these values immediately after they are updated.
-    @ObservationIgnored private(set) var cachedSections: [DiscSection] = []
-    @ObservationIgnored private(set) var cachedOwnedQueue: [Track] = []
-
-    private func rebuildTrackCache() {
-        guard case .loaded(let album) = phase else {
-            cachedSections = []
-            cachedOwnedQueue = []
-            return
+        init(_ album: Album) {
+            self.album = album
+            sections = AlbumDetailViewModel.discSections(from: AlbumDetailViewModel.combinedTracks(album: album))
+            ownedQueue = album.tracksInOrder
         }
-        let combined = Self.combinedTracks(album: album)
-        cachedSections = Self.discSections(from: combined)
-        cachedOwnedQueue = album.tracksInOrder
     }
+
+    private let page = PageLoad<AlbumPage>(noun: "album")
+
+    var phase: LoadPhase<AlbumPage> { page.phase }
+    var cachedSections: [DiscSection] { page.value?.sections ?? [] }
+    var cachedOwnedQueue: [Track] { page.value?.ownedQueue ?? [] }
 
     /// Clip player for missing/unowned tracks (separate from the main queue).
     let preview = ClipPreviewPlayer()
 
     // MARK: - Load (with discovery fallback)
 
-    func load(id: String, using client: KimaAPIClient) async {
-        let hadContent: Bool
-        if case .loaded = phase { hadContent = true } else { hadContent = false; phase = .loading }
-        do {
-            let album = try await client.getAlbum(id: id)
-            phase = .loaded(album)
-        } catch {
-            if Task.isCancelled { return }
-            if hadContent { return }
-            // Not in the library: fall back to the discovery album by release-group id.
-            do {
-                let album = try await client.getAlbumDiscovery(rgMbid: id)
-                phase = .loaded(album)
-            } catch let fallbackError {
-                if Task.isCancelled { return }
-                phase = .failed(fallbackError.localizedDescription)
-            }
-        }
+    /// Loads the album from the library; an album that is not there falls back to the discovery album by
+    /// release-group id. Pull-to-refresh and a reload after an edit take the same path and keep the album on screen
+    /// until the fresh one lands; a failed reload toasts "couldn't refresh album".
+    func load(id: String, using client: KimaAPIClient, toast: ToastCenter? = nil) async {
+        await page.load(
+            { AlbumPage(try await client.getAlbum(id: id)) },
+            fallbacks: [{ _ in { AlbumPage(try await client.getAlbumDiscovery(rgMbid: id)) } }],
+            toast: toast)
     }
 
     // MARK: - Ownership
 
     static func isOwned(_ album: Album) -> Bool { album.owned ?? false }
 
-    // MARK: - Pull-to-refresh
-
-    /// Same fetch path as `load` (library → discovery fallback) but WITHOUT resetting `phase`
-    /// to `.loading` first, so a pull keeps the current album on screen and swaps in place.
-    /// Throws so the view can surface failure via ToastCenter; on throw `phase` is untouched.
-    func refresh(id: String, using client: KimaAPIClient) async throws {
-        do {
-            let album = try await client.getAlbum(id: id)
-            phase = .loaded(album)
-        } catch {
-            // Same discovery fallback as load.
-            let album = try await client.getAlbumDiscovery(rgMbid: id)
-            phase = .loaded(album)
-        }
-    }
-
     // MARK: - Combined track list
 
     /// Merges owned tracks and missing tracks interleaved by disc/track number.
     /// Numbered missing tracks are merged in-order with owned; unnumbered appended at end.
     /// Missing tracks are returned as synthetic Track values (`isMissing = true`, `duration = 0`).
-    static func combinedTracks(album: Album) -> [Track] {
+    nonisolated static func combinedTracks(album: Album) -> [Track] {
         let owned = album.tracksInOrder
 
         let allMissing = (album.missingTracks ?? [])
@@ -125,7 +95,7 @@ final class AlbumDetailViewModel {
         let tracks: [Track]
     }
 
-    static func discSections(from tracks: [Track]) -> [DiscSection] {
+    nonisolated static func discSections(from tracks: [Track]) -> [DiscSection] {
         var byDisc: [Int: [Track]] = [:]
         for t in tracks { byDisc[t.discNumber ?? 1, default: []].append(t) }
         return byDisc.keys.sorted().compactMap { disc in

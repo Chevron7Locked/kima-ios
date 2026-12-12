@@ -5,7 +5,18 @@ import SwiftUI
 struct KimaPhaseScreen<Value: Sendable, Loaded: View>: View {
     let phase: LoadPhase<Value>
     let retry: () -> Void
-    @ViewBuilder let loaded: () -> Loaded
+    @ViewBuilder let loaded: (Value) -> Loaded
+
+    init(phase: LoadPhase<Value>, retry: @escaping () -> Void, @ViewBuilder loaded: @escaping (Value) -> Loaded) {
+        self.phase = phase
+        self.retry = retry
+        self.loaded = loaded
+    }
+
+    /// For a page whose model already holds the loaded value.
+    init(phase: LoadPhase<Value>, retry: @escaping () -> Void, @ViewBuilder loaded: @escaping () -> Loaded) {
+        self.init(phase: phase, retry: retry, loaded: { _ in loaded() })
+    }
 
     var body: some View {
         ZStack {
@@ -18,8 +29,8 @@ struct KimaPhaseScreen<Value: Sendable, Loaded: View>: View {
             case .failed(let msg):
                 KimaErrorState(message: msg, onRetry: retry)
 
-            case .loaded:
-                loaded()
+            case .loaded(let value):
+                loaded(value)
             }
         }
         .navigationTitle("")

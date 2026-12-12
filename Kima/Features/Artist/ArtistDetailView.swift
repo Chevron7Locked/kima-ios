@@ -7,45 +7,31 @@ struct ArtistDetailView: View {
     @Binding var path: [LibraryRoute]
 
     @Environment(AppEnvironment.self) private var env
+    @Environment(ToastCenter.self) private var toast
     @State private var vm = ArtistDetailViewModel()
     @State private var didAppearOnce = false
 
     var body: some View {
-        ZStack {
-            KimaScreenGround()
-            phaseContent
-        }
-        .navigationBarTitleDisplayMode(.inline)
-        .task { await vm.load(id: artistId, using: env.client) }
-        // The view lives on in the navigation stack, so `.task` runs once per push. Albums
-        // imported after the first visit would stay invisible until back-out-and-re-enter;
-        // re-fetch on re-entry (the web refetches on every mount). `load` keeps the shown
-        // content while the fetch runs, so this swap is silent.
-        .onAppear {
-            if didAppearOnce {
-                Task { await vm.load(id: artistId, using: env.client) }
-            }
-            didAppearOnce = true
-        }
-    }
-
-    @ViewBuilder
-    private var phaseContent: some View {
-        switch vm.phase {
-        case .loading:
-            KimaLoadingState { Task { await vm.load(id: artistId, using: env.client) } }
-        case .failed:
-            // Friendly, generic copy — the exact cause is captured durably in
-            // artist-load-errors.json (see ArtistLoadDiagnostics), not shown to the user.
-            KimaErrorState(message: "couldn't load this artist.") {
-                Task { await vm.load(id: artistId, using: env.client) }
-            }
-        case .loaded(let artist):
+        KimaPhaseScreen(phase: vm.phase, retry: reload) { artist in
             ArtistDetailContent(artist: artist, vm: vm, path: $path)
                 .task(id: artist.id) {
                     await vm.loadPalette(artist: artist, server: env.server)
                 }
         }
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await vm.load(id: artistId, using: env.client, toast: toast) }
+        // The view lives on in the navigation stack, so `.task` runs once per push. Albums
+        // imported after the first visit would stay invisible until back-out-and-re-enter;
+        // re-fetch on re-entry (the web refetches on every mount). `load` keeps the shown
+        // content while the fetch runs, so the swap is silent; a failed re-fetch toasts.
+        .onAppear {
+            if didAppearOnce { reload() }
+            didAppearOnce = true
+        }
+    }
+
+    private func reload() {
+        Task { await vm.load(id: artistId, using: env.client, toast: toast) }
     }
 }
 
@@ -116,7 +102,7 @@ private struct ArtistDetailContent: View {
         .onDisappear { vm.preview.stop() }
         .sheet(isPresented: $showMetadataEditor) {
             MetadataEditorView(kind: .artist(artist)) {
-                Task { await vm.load(id: artist.id, name: artist.effectiveName, using: env.client) }
+                Task { await vm.load(id: artist.id, name: artist.effectiveName, using: env.client, toast: toast) }
             }
             .appEnvironment(env, toast)
         }

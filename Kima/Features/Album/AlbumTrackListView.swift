@@ -17,7 +17,7 @@ struct AlbumTrackListView: View {
     @Environment(ToastCenter.self) private var toast
 
     // Read from ViewModel caches rather than recomputing on every body render.
-    // The caches are rebuilt in `AlbumDetailViewModel.phase.didSet` — once per load, not per frame.
+    // They are built with the album in the load's fetch step (`AlbumPage`) — once per load, not per frame.
     private var sections: [AlbumDetailViewModel.DiscSection] { vm.cachedSections }
     // Flat owned queue — used to determine startIndex when tapping a track.
     private var ownedQueue: [Track] { vm.cachedOwnedQueue }

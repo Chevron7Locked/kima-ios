@@ -10,9 +10,9 @@ final class PlaylistDetailViewModel {
 
     // MARK: - State
 
-    var playlist: PlaylistDetail? = nil
-    var isLoading = false
-    var errorMessage: String? = nil
+    private let page = PageLoad<PlaylistDetail>(noun: "playlist", failureMessage: { _ in "couldn't load playlist" })
+    var phase: LoadPhase<PlaylistDetail> { page.phase }
+    var playlist: PlaylistDetail? { page.value }
 
     /// Frequency-sorted, de-duplicated cover IDs, recomputed only when the item set changes.
     private(set) var coverIds: [String] = []
@@ -30,29 +30,13 @@ final class PlaylistDetailViewModel {
 
     // MARK: - Load
 
-    func load(id: String, using client: KimaAPIClient) async {
-        isLoading = true
-        errorMessage = nil
-        defer { isLoading = false }
-        do {
-            playlist = try await client.getPlaylist(id: id)
-            coverIds = playlistMosaicCoverIds(from: playlist?.items)
-        } catch {
-            if Task.isCancelled { return }
-            errorMessage = "couldn't load playlist"
-        }
-    }
-
-    /// Re-fetches in place. False when it failed (the old list stays).
+    /// Loads or reloads the playlist; a reload keeps the old list when it fails. Pass `toast` to say "couldn't refresh
+    /// playlist"; the callers that report the failure themselves leave it nil. True when the fresh playlist landed.
     @discardableResult
-    func reload(id: String, using client: KimaAPIClient) async -> Bool {
-        do {
-            playlist = try await client.getPlaylist(id: id)
-            coverIds = playlistMosaicCoverIds(from: playlist?.items)
-            return true
-        } catch {
-            return false
-        }
+    func load(id: String, using client: KimaAPIClient, toast: ToastCenter? = nil) async -> Bool {
+        let outcome = await page.load({ try await client.getPlaylist(id: id) }, toast: toast)
+        if outcome == .loaded { coverIds = playlistMosaicCoverIds(from: playlist?.items) }
+        return outcome == .loaded
     }
 
     // MARK: - Playback helpers
@@ -75,7 +59,7 @@ final class PlaylistDetailViewModel {
         } catch {
             // Re-load to restore correct state on failure.
             toast.show("couldn't remove that song", style: .error)
-            await reload(id: playlistId, using: client)
+            await load(id: playlistId, using: client)
         }
     }
 
@@ -111,7 +95,7 @@ final class PlaylistDetailViewModel {
             // A mid-sequence failure means earlier PATCHes of this drag already changed the
             // server: rolling back to the local pre-drag snapshot would diverge UI from
             // server. Ask the server instead — refetch the authoritative order.
-            await reload(id: playlistId, using: client)
+            await load(id: playlistId, using: client)
             toast?.show("couldn't save the new order", style: .error)
         }
     }
@@ -136,16 +120,15 @@ final class PlaylistDetailViewModel {
         isReversing = true
         defer { isReversing = false }
         let reversed = p.reverseOrder != true
-        playlist?.reverseOrder = reversed
-        playlist?.items = p.items.map { Array($0.reversed()) }
-        coverIds = playlistMosaicCoverIds(from: playlist?.items)
+        let flipped = p.items.map { Array($0.reversed()) }
+        page.edit { $0.reverseOrder = reversed; $0.items = flipped }
+        coverIds = playlistMosaicCoverIds(from: flipped)
         do {
             try await client.setPlaylistReverseOrder(id: playlistId, reversed: reversed)
         } catch {
             // Ask the server for the real state rather than restoring a snapshot an edit may have outdated.
-            if await !reload(id: playlistId, using: client) {
-                playlist?.reverseOrder = p.reverseOrder
-                playlist?.items = p.items
+            if await !load(id: playlistId, using: client) {
+                page.edit { $0.reverseOrder = p.reverseOrder; $0.items = p.items }
                 coverIds = playlistMosaicCoverIds(from: p.items)
             }
             toast.show("couldn't change the playlist order", style: .error)
@@ -252,14 +235,13 @@ final class PlaylistDetailViewModel {
     // MARK: - Patch helpers (avoid full decode round-trip)
 
     private func patchItems(_ items: [PlaylistItem]) {
-        playlist?.items = items
-        playlist?.trackCount = items.count
+        page.edit { $0.items = items; $0.trackCount = items.count }
         coverIds = playlistMosaicCoverIds(from: items)
     }
 
-    private func patchName(_ name: String) { playlist?.name = name }
+    private func patchName(_ name: String) { page.edit { $0.name = name } }
 
-    private func patchPublic(_ isPublic: Bool) { playlist?.isPublic = isPublic }
+    private func patchPublic(_ isPublic: Bool) { page.edit { $0.isPublic = isPublic } }
 
-    private func patchHidden(_ isHidden: Bool) { playlist?.isHidden = isHidden }
+    private func patchHidden(_ isHidden: Bool) { page.edit { $0.isHidden = isHidden } }
 }

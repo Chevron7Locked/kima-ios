@@ -19,23 +19,15 @@ struct PlaylistDetailView: View {
     @State private var heroHeight: CGFloat = 0
 
     var body: some View {
-        ZStack {
-            KimaScreenGround()
-            if let playlist = vm.playlist {
-                content(playlist: playlist)
-                    .kimaReadableWidth()
-                    // The list keeps to the column; its hero backdrop draws past it to the screen edges.
-                    .scrollClipDisabled(KimaLayout.columnBleed(viewport: env.viewportWidth) > 0)
-                    .frame(maxWidth: .infinity)
-            } else if let message = vm.errorMessage, !vm.isLoading {
-                KimaErrorState(message: message) { Task { await vm.load(id: playlistId, using: env.client) } }
-            } else {
-                KimaLoadingState { Task { await vm.load(id: playlistId, using: env.client) } }
-            }
+        KimaPhaseScreen(phase: vm.phase, retry: { Task { await vm.load(id: playlistId, using: env.client) } }) { playlist in
+            content(playlist: playlist)
+                .kimaReadableWidth()
+                // The list keeps to the column; its hero backdrop draws past it to the screen edges.
+                .scrollClipDisabled(KimaLayout.columnBleed(viewport: env.viewportWidth) > 0)
+                .frame(maxWidth: .infinity)
         }
         // System back button in a transparent bar, like the album, artist and radio pages.
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
         // Rename alert
         .alert("rename playlist", isPresented: $vm.isRenaming) {
             TextField("name", text: $vm.editName)
@@ -46,12 +38,8 @@ struct PlaylistDetailView: View {
             Button("cancel", role: .cancel) { vm.isRenaming = false }
         }
         .kimaShareSheet(url: $shareURL)
-        .task { await vm.load(id: playlistId, using: env.client) }
-        .refreshable {
-            if await !vm.reload(id: playlistId, using: env.client) {
-                toast.show("couldn't refresh playlist", style: .error)
-            }
-        }
+        .task { await vm.load(id: playlistId, using: env.client, toast: toast) }
+        .refreshable { await vm.load(id: playlistId, using: env.client, toast: toast) }
     }
 
     // MARK: - Main content

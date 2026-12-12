@@ -13,15 +13,8 @@ final class PlayOrderPlaybackTests: XCTestCase {
         return c
     }
 
-    /// The track id the engine's current stream URL is for.
-    private func loadedId(_ c: PlaybackController) -> String? {
-        let parts = c.engine.flacSeek.source?.pathComponents ?? []
-        guard let at = parts.firstIndex(of: "tracks"), parts.indices.contains(at + 1) else { return nil }
-        return parts[at + 1]
-    }
-
     private func waitForLoad(of id: String, _ c: PlaybackController, line: UInt = #line) async {
-        await waitUntil(message: "the engine never loaded \(id)", line: line) { self.loadedId(c) == id }
+        await waitUntil(message: "the engine never loaded \(id)", line: line) { c.loadedTrackId == id }
     }
 
     func testNextLoadsTheTrackPlayOrderAnswers() async throws {
@@ -95,7 +88,8 @@ final class PlayOrderPlaybackTests: XCTestCase {
 
     func testAFailureSkipsToTheTrackAfterAndLoadsIt() async throws {
         let c = try controller("a", "b", "c")
-        c.applyMusicFailurePolicy()
+        c.spendTheRebuildBudget()
+        c.handleFailed()
         await waitForLoad(of: "b", c)
     }
 
@@ -111,7 +105,8 @@ final class PlayOrderPlaybackTests: XCTestCase {
     func testAFailureUnderRepeatOneStillSkipsAhead() async throws {
         let c = try controller("a", "b", "c")
         c.seedRepeat(.one)
-        c.applyMusicFailurePolicy()
+        c.spendTheRebuildBudget()
+        c.handleFailed()
         await waitForLoad(of: "b", c)
         XCTAssertEqual(c.currentIndex, 1)
     }
@@ -128,7 +123,7 @@ final class PlayOrderPlaybackTests: XCTestCase {
         c.hydrateFromServer(queue: try ["x", "y", "z"].map { try Track.fixture($0) }, currentIndex: 1, isShuffle: false)
         XCTAssertEqual(c.queue.map(\.id), ["x", "y", "z"])
         XCTAssertEqual(c.currentIndex, 1)
-        XCTAssertNil(loadedId(c))
+        XCTAssertNil(c.loadedTrackId)
     }
 
     // MARK: A track gone from the server
@@ -237,7 +232,7 @@ final class PlayOrderPlaybackTests: XCTestCase {
         await waitForLoad(of: "a", c)
         c.skipGoneTrack()
         XCTAssertTrue(c.queue.isEmpty)
-        XCTAssertNil(loadedId(c), "the engine let go of the gone track")
+        XCTAssertNil(c.loadedTrackId, "the engine let go of the gone track")
         XCTAssertEqual(c.engine.status, .idle)
     }
 
@@ -248,6 +243,6 @@ final class PlayOrderPlaybackTests: XCTestCase {
         c.skipGoneTrack()
         XCTAssertEqual(c.queue.map(\.id), ["a"])
         XCTAssertEqual(c.currentIndex, 0, "it rests on the last real track")
-        XCTAssertNil(loadedId(c))
+        XCTAssertNil(c.loadedTrackId)
     }
 }

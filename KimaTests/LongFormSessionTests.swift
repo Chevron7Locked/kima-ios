@@ -163,8 +163,11 @@ final class LongFormSessionTests: LongFormSessionTestCase {
             old.begin()
             old.finishedItemId = "old-item"
             c.longFormSession = old
-            c.recoveryAttempts = 2
-            c.recoveryPosition = 40
+            for _ in 0..<2 {  // two rebuilds spent at one position
+                _ = c.recovery.decide(.itemError, .init(content: .episode, itemId: "old", neverReachedReady: false,
+                    wasPlaying: true, pendingSeek: nil, currentTime: 40, queueCount: 0, skipStep: .stop))
+            }
+            XCTAssertEqual(c.recovery.attempts, 2)
             let oldSkip = Task<Void, Never> { try? await Task.sleep(for: .seconds(60)) }
             c.skipTask = oldSkip
             defer { oldSkip.cancel() }
@@ -177,8 +180,7 @@ final class LongFormSessionTests: LongFormSessionTestCase {
             XCTAssertNotEqual(c.longFormSession?.policy, .sample(itunesId: "old"), "\(entry)")
             XCTAssertNil(old.finishedItemId, "the old session was ended: \(entry)")
             XCTAssertNil(c.longFormSession?.finishedItemId, "\(entry)")
-            XCTAssertEqual(c.recoveryAttempts, 0, "\(entry)")
-            XCTAssertEqual(c.recoveryPosition, -1, "\(entry)")
+            XCTAssertEqual(c.recovery.attempts, 0, "\(entry)")
             XCTAssertTrue(oldSkip.isCancelled, "\(entry)")
             XCTAssertNil(c.skipTask, "\(entry)")
             // Only the new session's timer is left (a sample runs none).
@@ -211,7 +213,7 @@ final class LongFormSessionTests: LongFormSessionTestCase {
         let c = try controller()
         try await start(.sample, on: c)
         let epoch = c.engine.loadEpoch
-        c.rebuildLongFormStream(at: { 10 }, autoplay: true)
+        c.loadCurrentItem(from: .at(10), autoplay: true)
         await waitUntil(message: "the rebuild loaded") { c.engine.loadEpoch > epoch && !c.engine.isLoadPending }
         XCTAssertEqual(loadedPath(c), "/api/podcasts/preview/100/snippet")
     }

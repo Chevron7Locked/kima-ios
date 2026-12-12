@@ -13,7 +13,8 @@ final class PlaybackQueueTests: XCTestCase {
     func testFullStopOnSingleTrackKeepsQueue() throws {
         let c = controller()
         c.seedQueue([try Track.fixture("a")])
-        c.applyMusicFailurePolicy()
+        c.spendTheRebuildBudget()
+        c.handleFailed()
         XCTAssertEqual(c.queue.map(\.id), ["a"])
         XCTAssertEqual(c.engine.status, .error)
         XCTAssertNotNil(c.engine.audioError)
@@ -22,9 +23,8 @@ final class PlaybackQueueTests: XCTestCase {
     func testThirdFailureKeepsQueueAndPlace() throws {
         let c = controller()
         c.seedQueue([try Track.fixture("a"), try Track.fixture("b"), try Track.fixture("c")], startAt: 1)
-        c.consecutiveErrorCount = 2
-        c.applyMusicFailurePolicy()
-        XCTAssertEqual(c.consecutiveErrorCount, 3)
+        c.spendTheRebuildBudget(strikes: 2)
+        c.handleFailed()
         XCTAssertEqual(c.currentIndex, 1)
         XCTAssertEqual(c.queue.count, 3)
         XCTAssertEqual(c.engine.status, .error)
@@ -45,7 +45,7 @@ final class PlaybackQueueTests: XCTestCase {
         c.seek(to: 42)
         XCTAssertEqual(c.displayTime, 42)
         XCTAssertEqual(c.engine.currentTime, 42)
-        XCTAssertEqual(c.lastKnownMusicPosition, 42)
+        XCTAssertEqual(c.recovery.lastKnownPosition, 42)
     }
 
     func testLoadKeepsSessionMode() {
@@ -150,7 +150,7 @@ final class PlaybackQueueTests: XCTestCase {
         XCTAssertEqual(c.duration, 100, "the track's own length until the stream loads")
         XCTAssertTrue(c.canSeek)
         c.seek(to: 30)
-        XCTAssertEqual(c.lastKnownMusicPosition, 30, "play starts here")
+        XCTAssertEqual(c.recovery.lastKnownPosition, 30, "play starts here")
         c.engine.duration = 98.5
         XCTAssertEqual(c.duration, 98.5, "the loaded stream's length wins")
     }

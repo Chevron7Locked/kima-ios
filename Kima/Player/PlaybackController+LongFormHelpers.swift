@@ -63,43 +63,36 @@ extension PlaybackController {
     /// read when the load is issued (see `loadStream`); nil starts at the file's top.
     func loadBookFile(_ file: AudiobookTrack, of session: BookSession, autoplay: Bool,
                       seekTo: @escaping @MainActor () -> Double?,
-                      prepare: (@MainActor () async -> Void)? = nil,
                       afterLoad: (@MainActor () -> Void)? = nil) {
-        let claim = engine.claimLoad()  // staleness guard — see loadCurrentTrack
-        loadStream(claim: claim, autoplay: autoplay, seekTo: seekTo, prepare: prepare,
-                   afterLoad: afterLoad) { source in
+        loadStream(autoplay: autoplay, seekTo: seekTo, afterLoad: afterLoad) { source in
             await source.playableURL(bookId: session.bookId, index: file.index)
         }
     }
 
     // MARK: - Loaders
 
-    /// Load the playing audiobook at `bookTime()`. `prepare` runs before the playable-URL ask (see
-    /// `loadStream`). The file is chosen from `bookTime()` at the call. When that is the file
-    /// already loaded, `bookTime()` is read again when the load is issued, so a skip within the file
-    /// made during the ticket fetch is where it starts (a skip to another file claims its own load).
+    /// Load the playing audiobook at `bookTime()`. The file is chosen from `bookTime()` at the call.
+    /// When that is the file already loaded, `bookTime()` is read again when the load is issued, so a
+    /// skip within the file made during the ticket fetch is where it starts (a skip to another file
+    /// claims its own load).
     /// When the file changes, the start is fixed at the call: `recoveryPoint` reads the engine's time
     /// against the loaded file, and the engine's time still belongs to the old one.
-    func loadBookPosition(bookTime: @escaping @MainActor () -> Double, autoplay: Bool,
-                          prepare: (@MainActor () async -> Void)? = nil) {
+    func loadBookPosition(bookTime: @escaping @MainActor () -> Double, autoplay: Bool) {
         // The session's loaded file moves here, before the async hop: the file in flight is the loaded one.
         guard let (target, session) = updateBook({ $0.markLoaded(at: bookTime()) }) else { return }
         let file = target.file
         let seekTo: @MainActor () -> Double? = target.isSameFile
             ? { session.fileTime(bookTime: bookTime(), in: file) }
             : { target.fileTime }
-        loadBookFile(file, of: session, autoplay: autoplay, seekTo: seekTo, prepare: prepare)
+        loadBookFile(file, of: session, autoplay: autoplay, seekTo: seekTo)
     }
 
     /// `seekTo` is read when the load is issued (see `loadStream`).
     func loadPodcastEpisode(
-        podcastId: String, episode: Episode, seekTo: @escaping @MainActor () -> Double?, autoplay: Bool,
-        prepare: (@MainActor () async -> Void)? = nil
+        podcastId: String, episode: Episode, seekTo: @escaping @MainActor () -> Double?, autoplay: Bool
     ) {
         let sampleItunesId = longFormSession?.policy.sampleItunesId  // read before the async hop: a sample streams its snippet
-        let epClaim = engine.claimLoad()  // staleness guard — see loadCurrentTrack
-        loadStream(claim: epClaim, autoplay: autoplay,
-                   seekTo: seekTo, prepare: prepare) { source in
+        loadStream(autoplay: autoplay, seekTo: seekTo) { source in
             if let sampleItunesId {
                 return await source.playableURL(sampleItunesId: sampleItunesId)
             }
@@ -113,22 +106,5 @@ extension PlaybackController {
         longFormSession?.bookFinished(session)
         engine.pause()
         nowPlayingHook?()
-    }
-
-    /// Rebuild the current audiobook/podcast stream at `position()`: seconds into the episode, or
-    /// into the whole book. It is read when the load is issued (an audiobook's file is chosen at the
-    /// call; see `loadBookPosition`). `autoplay` respects the play intent at the moment of failure —
-    /// a PAUSED long-form item whose connection dropped must come back paused at position, not auto-resume.
-    func rebuildLongFormStream(at position: @escaping @MainActor () -> Double, autoplay: Bool = true,
-                               prepare: (@MainActor () async -> Void)? = nil) {
-        switch playbackType {
-        case .audiobook:
-            loadBookPosition(bookTime: position, autoplay: autoplay, prepare: prepare)
-        case .podcastEpisode(let podcastId, let episode, _):
-            loadPodcastEpisode(podcastId: podcastId, episode: episode, seekTo: position,
-                               autoplay: autoplay, prepare: prepare)
-        case .track:
-            break
-        }
     }
 }

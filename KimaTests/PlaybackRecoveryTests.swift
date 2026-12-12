@@ -121,7 +121,7 @@ final class PlaybackRecoveryTests: XCTestCase {
     /// "never played" and falls back to the last known position.
     func testASkipOnAFailedTrackIsWhereItsRebuildStarts() {
         let c = controller()
-        c.lastKnownMusicPosition = 50   // the failed load's start
+        c.recovery.notePlayhead(50)   // the failed load's start
         c.engine.pendingSeek = 50
         c.engine.status = .error
         c.seek(to: 40)
@@ -134,7 +134,7 @@ final class PlaybackRecoveryTests: XCTestCase {
         let c = controller()
         c.apiClient = .stubbed()
         c.seedQueue([try Track.fixture("a"), try Track.fixture("b")])
-        for _ in 0..<c.maxRecoveryAttempts {
+        for _ in 0..<PlaybackRecovery.maxAttempts {
             playingAndStuck(c, at: 42)
             c.engine.giveUpOnStalledItem()
             XCTAssertNotEqual(c.engine.audioError, "playback keeps stalling. tap play to try again.")
@@ -156,7 +156,7 @@ final class PlaybackRecoveryTests: XCTestCase {
         for minute in 0..<5 {
             playingAndStuck(c, at: Double(minute) * 61)
             c.engine.giveUpOnStalledItem()
-            XCTAssertEqual(c.stallCount, 1)
+            XCTAssertEqual(c.recovery.stallCount, 1)
         }
         c.engine.clear()
     }
@@ -165,9 +165,8 @@ final class PlaybackRecoveryTests: XCTestCase {
         let c = controller()
         c.playbackType = .audiobook(book(loaded: 1))
         c.longFormSession = c.makeLongFormSession(client: .stubbed(), policy: .standard)
-        for _ in 0..<c.maxRecoveryAttempts { XCTAssertTrue(c.consumeRecoveryBudget(at: 20)) }
         c.engine.currentTime = 20
-        c.engine.currentLoadReachedReady = true
+        c.spendTheRebuildBudget()
         c.engine.debugSimulateStreamDrop()
         XCTAssertEqual(c.engine.status, .error)
         XCTAssertEqual(c.engine.audioError, "couldn't play this. tap play to try again.")

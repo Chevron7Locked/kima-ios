@@ -44,42 +44,14 @@ final class PlaybackController {
     /// Owns the lock-screen / remote-command surface. Set in `init`; never nil afterwards.
     private var nowPlaying: NowPlayingController?
 
-    // MARK: - Error tracking
-    // Internal so PlaybackController+Queue.swift can read/write them.
+    // MARK: - Recovery
+    // Internal so the PlaybackController+ extensions can reach it across the file boundary.
 
-    var consecutiveErrorCount: Int = 0
-
-    // MARK: - Mid-stream recovery
-    // Internal (no access modifier) so PlaybackController+Recovery.swift and
-    // PlaybackController+Queue.swift can read/write them across the file boundary.
-
-    /// Last-known MUSIC position (engine-relative seconds), refreshed every tick while playing
-    /// and captured on pause. On a recoverable `.failed` (e.g. a paused + backgrounded stream
-    /// whose connection dropped), the current item is rebuilt HERE, so resume()/togglePlayPause()
-    /// and AirPod play never restart the track from 0. Long-form persists via `saveProgress`.
-    var lastKnownMusicPosition: Double = 0
-
-    /// Position of the current recovery cycle, in `recoveryPoint` units. A materially different
-    /// position (> 1 s) starts a fresh cycle and resets `recoveryAttempts`; new content resets both.
-    var recoveryPosition: Double = -1
-
-    /// Bounded-retry counter for the current recovery cycle. Reset to 0 whenever an item reaches
-    /// `.readyToPlay` (engine.onReady) — a recovery that re-buffered — or the position moves on.
-    var recoveryAttempts: Int = 0
-
-    /// Max in-place rebuilds for a single track/position before falling through to the existing
-    /// full-stop / skip error policy, so a genuinely-unplayable track still eventually stops.
-    let maxRecoveryAttempts = 3
-
-    /// Track id whose "is it gone?" server check already ran for the current load
-    /// (`checkGoneThenRecover`). Reset per track in `loadCurrentTrack`, so a rebuild that fails
-    /// again goes straight to the rebuild ladder instead of asking again.
-    var goneCheckedTrackId: String?
-
-    /// Stall rebuilds of one item with under a minute of progress between them (`handleStalled`),
-    /// and the item and position of the last one.
-    @ObservationIgnored var stallCount = 0
-    @ObservationIgnored var stallAnchor: (item: String?, position: Double)?
+    /// What to do when the item fails (see `PlaybackRecovery`): the rebuild budget, the strikes, the
+    /// stall count, the gone check and the last known music position. Not observed: it moves on every
+    /// tick and only the controller's own extensions read it (a grep of `recovery` and `recoverySituation`
+    /// finds no view and no observation loop), so no reader re-fires and none is lost.
+    @ObservationIgnored var recovery = PlaybackRecovery()
 
     // MARK: - Long-form state
     // Internal so PlaybackController+LongForm.swift can mutate these.
@@ -126,7 +98,7 @@ final class PlaybackController {
 
     // MARK: - Vibe state
     // Internal (no access modifier) so PlaybackController+Vibe.swift can mutate these —
-    // same pattern as consecutiveErrorCount above.
+    // same pattern as `recovery` above.
     // Views must not set these directly; use toggleVibeMode(client:), playVibeQueue and checkVibeAvailability(client:).
 
     /// What built the current queue (song path, play similar, blend); nil for an ordinary queue. The one
@@ -277,7 +249,7 @@ final class PlaybackController {
         engine.onStalled = { [weak self] in self?.handleStalled() }
         engine.onPlaying = { [weak self] in
             guard let self else { return }
-            self.consecutiveErrorCount = 0
+            self.recovery.clearStrikes()
             // Re-assert the playback speed on every resume: `player.play()` resets `AVPlayer.rate`
             // to 1.0, so a long-form item would drop to 1.0x after any pause or interruption.
             // Music has no custom rate.
@@ -293,8 +265,7 @@ final class PlaybackController {
         // is never reset and the bounded retries still exhaust into the full-stop policy.
         engine.onReady = { [weak self] in
             guard let self else { return }
-            self.recoveryAttempts = 0
-            self.recoveryPosition = -1
+            self.recovery.refillBudget()
             // While this stream plays, mint + warm the NEXT stream URL off the critical
             // path, so an advance hits a warmed asset instead of a cold ticket-mint + TTFB.
             self.prefetchNextStream()
@@ -317,9 +288,7 @@ final class PlaybackController {
             }
             // Keep a running snapshot of the music position so a recoverable failure can
             // rebuild the item exactly where it dropped (never restart from 0).
-            if !self.playbackType.isLongForm {
-                self.lastKnownMusicPosition = self.engine.currentTime
-            }
+            self.notePlayhead()
             // Play reporting: feed the 1 Hz position to the listen meter (music only;
             // the meter ignores long-form / empty queue).
             self.observePlayPosition(trackId: self.currentTrack?.id)

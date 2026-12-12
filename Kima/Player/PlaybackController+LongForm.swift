@@ -63,7 +63,7 @@ extension PlaybackController {
         }
         longFormSession = nil
         endStation()
-        resetRecoveryBudget()   // new content starts with a full recovery budget
+        recovery.refillBudget()   // new content starts with a full recovery budget
     }
 
     // MARK: - Speed control (§4.3)
@@ -128,7 +128,7 @@ extension PlaybackController {
             engine.seek(to: seconds)
             // Every user seek (scrubber or ±30 s) is where a rebuild of a failed track restarts,
             // the top included: the engine's 0 can't tell "skipped to the top" from "never played".
-            lastKnownMusicPosition = seconds
+            notePlayhead()
         }
     }
 }

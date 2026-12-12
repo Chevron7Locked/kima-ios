@@ -29,9 +29,7 @@ extension PlaybackController {
         switch playbackType {
         case .track:
             if case .go = order.advance(.ended) {
-                loadCurrentTrack(autoplay: false)
-                nowPlayingHook?()
-                syncHook?()
+                loadCurrentTrackAndPublish(autoplay: false)
             } else {
                 pause()
                 seek(to: 0)

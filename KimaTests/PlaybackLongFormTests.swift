@@ -48,11 +48,4 @@ final class PlaybackLongFormTests: XCTestCase {
         XCTAssertEqual(c.currentIndex, 0)
         XCTAssertEqual(c.displayTime, 0)
     }
-
-    func testRecoveryBudgetIsPerPosition() {
-        let c = makeController()
-        for _ in 0..<c.maxRecoveryAttempts { XCTAssertTrue(c.consumeRecoveryBudget(at: 10)) }
-        XCTAssertFalse(c.consumeRecoveryBudget(at: 10.5))
-        XCTAssertTrue(c.consumeRecoveryBudget(at: 40))  // moved position starts a fresh cycle
-    }
 }

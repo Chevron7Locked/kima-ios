@@ -42,7 +42,7 @@ extension PlaybackController {
         longFormSession?.enteredItem(at: resumeAt)
         playbackType = type
         longFormNowPlayingMeta = meta
-        rebuildLongFormStream(at: { resumeAt }, autoplay: autoplay)
+        loadCurrentItem(from: .at(resumeAt), autoplay: autoplay)
         nowPlayingHook?()
     }
 }

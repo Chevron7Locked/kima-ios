@@ -2,21 +2,21 @@ import Foundation
 
 extension PlaybackController {
     /// Ask the stream source for a playable URL, then load the answer unless a newer load claimed
-    /// the player meanwhile. The caller mints `claim` (`engine.claimLoad()`) first, so load intents
-    /// are totally ordered. A refused mint ends in a terminal error with the queue kept — and the
-    /// login token is never a fallback. `prepare` runs before the ask (a rebuild drops its rejected
-    /// ticket there); `beforeLoad` / `afterLoad` wrap `engine.load`. `seekTo` is read when the load
-    /// is issued, after the ask: a rebuild restarts at a skip made while its ticket was fetched.
+    /// the player meanwhile. The load claims the player (`engine.claimLoad()`) when it is called,
+    /// before the ask: load intents are totally ordered, so a newer one (user next, a new queue, a
+    /// recovery rebuild, a cross-file seek) cancels this one instead of racing it. Landings and
+    /// teardowns bump the epoch (monotonic, never zeroed), so a stale claim can never collide. A
+    /// refused mint ends in a terminal error with the queue kept — and the login token is never a
+    /// fallback. `afterLoad` follows `engine.load`. `seekTo` is read when the load is issued, after
+    /// the ask: a rebuild restarts at a skip made while its ticket was fetched.
     func loadStream(
-        claim: Int, autoplay: Bool, seekTo: @escaping @MainActor () -> Double?,
-        prepare: (@MainActor () async -> Void)? = nil,
-        beforeLoad: (@MainActor () -> Void)? = nil,
+        autoplay: Bool, seekTo: @escaping @MainActor () -> Double?,
         afterLoad: (@MainActor () -> Void)? = nil,
         ask: @escaping @MainActor (StreamSource) async -> StreamSource.Answer
     ) {
+        let claim = engine.claimLoad()
         Task { @MainActor [weak self] in
             guard let self else { return }
-            await prepare?()
             // An unwired player (previews, silent test hosts) has no stream credential to ask for —
             // the same answer a refused mint gives.
             let answer: StreamSource.Answer
@@ -28,7 +28,6 @@ extension PlaybackController {
             guard self.engine.isCurrentLoad(claim) else { return }  // superseded — a newer intent owns the player
             switch answer {
             case .url(let url):
-                beforeLoad?()
                 self.engine.load(url: url, autoplay: autoplay, seekTo: seekTo())
                 afterLoad?()
             case .noTicket:

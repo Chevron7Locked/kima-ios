@@ -40,7 +40,7 @@ final class PlaybackEngine {
     /// Set by `PlaybackController`: the stall watchdog gave up on the current item (see +Stall).
     var onStalled: (() -> Void)?
 
-    /// Set by `PlaybackController` to reset `consecutiveErrorCount` on a successful
+    /// Set by `PlaybackController` to clear the recovery strikes on a successful
     /// transition into `.playing`.
     var onPlaying: (() -> Void)?
 
@@ -158,7 +158,7 @@ final class PlaybackEngine {
 
     /// True once the current load generation reached `.readyToPlay`. A failure on a load that
     /// never got there is the controller's cue to ask the server whether the track still exists
-    /// (`PlaybackController.checkGoneThenRecover`). Reset per `load(url:)`.
+    /// (`PlaybackController.askServerIfTrackIsGone`). Reset per `load(url:)`.
     var currentLoadReachedReady = false
 
     /// Wall-clock instant of the current `load(url:)` — the `.readyToPlay` probe measures the

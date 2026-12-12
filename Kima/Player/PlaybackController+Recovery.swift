@@ -8,29 +8,13 @@ private let recoveryLog = Logger(subsystem: "com.chevron7locked.kima", category:
 #endif
 
 // MARK: - Mid-stream recovery (music, audiobooks, podcasts)
-// When a stream fails or stalls mid-session (often a paused, backgrounded item whose connection dropped), rebuild
-// the item from a fresh stream URL at the position it stopped, keeping queue and lock-screen widget. Bounded per
-// position: past the budget, music applies the skip / stop policy and long-form stops with its place kept.
+// When a stream fails or stalls mid-session (often a paused, backgrounded item whose connection dropped), the
+// controller builds the engine's situation, `PlaybackRecovery` answers with one decision, and `carryOut` does it:
+// rebuild the item from a fresh stream URL at the position it stopped (queue and lock-screen widget kept), skip,
+// or stop. The rebuild is bounded per position: past the budget, music skips or stops and long-form stops with
+// its place kept.
 
 extension PlaybackController {
-
-    /// Spend one rebuild from the per-position budget. A position more than 1 s from the current
-    /// cycle's (or no cycle yet) starts a fresh cycle. False when the budget is used up.
-    func consumeRecoveryBudget(at position: Double) -> Bool {
-        if recoveryPosition < 0 || abs(position - recoveryPosition) > 1.0 {
-            recoveryPosition = position
-            recoveryAttempts = 0
-        }
-        guard recoveryAttempts < maxRecoveryAttempts else { return false }
-        recoveryAttempts += 1
-        return true
-    }
-
-    /// New content starts with a full budget.
-    func resetRecoveryBudget() {
-        recoveryAttempts = 0
-        recoveryPosition = -1
-    }
 
     /// Id of what is loaded: the track, the audiobook or the episode.
     var nowPlayingItemId: String? {
@@ -41,125 +25,80 @@ extension PlaybackController {
         }
     }
 
-    /// Where a rebuild restarts, in `rebuildCurrentItem` units: seconds into the track or episode,
+    /// The engine and the queue as the recovery module reads them.
+    var recoverySituation: PlaybackRecovery.Situation {
+        let content: PlaybackRecovery.Situation.Content
+        switch playbackType {
+        case .track:                    content = .track
+        case .podcastEpisode:           content = .episode
+        case .audiobook(let session):   content = .book(fileOffset: session.loadedFile?.startOffset ?? 0)
+        }
+        return PlaybackRecovery.Situation(
+            content: content, itemId: nowPlayingItemId, neverReachedReady: !engine.currentLoadReachedReady,
+            wasPlaying: engine.wasPlayingBeforeFailure, pendingSeek: engine.pendingSeek,
+            currentTime: engine.currentTime, queueCount: queue.count, skipStep: order.step(.skip))
+    }
+
+    /// Where a rebuild restarts, in `loadCurrentItem` units: seconds into the track or episode,
     /// seconds into the whole audiobook. A load that failed before playing restarts where it was asked to.
     /// An audiobook's value reads the session's loaded file, which the loaders move before their
     /// async hop: a read deferred past a file change pairs the new file's offset with the old file's time.
-    var recoveryPoint: Double {
-        let engineTime = engine.pendingSeek ?? engine.currentTime
-        switch playbackType {
-        case .track:
-            return engineTime > 0 ? engineTime : lastKnownMusicPosition
-        case .podcastEpisode:
-            return engineTime
-        case .audiobook(let session):
-            return session.bookTime(engineTime: engineTime)
-        }
+    /// The situation also carries fields `resumePoint` ignores (queue count, play order's step); they are
+    /// plain reads with no side effect, so the deferred read stays as late as its own inputs.
+    var recoveryPoint: Double { recovery.resumePoint(recoverySituation) }
+
+    /// The music playhead moved: where a failed track's rebuild restarts when the engine's time is lost.
+    /// Reads the engine's time (a seek has already moved it). Long-form keeps its place in its session.
+    func notePlayhead() {
+        guard !playbackType.isLongForm else { return }
+        recovery.notePlayhead(engine.currentTime)
     }
 
     // MARK: - Failure entry points
 
-    /// The engine's item failed. A music track that never played gets the gone check first; every
-    /// other failure goes to the rebuild ladder.
+    /// The engine's item failed.
     func handleFailed() {
         cancelSkipDebounce()  // a pending skip must not seek a torn-down/next item
-        // Gone check: a load that never reached .readyToPlay may be a track that no longer exists
-        // (album deleted, file gone). Ask the server once per track load before spending the
-        // rebuild budget. Mid-play drops (the item had played) go straight to the ladder.
-        if case .track = playbackType, !engine.currentLoadReachedReady,
-           let id = currentTrack?.id, goneCheckedTrackId != id {
-            checkGoneThenRecover()
-            return
-        }
-        recoverOrApplyFailurePolicy()
+        carryOut(recovery.decide(.itemError, recoverySituation))
     }
 
     /// The watchdog gave up on a stream that stopped sending audio. It is rebuilt like a drop; after
-    /// `maxRecoveryAttempts` stalls of one item less than a minute of audio apart, playback stops
+    /// `PlaybackRecovery.maxAttempts` stalls of one item less than a minute of audio apart, playback stops
     /// with the place kept (web: "playback stalled repeatedly").
     func handleStalled() {
-        let item = nowPlayingItemId
-        let position = recoveryPoint
-        if let anchor = stallAnchor, anchor.item == item, abs(position - anchor.position) <= 60 {
-            stallCount += 1
-        } else {
-            stallCount = 1
-        }
-        stallAnchor = (item, position)
-        guard stallCount <= maxRecoveryAttempts else {
+        let decision = recovery.decide(.stall, recoverySituation)
+        // The stop for repeated stalls keeps the place and the item, so a pending skip still seeks it.
+        if decision != .stop(.stalling) { cancelSkipDebounce() }
+        carryOut(decision)
+    }
+
+    /// Do what `PlaybackRecovery` decided: the one place a failure changes what plays.
+    func carryOut(_ decision: PlaybackRecovery.Decision) {
+        switch decision {
+        case .retry(let position, let autoplay):
             #if DEBUG
-            recoveryLog.error("KIMA_AUDIO stall budget exhausted at \(String(format: "%.1f", position), privacy: .public)s")
+            recoveryLog.error("KIMA_AUDIO rebuild-at-position \(String(format: "%.1f", position), privacy: .public)s attempt=\(self.recovery.attempts, privacy: .public) resume=\(autoplay, privacy: .public)")
             #endif
-            stallCount = 0
-            engine.signalExternalError("playback keeps stalling. tap play to try again.")
+            // The lock screen keeps the item, shown paused, while it rebuilds.
             nowPlayingHook?()
-            return
-        }
-        handleFailed()
-    }
-
-    /// The failure ladder: rebuild in place while the per-position budget lasts, then the policy.
-    func recoverOrApplyFailurePolicy() {
-        if attemptRecovery() { return }
-        applyFailurePolicy()
-    }
-
-    /// Past the budget: music counts the error and skips or stops; long-form stops with its place kept.
-    func applyFailurePolicy() {
-        if playbackType.isLongForm {
-            engine.signalExternalError("couldn't play this. tap play to try again.")
-            nowPlayingHook?()
-        } else {
-            applyMusicFailurePolicy()
-        }
-    }
-
-    /// Rebuild the current item at `recoveryPoint` with the play intent it failed with.
-    ///
-    /// - Returns: `true` when a rebuild was launched (the caller must NOT run the failure policy);
-    ///   `false` when nothing is loaded or this position's budget is spent.
-    func attemptRecovery() -> Bool {
-        guard isActive else { return false }
-        let position = recoveryPoint
-        guard consumeRecoveryBudget(at: position) else {
+            // Drop the cached ticket first: a clock-valid ticket the server just rejected would fail the rebuild too.
+            streamSource?.dropTicket()
+            loadCurrentItem(from: .resumePoint, autoplay: autoplay)
+        case .skip(.failedTrack(let index)):
+            order.go(to: index)
+            loadCurrentTrackAndPublish(autoplay: true)  // currentIndex advanced
+        case .skip(.goneTrack):
+            skipGoneTrack()
+        case .stop(let stop):
             #if DEBUG
-            recoveryLog.error("KIMA_AUDIO recovery budget EXHAUSTED at \(String(format: "%.1f", position), privacy: .public)s → failure policy")
+            recoveryLog.error("KIMA_AUDIO recovery stop: \(stop.message, privacy: .public)")
             #endif
-            return false
-        }
-        // Play intent at the instant the stream died: playing → resume; paused → stay paused.
-        let resumePlaying = engine.wasPlayingBeforeFailure
-        #if DEBUG
-        recoveryLog.error("KIMA_AUDIO rebuild-at-position \(String(format: "%.1f", position), privacy: .public)s attempt=\(self.recoveryAttempts, privacy: .public) resume=\(resumePlaying, privacy: .public)")
-        #endif
-        // Preserve the resume point for resume()/togglePlayPause()/AirPod play if the user races
-        // the rebuild (the engine is .error until the new item lands).
-        if case .track = playbackType { lastKnownMusicPosition = position }
-        // The lock screen keeps the item, shown paused, while it rebuilds.
-        nowPlayingHook?()
-        rebuildCurrentItem(autoplay: resumePlaying)
-        return true
-    }
-
-    /// Reload the current item at `recoveryPoint` with a fresh stream ticket: a clock-valid ticket
-    /// the server rejects would fail the rebuild too. No ticket or URL ends in loadStream's terminal
-    /// error with the queue kept; a repeat failure comes back through `handleFailed`, and reaching
-    /// .readyToPlay resets the budget. `recoveryPoint` is read when the load is issued, so a skip
-    /// made during the fetch wins. An audiobook's file is chosen at the call (see `loadBookPosition`).
-    func rebuildCurrentItem(autoplay: Bool) {
-        // Drop the cached ticket first: a clock-valid ticket the server just rejected would fail the rebuild too.
-        let prepare: @MainActor () async -> Void = { [weak self] in self?.streamSource?.dropTicket() }
-        switch playbackType {
-        case .track:
-            guard queue.indices.contains(currentIndex) else { return }
-            let track = queue[currentIndex]
-            let claim = engine.claimLoad()  // staleness guard — see loadCurrentTrack
-            loadStream(claim: claim, autoplay: autoplay, seekTo: { self.recoveryPoint },
-                       prepare: prepare) { source in
-                await source.playableURL(trackId: track.id)
-            }
-        case .audiobook, .podcastEpisode:
-            rebuildLongFormStream(at: { self.recoveryPoint }, autoplay: autoplay, prepare: prepare)
+            // Full stop: keep the queue and the place. Tapping play reloads this item
+            // (togglePlayPause/resume treat .error as "rebuild here").
+            engine.signalExternalError(stop.message)
+            nowPlayingHook?()
+        case .askServer:
+            askServerIfTrackIsGone()
         }
     }
 
@@ -167,11 +106,10 @@ extension PlaybackController {
 
     /// The stream failed before it ever played: ask the server whether the track still exists
     /// (`KimaAPIClient.streamStatus`). AVPlayerItem's error carries no documented HTTP status, so
-    /// the server's own answer is the signal. 404 → `skipGoneTrack()` (no rebuilds, no strike);
-    /// anything else, or no answer → the unchanged ladder. Asked once per track load.
-    func checkGoneThenRecover() {
+    /// the server's own answer is the signal. 404 → a gone track (no rebuilds, no strike); anything
+    /// else, or no answer → the item error again, which the module does not ask about twice.
+    func askServerIfTrackIsGone() {
         guard let id = currentTrack?.id else { return }
-        goneCheckedTrackId = id
         let client = apiClient
         // Observe (don't mint) the play-intent epoch: a newer intent — user next, a new queue, a
         // tap on play — bumps it, and this answer is dropped as stale.
@@ -182,11 +120,7 @@ extension PlaybackController {
             #if DEBUG
             recoveryLog.error("KIMA_AUDIO gone-check track=\(id, privacy: .public) status=\(status.map { "\($0)" } ?? "nil", privacy: .public)")
             #endif
-            if status == 404 {
-                self.skipGoneTrack()
-            } else {
-                self.recoverOrApplyFailurePolicy()
-            }
+            self.carryOut(self.recovery.decide(status == 404 ? .goneTrack : .itemError, self.recoverySituation))
         }
     }
 
@@ -214,7 +148,7 @@ extension PlaybackController {
     }
 
     #if DEBUG
-    /// DEBUG: fire a synthetic stream-drop on the engine so `attemptRecovery()` above runs on
+    /// DEBUG: fire a synthetic stream-drop on the engine so `carryOut` rebuilds the item on
     /// demand (wired to the ⚡︎ button in FullPlayerView). Pause a track first, tap it, and watch the
     /// widget survive + resume at position — the deterministic test for the crown-jewel recovery.
     func debugSimulateStreamDrop() { engine.debugSimulateStreamDrop() }

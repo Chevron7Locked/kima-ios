@@ -17,8 +17,7 @@ extension PlaybackController {
         queueOrigin = nil; vibeSimilarities = [:]  // a new queue ends any vibe queue (stopLongForm ends any station)
         // Restore music audio session mode (spokenAudio was set for long-form).
         engine.claimAudioSession(mode: .default)
-        consecutiveErrorCount = 0
-        resetRecoveryBudget()           // fresh playback → fresh recovery budget
+        recovery.clearStrikes()         // fresh playback → no failed tracks in a row
 
         order.replace(with: tracks, startAt: startIndex, shuffle: shuffle)
 
@@ -29,26 +28,64 @@ extension PlaybackController {
 
     // MARK: - URL building + item loading
 
+    /// The current index moved to a track that now loads: load it, show it on the lock screen, save the queue's place.
+    func loadCurrentTrackAndPublish(autoplay: Bool) {
+        loadCurrentTrack(autoplay: autoplay)
+        nowPlayingHook?()
+        syncHook?()
+    }
+
     /// Load `queue[currentIndex]` into the engine (internal so +Queue.swift can call it after queue mutations).
     /// Mints (or reuses) a stream ticket in a Task, then loads unless a newer load claimed the player meanwhile.
     func loadCurrentTrack(autoplay: Bool, seekTo: Double? = nil) {
         guard !queue.isEmpty, queue.indices.contains(currentIndex) else { return }
         order.rearmRepeatOne()  // a new track re-arms the restart-once gate
-        // Track the load position so a recoverable failure rebuilds here (not at 0). A
-        // brand-new track loads with seekTo == nil → the snapshot resets to 0.
-        lastKnownMusicPosition = seekTo ?? 0
-        // Fresh track → fresh recovery budget and a fresh gone check.
-        resetRecoveryBudget()
-        goneCheckedTrackId = nil
+        // A new track is a fresh recovery budget and gone check, and the position it loads at is where a
+        // recoverable failure rebuilds it (a brand-new track loads with seekTo == nil → the top).
+        recovery.trackLoading(at: seekTo)
         let track = queue[currentIndex]
         hydrateCurrentTrackCoverIfNeeded()  // radio/shuffle/vibe tracks arrive without album metadata
-        // Staleness guard: claim at mint (loadEpoch). The claim is minted before the hop, so a second load intent
-        // (user next, recovery rebuild, cross-file seek) cancels the in-flight one instead of racing it.
-        // Landings and teardowns bump the epoch (monotonic, never zeroed) so a stale claim can never collide.
-        let loadClaim = engine.claimLoad()
-        loadStream(claim: loadClaim, autoplay: autoplay, seekTo: { seekTo }) { source in
+        loadTrack(track, autoplay: autoplay, seekTo: { seekTo })
+        refillStationIfAtTail()
+    }
+
+    /// Stream `track` into the engine; `seekTo` is read when the load is issued (see `loadStream`).
+    func loadTrack(_ track: Track, autoplay: Bool, seekTo: @escaping @MainActor () -> Double?) {
+        loadStream(autoplay: autoplay, seekTo: seekTo) { source in
             await source.playableURL(trackId: track.id)
         }
-        refillStationIfAtTail()
+    }
+
+    // MARK: - Loading what is current
+
+    /// Where `loadCurrentItem` starts the item.
+    enum LoadStart {
+        /// A place fixed at the call: seconds into the track or episode, into the whole audiobook.
+        case at(Double)
+        /// The recovery module's resume point, read when the load is issued, so a skip made while the
+        /// ticket is fetched is where the rebuild starts.
+        case resumePoint
+    }
+
+    /// The one load of the current track, audiobook or episode, in place: the queue, the session and the
+    /// lock screen stay. Not a new item: it leaves the recovery budget, strikes and gone check alone
+    /// (`loadCurrentTrack` is the load of a track that just became current). An audiobook's file is chosen
+    /// at the call (see `loadBookPosition`).
+    func loadCurrentItem(from start: LoadStart, autoplay: Bool) {
+        let position: @MainActor () -> Double = {
+            switch start {
+            case .at(let seconds): return seconds
+            case .resumePoint:     return self.recoveryPoint
+            }
+        }
+        switch playbackType {
+        case .track:
+            guard queue.indices.contains(currentIndex) else { return }
+            loadTrack(queue[currentIndex], autoplay: autoplay, seekTo: position)
+        case .audiobook:
+            loadBookPosition(bookTime: position, autoplay: autoplay)
+        case .podcastEpisode(let podcastId, let episode, _):
+            loadPodcastEpisode(podcastId: podcastId, episode: episode, seekTo: position, autoplay: autoplay)
+        }
     }
 }

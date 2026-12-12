@@ -25,9 +25,7 @@ extension PlaybackController {
 
         switch order.advance(.previous) {
         case .go:
-            loadCurrentTrack(autoplay: engine.isPlaying)
-            nowPlayingHook?()
-            syncHook?()        // currentIndex changed
+            loadCurrentTrackAndPublish(autoplay: engine.isPlaying)  // currentIndex changed
         case .again, .stop:
             // At the beginning — restart current.
             restartCurrent()
@@ -50,9 +48,7 @@ extension PlaybackController {
             restartCurrent()
             nowPlayingHook?()
         case .go:
-            loadCurrentTrack(autoplay: true)
-            nowPlayingHook?()
-            syncHook?()        // currentIndex advanced
+            loadCurrentTrackAndPublish(autoplay: true)  // currentIndex advanced
         case .stop:
             break  // end of non-repeating queue on manual skip; stay at current track.
         }
@@ -102,9 +98,7 @@ extension PlaybackController {
         cancelSkipDebounce()
         cancelStationResume()
         order.advance(.jump(to: index))
-        loadCurrentTrack(autoplay: true)
-        nowPlayingHook?()
-        syncHook?()        // currentIndex changed
+        loadCurrentTrackAndPublish(autoplay: true)  // currentIndex changed
     }
 
     // MARK: - onEnded handler — TRACK path + long-form branches
@@ -148,30 +142,6 @@ extension PlaybackController {
             engine.pause()
             seek(to: 0)
             refillStation(resumeIfEnded: true)
-        }
-    }
-
-    // MARK: - Music failure policy (the recovery ladder is in +Recovery)
-
-    /// The music error policy: count the error, then either skip to the
-    /// next track or stop with an error (the queue and place are kept). Runs only after
-    /// `attemptRecovery()` is exhausted or impossible.
-    func applyMusicFailurePolicy() {
-        consecutiveErrorCount += 1
-        if consecutiveErrorCount >= 3 || queue.count <= 1 {
-            // Full stop: keep the queue and the place. Tapping play reloads this track
-            // (togglePlayPause/resume treat .error as "rebuild here").
-            engine.signalExternalError("couldn't play this. tap play to try again.")
-            nowPlayingHook?()
-        } else {
-            // Skip to next track, whatever the repeat mode.
-            if case .go = order.advance(.skip) {
-                loadCurrentTrack(autoplay: true)
-            } else {
-                engine.signalExternalError("couldn't play this. tap play to try again.")
-            }
-            nowPlayingHook?()
-            syncHook?()        // currentIndex advanced
         }
     }
 

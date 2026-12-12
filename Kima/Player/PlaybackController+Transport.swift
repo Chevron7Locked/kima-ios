@@ -11,7 +11,7 @@ extension PlaybackController {
         if engine.isPlaying || engine.isWaitingForAudio {
             // Snapshot position so a background stream-drop can rebuild exactly here (a load in
             // flight has no position yet; its resume seek still lands).
-            if !playbackType.isLongForm, engineStatus != .loading { lastKnownMusicPosition = engine.currentTime }
+            if engineStatus != .loading { notePlayhead() }
             engine.pause()
         } else if engineStatus == .idle || engineStatus == .error {
             reloadCurrentItemAtPosition()
@@ -28,9 +28,9 @@ extension PlaybackController {
     private func reloadCurrentItemAtPosition() {
         if playbackType.isLongForm {
             let resumeAt = max(0, longFormSession?.lastSavedTime ?? 0)
-            rebuildLongFormStream(at: { resumeAt })
+            loadCurrentItem(from: .at(resumeAt), autoplay: true)
         } else if !queue.isEmpty {
-            loadCurrentTrack(autoplay: true, seekTo: lastKnownMusicPosition)
+            loadCurrentTrack(autoplay: true, seekTo: recovery.lastKnownPosition)
         } else {
             engine.play()   // nothing loaded and nothing to load → inert
         }
@@ -40,7 +40,7 @@ extension PlaybackController {
         cancelStationResume()
         // Snapshot the music position so a resume after a background stream-drop rebuilds
         // exactly here (long-form persists via saveProgress on the same pause).
-        if !playbackType.isLongForm { lastKnownMusicPosition = engine.currentTime }
+        notePlayhead()
         engine.pause()
         nowPlayingHook?()
     }

@@ -66,7 +66,7 @@ final class AppEnvironment {
 
     /// App-wide Add-to-Playlist presenter. Any surface (context menu, hero button, track row)
     /// calls `env.playlistPicker.present(_:)`; `AppShellView` hosts the sheet off its `source`.
-    let playlistPicker = PlaylistPickerModel()
+    let playlistPicker: PlaylistPickerModel
     /// The activity sheet's tab and loaded lists, kept between opens.
     let activity = ActivityStore()
 
@@ -152,6 +152,7 @@ final class AppEnvironment {
         self.events = sseManager
         self.router = NavigationRouter()
         self.whatsNew = WhatsNewGateModel(client: apiClient)
+        self.playlistPicker = PlaylistPickerModel(client: apiClient)
         self.issueReports = IssueReportStore()
         // Wire syncHook before any start() so no mutation events are missed.
         // Weak capture of coordinator breaks the potential AppEnvironment → player →

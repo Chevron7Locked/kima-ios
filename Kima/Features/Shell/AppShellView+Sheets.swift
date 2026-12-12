@@ -41,8 +41,8 @@ extension AppShellView {
         }
         // Add-to-Playlist sheet — app-level; driven by env.playlistPicker.source.
         // Dismissal (swipe or in-sheet action) sets source back to nil.
-        .sheet(item: playlistPickerSource) { source in
-            PlaylistPickerSheet(source: source)
+        .sheet(item: playlistPickerSource) { _ in
+            PlaylistPickerSheet()
                 .appEnvironment(env, toastCenter)
         }
         // What's-new release window — app-level gate (web parity: AuthenticatedLayout

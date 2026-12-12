@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - PlaylistAddSource → [Track] resolver
 // Single source of truth for resolving a library source (tracks / album / artist) to an ordered [Track] list,
-// used by the Add-to-Playlist sheet (maps to IDs) and every Add-to-Queue surface.
+// used by the Add-to-Playlist model (maps to IDs) and every Add-to-Queue surface.
 
 /// Tracks resolved from a library source, and how many of its albums failed to load
 /// (callers say "couldn't load n albums" rather than silently playing fewer songs).

@@ -53,7 +53,7 @@ extension KimaAPIClient {
     // MARK: - Track management
 
     /// POST /playlists/:id/items/batch — add up to 500 tracks in one request, appended in the given order.
-    /// Callers with more than 500 tracks must send ≤500-item chunks in order (see `PlaylistPickerSheet`); order is
+    /// Callers with more than 500 tracks must send ≤500-item chunks in order (see `PlaylistPickerModel`); order is
     /// only guaranteed within one call. Errors: 404 unknown playlist, 403 not owner, 400 bad body.
     func addTracksToPlaylist(playlistId: String, trackIds: [String]) async throws -> BatchAddTracksResponse {
         let body = BatchAddTracksBody(trackIds: trackIds)

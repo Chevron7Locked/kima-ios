@@ -49,7 +49,7 @@ extension Int {
 
 // MARK: - Array.chunked
 //
-// Splits an array into ordered slices of at most `size` elements. PlaylistPickerSheet uses it to stay under the
+// Splits an array into ordered slices of at most `size` elements. PlaylistPickerModel uses it to stay under the
 // 500-item cap on POST /playlists/:id/items/batch.
 
 extension Array {

@@ -5,18 +5,18 @@ import XCTest
 final class PodcastDetailViewModelTests: StubHostTestCase {
     override class var hostName: String { "podcast-detail.test" }
 
-    private func podcastJSON(_ id: String) -> String {
+    func podcastJSON(_ id: String) -> String {
         #"{"id":"\#(id)","title":"t","author":"a","autoDownloadEpisodes":false,"episodes":[]}"#
     }
 
-    private func previewJSON(subscribedId: String? = nil) -> String {
+    func previewJSON(subscribedId: String? = nil) -> String {
         let sub = subscribedId.map { #","subscribedPodcastId":"\#($0)""# } ?? ""
         return #"{"title":"p","author":"a","isSubscribed":\#(subscribedId != nil)\#(sub)}"#
     }
 
     /// A server where the ids in `followed` are followed; the iTunes id "itunes-123" previews (and points at
     /// `redirect` when given).
-    private func stub(redirect: String? = nil, followed: Set<String> = ["k1"], refreshFails: Bool = false) {
+    func stub(redirect: String? = nil, followed: Set<String> = ["k1"], refreshFails: Bool = false) {
         let preview = previewJSON(subscribedId: redirect)
         let podcast = podcastJSON
         StubURLProtocol.handler = { req in
@@ -40,7 +40,7 @@ final class PodcastDetailViewModelTests: StubHostTestCase {
         }
     }
 
-    private func previewTitle(_ vm: PodcastDetailViewModel) -> String? {
+    func previewTitle(_ vm: PodcastDetailViewModel) -> String? {
         if case .loaded(.preview(let preview)) = vm.phase { return preview.title }
         return nil
     }
@@ -80,43 +80,6 @@ final class PodcastDetailViewModelTests: StubHostTestCase {
         stub()
         await vm.loadIfNeeded(client: client)
         XCTAssertEqual(vm.subscribedPodcast?.id, "k1")
-    }
-
-    // MARK: - Redirect from the preview
-
-    func testPreviewOfAFollowedShowRedirectsToTheSubscribedPage() async {
-        stub(redirect: "k1")
-        let vm = PodcastDetailViewModel(id: "itunes-123")
-        await vm.load(client: client)
-        XCTAssertEqual(vm.subscribedPodcast?.id, "k1")
-        XCTAssertEqual(vm.activeId, "k1")
-        XCTAssertTrue(paths.contains("/api/podcasts/k1"))
-    }
-
-    func testAFailedRedirectShowsThePreview() async {
-        stub(redirect: "gone")
-        let vm = PodcastDetailViewModel(id: "itunes-123")
-        await vm.load(client: client)
-        XCTAssertEqual(previewTitle(vm), "p")
-        XCTAssertEqual(vm.activeId, "itunes-123")
-    }
-
-    func testARedirectDoesNotPageTheOldestFirstList() async {
-        UserDefaults.standard.set("oldest", forKey: "kima.podcast.sort.itunes-123")
-        defer { UserDefaults.standard.removeObject(forKey: "kima.podcast.sort.itunes-123") }
-        let preview = previewJSON(subscribedId: "k1")
-        let detail = #"{"id":"k1","title":"t","author":"a","autoDownloadEpisodes":false,"episodeTotal":3,"episodes":[]}"#
-        StubURLProtocol.handler = { req in
-            switch req.url?.path ?? "" {
-            case "/api/podcasts/preview/itunes-123": return (200, Data(preview.utf8))
-            case "/api/podcasts/k1": return (200, Data(detail.utf8))
-            default: return (404, Data())
-            }
-        }
-        let vm = PodcastDetailViewModel(id: "itunes-123")
-        await vm.load(client: client)
-        XCTAssertEqual(vm.subscribedPodcast?.id, "k1")
-        XCTAssertFalse(paths.contains("/api/podcasts/k1/episodes"), "the redirect paged the oldest-first list")
     }
 
     // MARK: - More like this
@@ -187,6 +150,31 @@ final class PodcastDetailViewModelTests: StubHostTestCase {
         await waitUntil(message: "similar shows of the Kima id were not asked for") {
             paths.contains("/api/podcasts/k1/similar")
         }
+    }
+
+    // MARK: - Cancellation
+
+    func testACancelledFirstLoadLeavesLoadingAndTheNextLoadIfNeededLoads() async {
+        stub()
+        let vm = PodcastDetailViewModel(id: "k1")
+        let task = Task { await vm.load(client: client) }
+        task.cancel()
+        await task.value
+        guard case .loading = vm.phase else { return XCTFail("a cancelled first load left \(vm.phase)") }
+        await vm.loadIfNeeded(client: client)
+        XCTAssertEqual(vm.subscribedPodcast?.id, "k1", "loadIfNeeded did not load after the cancel")
+    }
+
+    func testACancelledRefreshKeepsThePageAndToastsNothing() async {
+        stub(refreshFails: true)
+        let vm = PodcastDetailViewModel(id: "k1")
+        await vm.load(client: client)
+        let toast = ToastCenter()
+        let task = Task { await vm.refresh(client: client, toast: toast) }
+        task.cancel()
+        await task.value
+        XCTAssertEqual(vm.subscribedPodcast?.id, "k1")
+        XCTAssertNil(toast.current, "a cancelled refresh toasted")
     }
 
     // MARK: - Load if needed

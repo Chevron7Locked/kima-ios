@@ -7,7 +7,6 @@ struct ArtistDetailView: View {
     @Binding var path: [LibraryRoute]
 
     @Environment(AppEnvironment.self) private var env
-    @Environment(ToastCenter.self) private var toast
     @State private var vm = ArtistDetailViewModel()
     @State private var didAppearOnce = false
 
@@ -19,11 +18,11 @@ struct ArtistDetailView: View {
                 }
         }
         .navigationBarTitleDisplayMode(.inline)
-        .task { await vm.load(id: artistId, using: env.client, toast: toast) }
+        .task { await vm.load(id: artistId, using: env.client) }
         // The view lives on in the navigation stack, so `.task` runs once per push. Albums
         // imported after the first visit would stay invisible until back-out-and-re-enter;
         // re-fetch on re-entry (the web refetches on every mount). `load` keeps the shown
-        // content while the fetch runs, so the swap is silent; a failed re-fetch toasts.
+        // content while the fetch runs, so the swap is silent, and so is a failed re-fetch.
         .onAppear {
             if didAppearOnce { reload() }
             didAppearOnce = true
@@ -31,7 +30,7 @@ struct ArtistDetailView: View {
     }
 
     private func reload() {
-        Task { await vm.load(id: artistId, using: env.client, toast: toast) }
+        Task { await vm.load(id: artistId, using: env.client) }
     }
 }
 
@@ -102,7 +101,7 @@ private struct ArtistDetailContent: View {
         .onDisappear { vm.preview.stop() }
         .sheet(isPresented: $showMetadataEditor) {
             MetadataEditorView(kind: .artist(artist)) {
-                Task { await vm.load(id: artist.id, name: artist.effectiveName, using: env.client, toast: toast) }
+                Task { await vm.load(id: artist.id, name: artist.effectiveName, using: env.client) }
             }
             .appEnvironment(env, toast)
         }

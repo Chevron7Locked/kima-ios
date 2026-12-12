@@ -36,17 +36,29 @@ final class PlaylistDetailLoadTests: XCTestCase {
         XCTAssertEqual(message, "couldn't load playlist")
     }
 
-    func testAFailedReloadKeepsTheListAndItsCoversAndToastsTheNoun() async {
+    func testAFailedPullToRefreshKeepsTheListAndItsCoversAndToastsTheNoun() async {
         StubURLProtocol.handler = { _ in (200, Self.playlistJSON(name: "mix", tracks: ["1", "2"])) }
         let vm = PlaylistDetailViewModel()
-        let toast = ToastCenter()
-        await vm.load(id: "p", using: client, toast: toast)
+        await vm.load(id: "p", using: client)
         StubURLProtocol.handler = { _ in (500, Data()) }
-        let landed = await vm.load(id: "p", using: client, toast: toast)
+        let toast = ToastCenter()
+        let landed = await vm.refresh(id: "p", using: client, toast: toast)
         XCTAssertFalse(landed)
         XCTAssertEqual(vm.playlist?.items?.count, 2)
         XCTAssertEqual(vm.coverIds, ["c1", "c2"])
         XCTAssertEqual(toast.current?.message, "couldn't refresh playlist")
+        XCTAssertEqual(toast.current?.style, .error)
+    }
+
+    func testAFailedAutomaticReloadKeepsTheListAndItsCovers() async {
+        StubURLProtocol.handler = { _ in (200, Self.playlistJSON(name: "mix", tracks: ["1", "2"])) }
+        let vm = PlaylistDetailViewModel()
+        await vm.load(id: "p", using: client)
+        StubURLProtocol.handler = { _ in (500, Data()) }
+        let landed = await vm.load(id: "p", using: client)
+        XCTAssertFalse(landed)
+        XCTAssertEqual(vm.playlist?.items?.count, 2, "a failed revisit replaced the list")
+        XCTAssertEqual(vm.coverIds, ["c1", "c2"])
     }
 
     func testAFailedRemoveRestoresTheListByReloadingAndSaysSo() async {

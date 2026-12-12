@@ -67,18 +67,32 @@ final class AlbumDetailLoadTests: StubHostTestCase {
 
     // MARK: - Reload
 
-    func testAFailedReloadKeepsTheAlbumAndToastsTheNoun() async {
-        let json = #"{"id":"a1","title":"Library","owned":true,"tracks":[{"id":"t1","title":"one","duration":1,"trackNo":1}]}"#
+    private let libraryAlbumJSON = #"{"id":"a1","title":"Library","owned":true,"tracks":[{"id":"t1","title":"one","duration":1,"trackNo":1}]}"#
+
+    func testAFailedPullToRefreshKeepsTheAlbumAndToastsTheNoun() async {
+        let json = libraryAlbumJSON
         StubURLProtocol.handler = { _ in (200, Data(json.utf8)) }
         let vm = AlbumDetailViewModel()
-        let toast = ToastCenter()
-        await vm.load(id: "a1", using: client, toast: toast)
+        await vm.load(id: "a1", using: client)
         StubURLProtocol.handler = { _ in (500, Data()) }
-        await vm.load(id: "a1", using: client, toast: toast)
+        let toast = ToastCenter()
+        await vm.refresh(id: "a1", using: client, toast: toast)
         XCTAssertEqual(albumTitle(vm), "Library")
         XCTAssertEqual(toast.current?.message, "couldn't refresh album")
+        XCTAssertEqual(toast.current?.style, .error)
         XCTAssertEqual(vm.cachedOwnedQueue.map(\.id), ["t1"], "the track caches did not survive the failed reload")
         XCTAssertEqual(vm.cachedSections.first?.tracks.map(\.title), ["one"])
+    }
+
+    func testAFailedAutomaticReloadKeepsTheAlbum() async {
+        let json = libraryAlbumJSON
+        StubURLProtocol.handler = { _ in (200, Data(json.utf8)) }
+        let vm = AlbumDetailViewModel()
+        await vm.load(id: "a1", using: client)
+        StubURLProtocol.handler = { _ in (500, Data()) }
+        await vm.load(id: "a1", using: client)
+        XCTAssertEqual(albumTitle(vm), "Library", "a failed revisit replaced the album")
+        XCTAssertEqual(vm.cachedOwnedQueue.map(\.id), ["t1"])
     }
 
     func testAReloadOfADiscoveryAlbumRefreshesThroughDiscovery() async {
@@ -89,13 +103,13 @@ final class AlbumDetailLoadTests: StubHostTestCase {
         }
         let vm = AlbumDetailViewModel()
         let toast = ToastCenter()
-        await vm.load(id: "rg-1", using: client, toast: toast)
+        await vm.load(id: "rg-1", using: client)
         StubURLProtocol.handler = { req in
             req.url?.path == "/api/artists/album/rg-1"
                 ? (200, Self.albumJSON("rg-1", title: "Discovery v2"))
                 : (404, Data())
         }
-        await vm.load(id: "rg-1", using: client, toast: toast)
+        await vm.refresh(id: "rg-1", using: client, toast: toast)
         XCTAssertEqual(albumTitle(vm), "Discovery v2")
         XCTAssertNil(toast.current)
     }

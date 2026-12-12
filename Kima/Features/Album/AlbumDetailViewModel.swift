@@ -33,9 +33,18 @@ final class AlbumDetailViewModel {
     // MARK: - Load (with discovery fallback)
 
     /// Loads the album from the library; an album that is not there falls back to the discovery album by
-    /// release-group id. Pull-to-refresh and a reload after an edit take the same path and keep the album on screen
-    /// until the fresh one lands; a failed reload toasts "couldn't refresh album".
-    func load(id: String, using client: KimaAPIClient, toast: ToastCenter? = nil) async {
+    /// release-group id. A reload (a revisit, a reload after an edit) keeps the album on screen until the fresh one
+    /// lands, and a failed one says nothing.
+    func load(id: String, using client: KimaAPIClient) async {
+        await fetch(id: id, using: client, toast: nil)
+    }
+
+    /// Pull-to-refresh: the same load, and a failure with the album shown toasts "couldn't refresh album".
+    func refresh(id: String, using client: KimaAPIClient, toast: ToastCenter) async {
+        await fetch(id: id, using: client, toast: toast)
+    }
+
+    private func fetch(id: String, using client: KimaAPIClient, toast: ToastCenter?) async {
         await page.load(
             { AlbumPage(try await client.getAlbum(id: id)) },
             fallbacks: [{ _ in { AlbumPage(try await client.getAlbumDiscovery(rgMbid: id)) } }],

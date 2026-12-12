@@ -108,15 +108,13 @@ final class ArtistDetailLoadTests: StubHostTestCase {
 
     // MARK: - Reload
 
-    func testAFailedReloadKeepsTheArtistAndToastsTheNoun() async {
+    func testAFailedReloadKeepsTheArtist() async {
         serve(library: [200])
         let vm = ArtistDetailViewModel()
-        let toast = ToastCenter()
-        await vm.load(id: "12", using: client, toast: toast)
+        await vm.load(id: "12", using: client)
         serve(library: [403])
-        await vm.load(id: "12", using: client, toast: toast)
-        XCTAssertEqual(artistName(vm), "Library")
-        XCTAssertEqual(toast.current?.message, "couldn't refresh artist")
+        await vm.load(id: "12", using: client)
+        XCTAssertEqual(artistName(vm), "Library", "a failed re-entry replaced the artist")
     }
 
     func testAFailedReloadOnAServerErrorNeitherRetriesNorSwapsInADiscoveryArtist() async {
@@ -125,7 +123,7 @@ final class ArtistDetailLoadTests: StubHostTestCase {
         await vm.load(id: "12", name: "Library", using: client)
         let before = paths.count
         serve(library: [500])
-        await vm.load(id: "12", name: "Library", using: client, toast: ToastCenter())
+        await vm.load(id: "12", name: "Library", using: client)
         XCTAssertEqual(artistName(vm), "Library", "a failed re-entry replaced the library artist")
         XCTAssertEqual(paths.count - before, 1, "a reload retried or went to discovery: \(paths)")
     }

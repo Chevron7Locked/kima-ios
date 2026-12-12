@@ -29,7 +29,7 @@ struct AlbumDetailView: View {
             showMetadataEditor = true
         }
         #endif
-        .task { await vm.load(id: albumId, using: env.client, toast: toast) }
+        .task { await vm.load(id: albumId, using: env.client) }
         .sheet(isPresented: $showMetadataEditor) {
             if case .loaded(let content) = vm.phase {
                 MetadataEditorView(kind: .album(content.album)) { reload() }
@@ -43,7 +43,7 @@ struct AlbumDetailView: View {
     }
 
     private func reload() {
-        Task { await vm.load(id: albumId, using: env.client, toast: toast) }
+        Task { await vm.load(id: albumId, using: env.client) }
     }
 
     @ViewBuilder
@@ -93,8 +93,8 @@ struct AlbumDetailView: View {
                 AlbumHeroBackdrop(coverId: AlbumHeroView.coverId(for: album))
             }
             // Pull-to-refresh is a reload: the current album stays on screen until the fresh one lands, and a
-            // failure toasts "couldn't refresh album".
-            .refreshable { await vm.load(id: albumId, using: env.client, toast: toast) }
+            // failure toasts "couldn't refresh album". Only a pull speaks; the other reloads are silent.
+            .refreshable { await vm.refresh(id: albumId, using: env.client, toast: toast) }
             .onDisappear { vm.preview.stop() }
         }
     }

@@ -30,10 +30,20 @@ final class PlaylistDetailViewModel {
 
     // MARK: - Load
 
-    /// Loads or reloads the playlist; a reload keeps the old list when it fails. Pass `toast` to say "couldn't refresh
-    /// playlist"; the callers that report the failure themselves leave it nil. True when the fresh playlist landed.
+    /// Loads or reloads the playlist; a reload (a revisit, the reload that undoes a failed edit) keeps the old list
+    /// when it fails and says nothing: the failed edit reports itself. True when the fresh playlist landed.
     @discardableResult
-    func load(id: String, using client: KimaAPIClient, toast: ToastCenter? = nil) async -> Bool {
+    func load(id: String, using client: KimaAPIClient) async -> Bool {
+        await fetch(id: id, using: client, toast: nil)
+    }
+
+    /// Pull-to-refresh: the same load, and a failure with the playlist shown toasts "couldn't refresh playlist".
+    @discardableResult
+    func refresh(id: String, using client: KimaAPIClient, toast: ToastCenter) async -> Bool {
+        await fetch(id: id, using: client, toast: toast)
+    }
+
+    private func fetch(id: String, using client: KimaAPIClient, toast: ToastCenter?) async -> Bool {
         let outcome = await page.load({ try await client.getPlaylist(id: id) }, toast: toast)
         if outcome == .loaded { coverIds = playlistMosaicCoverIds(from: playlist?.items) }
         return outcome == .loaded

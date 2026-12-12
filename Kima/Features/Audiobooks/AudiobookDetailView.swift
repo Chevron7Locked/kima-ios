@@ -12,25 +12,12 @@ struct AudiobookDetailView: View {
     @State private var heroHeight: CGFloat = 0
 
     var body: some View {
-        ZStack {
-            KimaScreenGround()
-            content
+        KimaPhaseScreen(phase: vm.phase, retry: { Task { await vm.load(id: id, client: env.client) } }) { book in
+            bookScroll(book)
         }
-        .navigationBarTitleDisplayMode(.inline)
         .task {
             await vm.load(id: id, client: env.client)
             await vm.fetchPalette(server: env.server)
-        }
-    }
-
-    // MARK: - Content branch
-
-    @ViewBuilder
-    private var content: some View {
-        switch vm.phase {
-        case .loading: KimaLoadingState()
-        case .loaded(let book): bookScroll(book)
-        case .failed(let message): errorView(message)
         }
     }
 
@@ -213,12 +200,6 @@ struct AudiobookDetailView: View {
     /// Whether this book's sound is audible (ADR 0001) — the chapter list's waveform light.
     private func isThisBookAudible(_ book: Audiobook) -> Bool {
         env.player.isAudible(bookId: book.id)
-    }
-
-    // MARK: - Error
-
-    private func errorView(_ message: String) -> some View {
-        KimaErrorState(message: message) { Task { await vm.load(id: id, client: env.client) } }
     }
 }
 

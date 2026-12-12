@@ -27,15 +27,11 @@ struct PodcastDetailView: View {
     }
 
     var body: some View {
-        Group {
-            switch vm.phase {
-            case .loading:
-                loadingView
-            case .failed(let msg):
-                errorView(msg)
-            case .loaded(.subscribed(let podcast)):
+        KimaPhaseScreen(phase: vm.phase, retry: { Task { await vm.load(client: env.client) } }) { content in
+            switch content {
+            case .subscribed(let podcast):
                 subscribedBody(podcast)
-            case .loaded(.preview(let preview)):
+            case .preview(let preview):
                 PodcastPreviewView(
                     preview: preview,
                     itunesId: id,
@@ -58,8 +54,6 @@ struct PodcastDetailView: View {
                 }
             }
         }
-        .background(KimaScreenGround())
-        .navigationBarTitleDisplayMode(.inline)
         .task { await vm.loadIfNeeded(client: env.client) }
         .navigationDestination(item: $similarDetailId) { PodcastDetailView(id: $0) }
         .navigationDestination(item: $chartCategoryId) { PodcastChartDestination(categoryId: $0) }
@@ -71,18 +65,6 @@ struct PodcastDetailView: View {
                 }
             }
         }
-    }
-
-    // MARK: - Phase views
-
-    private var loadingView: some View {
-        KimaLoadingState()
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private func errorView(_ message: String) -> some View {
-        KimaErrorState(message: message) { Task { await vm.load(client: env.client) } }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     // MARK: - Subscribed body

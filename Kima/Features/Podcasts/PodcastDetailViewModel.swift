@@ -83,8 +83,13 @@ final class PodcastDetailViewModel {
             fetchSimilar(podcastId: id, client: client)
             loadedSubscribed = true
             return .subscribed(podcast)
-        }, fallbacks: [{ [self] _ in { [self] in try await previewContent(itunesId: id, client: client) } }])
-        // Only the direct subscribed load pages the oldest-first list; a redirect from the preview does not.
+        }, fallbacks: [{ [self] _ in { [self] in
+            // A preview that redirects to the followed show lands subscribed, like a direct load.
+            let content = try await previewContent(itunesId: id, client: client)
+            if case .subscribed = content { loadedSubscribed = true }
+            return content
+        } }])
+        // A subscribed page, direct or by redirect, pages the oldest-first list; a preview does not.
         if outcome == .loaded, loadedSubscribed { await sortChanged(client: client) }
     }
 

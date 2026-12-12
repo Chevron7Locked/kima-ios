@@ -38,8 +38,9 @@ struct PlaylistDetailView: View {
             Button("cancel", role: .cancel) { vm.isRenaming = false }
         }
         .kimaShareSheet(url: $shareURL)
-        .task { await vm.load(id: playlistId, using: env.client, toast: toast) }
-        .refreshable { await vm.load(id: playlistId, using: env.client, toast: toast) }
+        .task { await vm.load(id: playlistId, using: env.client) }
+        // Only a pull says "couldn't refresh playlist"; a revisit is silent.
+        .refreshable { await vm.refresh(id: playlistId, using: env.client, toast: toast) }
     }
 
     // MARK: - Main content

@@ -12,19 +12,9 @@ struct ChangelogView: View {
     @State private var expanded: Set<String> = []
 
     var body: some View {
-        Group {
-            switch vm.phase {
-            case .loading:
-                KimaLoadingState(onRetry: { Task { await vm.load(client: env.client) } })
-            case .failed(let message):
-                KimaErrorState(message: message) { Task { await vm.load(client: env.client) } }
-            case .loaded(let changelog):
-                content(changelog)
-            }
+        KimaPhaseScreen(phase: vm.phase, retry: { Task { await vm.load(client: env.client) } }) { changelog in
+            content(changelog)
         }
-        .kimaScreenCanvas()
-        .navigationTitle("")
-        .navigationBarTitleDisplayMode(.inline)
         // Read again on every visit: an item can settle on the server between visits.
         .task { await vm.load(client: env.client) }
     }

@@ -20,7 +20,7 @@ extension PlaybackController {
             publishedAt: snippet.publishedAt, episodeNumber: nil, season: nil, progress: nil,
             imageUrl: nil, isDownloaded: nil, audioUrl: nil
         )
-        queue = []
+        order.clear()
         playbackType = .podcastEpisode(podcastId: itunesId, episode: episode, queue: [episode])
         podcastSampleItunesId = itunesId
         longFormAPIClient = client

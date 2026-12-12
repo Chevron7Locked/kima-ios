@@ -199,57 +199,15 @@ extension PlaybackController {
         #if DEBUG
         recoveryLog.error("KIMA_AUDIO gone-skip track=\(self.queue[gone].id, privacy: .public) remaining=\(self.queue.count - 1, privacy: .public)")
         #endif
-        queue.remove(at: gone)
+        let removal = order.remove([gone])
         playerNotice = "skipped a track that's no longer on your server"
-        guard !queue.isEmpty else {
-            // Every queued track was gone — nothing left to play.
-            currentIndex = 0
-            shuffleOrder = []
-            shufflePosition = 0
+        switch removal {
+        case .emptied, .restedAtEnd:
+            // Every queued track was gone, or the gone one was last with repeat off: nothing
+            // plays. The queue rests on its last real track, unloaded (tapping play reloads it).
             engine.clear()
-            nowPlayingHook?()
-            syncHook?()
-            return
-        }
-
-        let landing: Int
-        var advance = true
-        if isShuffle, let pos = shuffleOrder.firstIndex(of: gone) {
-            // Drop the dead slot and renumber the queue indices that sat after it.
-            shuffleOrder.remove(at: pos)
-            shuffleOrder = shuffleOrder.map { $0 > gone ? $0 - 1 : $0 }
-            if pos < shuffleOrder.count {
-                shufflePosition = pos
-            } else if repeatMode != .off {
-                shufflePosition = 0
-            } else {
-                shufflePosition = shuffleOrder.count - 1
-                advance = false
-            }
-            landing = shuffleOrder[shufflePosition]
-        } else {
-            // Linear: the following track slid into the dead slot.
-            if gone < queue.count {
-                landing = gone
-            } else if repeatMode != .off {
-                landing = 0
-            } else {
-                landing = queue.count - 1
-                advance = false
-            }
-            if isShuffle {   // order didn't hold the dead index — rebuild it around the landing
-                shuffleOrder = buildShuffleOrder(keeping: landing, total: queue.count)
-                shufflePosition = 0
-            }
-        }
-
-        currentIndex = landing
-        if advance {
+        case .advanced, .currentKept:
             loadCurrentTrack(autoplay: true)
-        } else {
-            // The gone track was last and repeat is off: rest on the last real track, unloaded
-            // (tapping play reloads it), instead of clearing the queue.
-            engine.clear()
         }
         nowPlayingHook?()
         syncHook?()

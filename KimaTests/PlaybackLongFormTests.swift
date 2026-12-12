@@ -33,8 +33,7 @@ final class PlaybackLongFormTests: XCTestCase {
 
     func testSleepEndOfTrackQueuesNextPaused() throws {
         let c = makeController()
-        c.queue = [try Track.fixture("a"), try Track.fixture("b")]
-        c.currentIndex = 0
+        c.order.replace(with: [try Track.fixture("a"), try Track.fixture("b")])
         c.sleepTimer.endPolicy = .endOfTrack
         XCTAssertTrue(c.consumeSleepAfterCurrentItem())
         XCTAssertEqual(c.currentIndex, 1)
@@ -43,8 +42,7 @@ final class PlaybackLongFormTests: XCTestCase {
 
     func testSleepEndOfTrackAtQueueEndRestsAtZero() throws {
         let c = makeController()
-        c.queue = [try Track.fixture("a")]
-        c.currentIndex = 0
+        c.order.replace(with: [try Track.fixture("a")])
         c.sleepTimer.endPolicy = .endOfTrack
         XCTAssertTrue(c.consumeSleepAfterCurrentItem())
         XCTAssertEqual(c.currentIndex, 0)
@@ -56,5 +54,40 @@ final class PlaybackLongFormTests: XCTestCase {
         for _ in 0..<c.maxRecoveryAttempts { XCTAssertTrue(c.consumeRecoveryBudget(at: 10)) }
         XCTAssertFalse(c.consumeRecoveryBudget(at: 10.5))
         XCTAssertTrue(c.consumeRecoveryBudget(at: 40))  // moved position starts a fresh cycle
+    }
+
+    // MARK: Long-form starts leave no music queue behind
+
+    private func controllerWithAMusicQueue() throws -> PlaybackController {
+        StubURLProtocol.handler = { _ in (200, Data("{}".utf8)) }
+        let c = PlaybackController.stubbed()
+        c.order.replace(with: [try Track.fixture("a"), try Track.fixture("b")])
+        return c
+    }
+
+    func testStartingAnAudiobookEmptiesTheMusicQueue() async throws {
+        let c = try controllerWithAMusicQueue()
+        let book = try JSONDecoder().decode(Audiobook.self, from: Data(
+            #"{"id":"b1","title":"book","author":"a","duration":600}"#.utf8))
+        await c.playAudiobook(book, client: .stubbed())
+        XCTAssertTrue(c.queue.isEmpty)
+    }
+
+    func testStartingAnEpisodeEmptiesTheMusicQueue() throws {
+        let c = try controllerWithAMusicQueue()
+        let show = try JSONDecoder().decode(Podcast.self, from: Data(
+            #"{"id":"p","title":"show","author":"a","autoDownloadEpisodes":false,"episodes":[]}"#.utf8))
+        let episode = try Episode.fixture("e1")
+        c.playPodcastEpisode(episode, podcast: show, queue: [episode], client: .stubbed())
+        XCTAssertTrue(c.queue.isEmpty)
+    }
+
+    func testStartingASampleEmptiesTheMusicQueue() throws {
+        let c = try controllerWithAMusicQueue()
+        let preview = try JSONDecoder().decode(PodcastPreview.self, from: Data(
+            #"{"title":"Show","author":"A","isSubscribed":false}"#.utf8))
+        let snippet = PodcastSnippet(title: "First", publishedAt: "2020-01-01T00:00:00Z", duration: 1200)
+        c.playPodcastSample(snippet, of: preview, itunesId: "100", client: .stubbed())
+        XCTAssertTrue(c.queue.isEmpty)
     }
 }

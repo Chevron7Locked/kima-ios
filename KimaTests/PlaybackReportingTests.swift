@@ -60,7 +60,7 @@ final class PlaybackReportingTests: XCTestCase {
         }
         let c = controller()
         c.apiClient = .stubbed()
-        c.queue = try ["a", "b"].map(Track.fixture)
+        c.order.replace(with: try ["a", "b"].map(Track.fixture))
         return c
     }
 

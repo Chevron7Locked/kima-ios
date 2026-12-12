@@ -105,18 +105,7 @@ extension PlaybackController {
         guard !queue.isEmpty, canAdoptServerQueue else { return }
 
         endStation()   // a queue from another device is not this device's station
-        self.queue = queue
-        let clamped = max(0, min(currentIndex, queue.count - 1))
-        self.currentIndex = clamped
-        self.isShuffle = isShuffle
-
-        if isShuffle {
-            shuffleOrder = buildShuffleOrder(keeping: clamped, total: queue.count)
-            shufflePosition = 0
-        } else {
-            shuffleOrder = []
-            shufflePosition = 0
-        }
+        order.replace(with: queue, startAt: currentIndex, shuffle: isShuffle)
 
         // Update the lock screen with the restored track identity (shows paused, no URL loaded).
         // syncHook is intentionally NOT called here.
@@ -175,7 +164,7 @@ extension PlaybackController {
             let fillsArtist = !Self.hasArtist(elem) && Self.hasArtist(full)
             let fillsCover = !Self.hasCover(elem) && Self.hasCover(full)
             guard fillsArtist || fillsCover else { continue }
-            queue[idx] = full                             // @Observable → mini + full player re-render
+            order.refresh(at: idx, with: full)            // @Observable → mini + full player re-render
             changed = true
         }
         if changed { nowPlayingHook?() }

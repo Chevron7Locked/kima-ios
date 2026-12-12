@@ -78,15 +78,12 @@ extension PlaybackController {
         guard let session = stationSession else { return }
         stationSession = nil
         guard let shuffle = session.listenerShuffle, shuffle != isShuffle else { return }
-        isShuffle = shuffle
-        shuffleOrder = shuffle && !queue.isEmpty ? buildShuffleOrder(keeping: currentIndex, total: queue.count) : []
-        shufflePosition = 0
+        order.setShuffle(shuffle)
     }
 
     /// True when the song now playing is the last one the queue will play.
     var isAtQueueTail: Bool {
-        if isShuffle { return shufflePosition >= shuffleOrder.count - 1 }
-        return currentIndex >= queue.count - 1
+        order.isAtEnd
     }
 
     /// Called when a song starts: on the last queued song, fetch the station's next batch.
@@ -114,21 +111,11 @@ extension PlaybackController {
             guard let self, self.stationSession === session, !fresh.isEmpty, case .track = self.playbackType else { return }
             // Still resting on the last song: nothing else started while the batch loaded.
             let wasAtTail = self.isAtQueueTail
-            let firstNew = self.queue.count
-            let firstNewPosition = self.shuffleOrder.count
-            self.queue.append(contentsOf: fresh)
-            if self.isShuffle {
-                // In shuffle mode the new songs join the play order shuffled among themselves.
-                self.shuffleOrder.append(contentsOf: (firstNew..<self.queue.count).shuffled())
-            }
-            if session.resumeWhenFilled, wasAtTail, !self.isPlaying {
+            // In shuffle mode the new songs join the play order shuffled among themselves.
+            let firstNew = self.order.append(fresh, shuffled: true)
+            if session.resumeWhenFilled, wasAtTail, !self.isPlaying, let firstNew {
                 session.resumeWhenFilled = false
-                if self.isShuffle {
-                    self.shufflePosition = firstNewPosition
-                    self.currentIndex = self.shuffleOrder[firstNewPosition]
-                } else {
-                    self.currentIndex = firstNew
-                }
+                self.order.go(to: firstNew)
                 self.loadCurrentTrack(autoplay: true)
             }
             self.nowPlayingHook?()

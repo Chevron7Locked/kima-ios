@@ -20,21 +20,19 @@ final class PlaybackController {
     func notePlayRequest() { playRequestCount += 1 }
 
     // MARK: - Queue state
-    // Internal (no `private(set)`) so PlaybackController+Queue.swift can mutate these.
-    // Within the app module, views must not set these directly — use the public API.
 
-    var queue: [Track] = []
-    var currentIndex: Int = 0
+    /// The play order (GLOSSARY): tracks, cursor, shuffle and repeat; changes go through its methods by convention
+    /// (internal so extensions and tests can call them). It is one stored property, so any change, even
+    /// `rearmRepeatOne()` on every load or an advance answering stop, re-fires every reader of `queue`,
+    /// `currentIndex`, `isShuffle` and `repeatMode` (queue sheet, transport controls, now-playing bar, vibe map,
+    /// the sync coordinator). Harmless: they only re-read cheap values, and nothing writes in response.
+    var order = PlayOrder()
 
-    /// Permutation of queue indices for shuffle mode. `shuffleOrder[0]` is always the track
-    /// that was playing when shuffle was toggled on (Fisher-Yates keep-current).
-    var shuffleOrder: [Int] = []
-
-    /// Current position within `shuffleOrder`; irrelevant when `isShuffle == false`.
-    var shufflePosition: Int = 0
-
-    var isShuffle: Bool = false
-    var repeatMode: RepeatMode = .off
+    // Read-only views of `order` for the views and the sync coordinator.
+    var queue: [Track] { order.queue }
+    var currentIndex: Int { order.currentIndex }
+    var isShuffle: Bool { order.isShuffle }
+    var repeatMode: RepeatMode { order.repeatMode }
 
     // MARK: - Hooks
 
@@ -52,11 +50,6 @@ final class PlaybackController {
     // Internal so PlaybackController+Queue.swift can read/write them.
 
     var consecutiveErrorCount: Int = 0
-
-    /// Gates the first manual `next()` while `repeatMode == .one`: the first Next restarts the
-    /// current track, only a second advances. Reset whenever a new track
-    /// loads or the repeat mode changes.
-    var repeatOneRestartConsumed = false
 
     // MARK: - Mid-stream recovery
     // Internal (no access modifier) so PlaybackController+Recovery.swift and
@@ -155,7 +148,7 @@ final class PlaybackController {
 
     // MARK: - Vibe state
     // Internal (no access modifier) so PlaybackController+Vibe.swift can mutate these —
-    // same pattern as consecutiveErrorCount / repeatOneRestartConsumed above.
+    // same pattern as consecutiveErrorCount above.
     // Views must not set these directly; use toggleVibeMode(client:), playVibeQueue and checkVibeAvailability(client:).
 
     /// What built the current queue (song path, play similar, blend); nil for an ordinary queue. The one

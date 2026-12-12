@@ -17,7 +17,6 @@ import sys
 
 LIMIT = 350
 BASELINE = {
-    "Kima/Player/PlaybackController.swift": 357,
     "Kima/Player/QueueSheet.swift": 352,
 }
 

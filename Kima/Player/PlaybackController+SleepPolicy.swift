@@ -28,10 +28,7 @@ extension PlaybackController {
         // Stop AFTER this item: line up the next one paused, so play carries on in the morning.
         switch playbackType {
         case .track:
-            let (nextIdx, nextShufflePos) = computeNext()
-            if repeatMode != .one, let nextIdx {
-                currentIndex = nextIdx
-                if let nextShufflePos { shufflePosition = nextShufflePos }
+            if case .go = order.advance(.ended) {
                 loadCurrentTrack(autoplay: false)
                 nowPlayingHook?()
                 syncHook?()

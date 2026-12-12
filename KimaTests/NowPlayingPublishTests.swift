@@ -17,8 +17,7 @@ final class NowPlayingPublishTests: XCTestCase {
     /// The music track every state test stages, so the publish path has a session to speak for.
     private func seededMusic() throws -> PlaybackController {
         let c = controller()
-        c.queue = [try Track.fixture("a")]
-        c.currentIndex = 0
+        c.order.replace(with: [try Track.fixture("a")])
         return c
     }
 

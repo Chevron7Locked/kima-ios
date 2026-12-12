@@ -12,7 +12,7 @@ final class PlaybackQueueTests: XCTestCase {
 
     func testFullStopOnSingleTrackKeepsQueue() throws {
         let c = controller()
-        c.queue = [try Track.fixture("a")]
+        c.order.replace(with: [try Track.fixture("a")])
         c.applyMusicFailurePolicy()
         XCTAssertEqual(c.queue.map(\.id), ["a"])
         XCTAssertEqual(c.engine.status, .error)
@@ -21,8 +21,7 @@ final class PlaybackQueueTests: XCTestCase {
 
     func testThirdFailureKeepsQueueAndPlace() throws {
         let c = controller()
-        c.queue = [try Track.fixture("a"), try Track.fixture("b"), try Track.fixture("c")]
-        c.currentIndex = 1
+        c.order.replace(with: [try Track.fixture("a"), try Track.fixture("b"), try Track.fixture("c")], startAt: 1)
         c.consecutiveErrorCount = 2
         c.applyMusicFailurePolicy()
         XCTAssertEqual(c.consecutiveErrorCount, 3)
@@ -33,18 +32,16 @@ final class PlaybackQueueTests: XCTestCase {
 
     func testEnqueueUnderShuffleExtendsPlayOrder() throws {
         let c = controller()
-        c.queue = [try Track.fixture("a"), try Track.fixture("b"), try Track.fixture("c")]
-        c.isShuffle = true
-        c.shuffleOrder = [1, 0, 2]
-        c.currentIndex = 1
+        c.order.replace(with: [try Track.fixture("a"), try Track.fixture("b"), try Track.fixture("c")], startAt: 1, shuffle: true)
+        let before = c.order.shuffleOrder
         c.enqueue(tracks: [try Track.fixture("d"), try Track.fixture("e")])
-        XCTAssertEqual(c.shuffleOrder, [1, 0, 2, 3, 4])
+        XCTAssertEqual(c.order.shuffleOrder, before + [3, 4])
         XCTAssertEqual(c.queue.count, 5)
     }
 
     func testPausedSeekUpdatesTimes() throws {
         let c = controller()
-        c.queue = [try Track.fixture("a")]
+        c.order.replace(with: [try Track.fixture("a")])
         c.seek(to: 42)
         XCTAssertEqual(c.displayTime, 42)
         XCTAssertEqual(c.engine.currentTime, 42)
@@ -164,53 +161,37 @@ final class PlaybackQueueTests: XCTestCase {
         XCTAssertFalse(c.canSeek)
     }
 
-    // MARK: Wrapping at the end of the queue
-
-    func testAutoAdvanceWrapsAtTheEndOnlyWithRepeatAll() throws {
-        let c = controller()
-        c.queue = [try Track.fixture("a"), try Track.fixture("b")]
-        c.currentIndex = 1
-        for (mode, wraps) in [(RepeatMode.off, false), (.one, false), (.all, true)] {
-            c.repeatMode = mode
-            XCTAssertEqual(c.computeNext().queueIndex, wraps ? 0 : nil, "repeat \(mode)")
-        }
-    }
-
     // MARK: - Transport button capabilities at the queue ends
 
     func testNextGreyedOnLastTrackOnlyWithoutRepeat() throws {
         let c = controller()
-        c.queue = [try Track.fixture("a"), try Track.fixture("b")]
-        c.currentIndex = 1
+        c.order.replace(with: [try Track.fixture("a"), try Track.fixture("b")], startAt: 1)
         XCTAssertFalse(c.canGoNext, "last track, repeat off: next has nowhere to go")
-        c.repeatMode = .all
+        c.order.setRepeat(.all)
         XCTAssertTrue(c.canGoNext, "repeat-all wraps to the first track")
-        c.repeatMode = .one
+        c.order.setRepeat(.one)
         XCTAssertTrue(c.canGoNext, "repeat-one's first Next restarts the current track")
-        c.repeatOneRestartConsumed = true
+        c.order.advance(.next)
         XCTAssertTrue(c.canGoNext, "after the restart, repeat-one behaves like repeat-all")
     }
 
     func testPreviousGreyedOnFirstTrackAtTheTop() throws {
         let c = controller()
-        c.queue = [try Track.fixture("a"), try Track.fixture("b")]
+        c.order.replace(with: [try Track.fixture("a"), try Track.fixture("b")])
         XCTAssertFalse(c.canGoPrevious, "first track at the top: previous has nowhere to go")
         c.engine.currentTime = 3.5
         XCTAssertTrue(c.canGoPrevious, "3 s in, previous means restart this track")
         c.engine.currentTime = 0
-        c.repeatMode = .all
+        c.order.setRepeat(.all)
         XCTAssertTrue(c.canGoPrevious, "repeat-all wraps to the last track")
     }
 
     func testTransportCapabilitiesFollowPlayOrderUnderShuffle() throws {
         let c = controller()
-        c.queue = [try Track.fixture("a"), try Track.fixture("b"), try Track.fixture("c")]
-        c.isShuffle = true
-        c.shuffleOrder = [1, 0, 2]
-        c.shufflePosition = 0
+        c.order.replace(with: [try Track.fixture("a"), try Track.fixture("b"), try Track.fixture("c")], shuffle: true)
         XCTAssertTrue(c.canGoNext)
         XCTAssertFalse(c.canGoPrevious, "first in shuffle order, nothing before it")
-        c.shufflePosition = 2
+        c.order.go(to: c.order.playOrder[2])
         XCTAssertFalse(c.canGoNext, "last in shuffle order, nothing after it")
         XCTAssertTrue(c.canGoPrevious)
     }
@@ -226,10 +207,9 @@ final class PlaybackQueueTests: XCTestCase {
         for (mode, expected) in [(RepeatMode.off, 1), (.one, 0), (.all, 0)] {
             let c = PlaybackController.stubbed()
             c.apiClient = .stubbed()
-            c.queue = [try Track.fixture("a"), try Track.fixture("b")]
-            c.currentIndex = 1
-            c.repeatMode = mode
-            c.repeatOneRestartConsumed = true   // the first Next under repeat one only restarts
+            c.order.replace(with: [try Track.fixture("a"), try Track.fixture("b")], startAt: 1)
+            c.order.setRepeat(mode)
+            if mode == .one { c.order.advance(.next) }   // the first Next under repeat one only restarts: spend it
             c.next()
             XCTAssertEqual(c.currentIndex, expected, "repeat \(mode)")
         }

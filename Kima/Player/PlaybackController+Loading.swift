@@ -17,22 +17,10 @@ extension PlaybackController {
         queueOrigin = nil; vibeSimilarities = [:]  // a new queue ends any vibe queue (stopLongForm ends any station)
         // Restore music audio session mode (spokenAudio was set for long-form).
         engine.claimAudioSession(mode: .default)
-        queue = tracks
         consecutiveErrorCount = 0
         resetRecoveryBudget()           // fresh playback → fresh recovery budget
 
-        if let shuffle { isShuffle = shuffle }
-
-        let clampedStart = max(0, min(startIndex, tracks.count - 1))
-        if isShuffle {
-            shuffleOrder = buildShuffleOrder(keeping: clampedStart, total: tracks.count)
-            shufflePosition = 0
-            currentIndex = clampedStart  // shuffleOrder[0] == clampedStart by construction
-        } else {
-            shuffleOrder = []
-            shufflePosition = 0
-            currentIndex = clampedStart
-        }
+        order.replace(with: tracks, startAt: startIndex, shuffle: shuffle)
 
         loadCurrentTrack(autoplay: true)
         nowPlayingHook?()
@@ -45,7 +33,7 @@ extension PlaybackController {
     /// Mints (or reuses) a stream ticket in a Task, then loads unless a newer load claimed the player meanwhile.
     func loadCurrentTrack(autoplay: Bool, seekTo: Double? = nil) {
         guard !queue.isEmpty, queue.indices.contains(currentIndex) else { return }
-        repeatOneRestartConsumed = false  // a new track re-arms the restart-once gate
+        order.rearmRepeatOne()  // a new track re-arms the restart-once gate
         // Track the load position so a recoverable failure rebuilds here (not at 0). A
         // brand-new track loads with seekTo == nil → the snapshot resets to 0.
         lastKnownMusicPosition = seekTo ?? 0

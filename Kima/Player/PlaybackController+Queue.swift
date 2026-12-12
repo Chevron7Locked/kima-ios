@@ -2,8 +2,8 @@ import Foundation
 
 // MARK: - Navigation, shuffle/repeat toggles, and end/fail handling
 //
-// Queue-mutation logic (enqueue, shuffle-order build, remove/move/clear) lives in
-// PlaybackController+QueueEditing.swift.
+// Where the cursor goes is `order`'s answer (PlayOrder.swift); each path here acts on it: load, publish, sync.
+// Queue-mutation logic (enqueue, remove/move/clear) lives in PlaybackController+QueueEditing.swift.
 
 extension PlaybackController {
 
@@ -18,23 +18,19 @@ extension PlaybackController {
 
         // Restart current if more than 3 s in.
         if engine.currentTime > 3 {
-            engine.seek(to: 0)
-            if !engine.isPlaying { engine.play() }
+            restartCurrent()
             nowPlayingHook?()
             return
         }
 
-        let (prevIdx, prevShufflePos) = computePrev()
-        if let prevIdx {
-            currentIndex = prevIdx
-            if let prevShufflePos { shufflePosition = prevShufflePos }
+        switch order.advance(.previous) {
+        case .go:
             loadCurrentTrack(autoplay: engine.isPlaying)
             nowPlayingHook?()
             syncHook?()        // currentIndex changed
-        } else {
+        case .again, .stop:
             // At the beginning — restart current.
-            engine.seek(to: 0)
-            if !engine.isPlaying { engine.play() }
+            restartCurrent()
         }
     }
 
@@ -49,35 +45,26 @@ extension PlaybackController {
         cancelSkipDebounce()  // a pending skip must not seek the new item
         cancelStationResume()
 
-        // Repeat-one: first manual Next restarts; second advances.
-        if repeatMode == .one && !repeatOneRestartConsumed {
-            repeatOneRestartConsumed = true
-            engine.seek(to: 0)
-            if !engine.isPlaying { engine.play() }
+        switch order.advance(.next) {
+        case .again:  // repeat-one: the first manual Next restarts; the second advances
+            restartCurrent()
             nowPlayingHook?()
-            return
-        }
-
-        let (nextIdx, nextShufflePos) = computeNextForManual()
-        if let nextIdx {
-            currentIndex = nextIdx
-            if let nextShufflePos { shufflePosition = nextShufflePos }
+        case .go:
             loadCurrentTrack(autoplay: true)
             nowPlayingHook?()
             syncHook?()        // currentIndex advanced
+        case .stop:
+            break  // end of non-repeating queue on manual skip; stay at current track.
         }
-        // nil → end of non-repeating queue on manual skip; stay at current track.
     }
 
     // MARK: - Transport capabilities (for enabling the transport buttons)
 
     /// Whether a manual `next()` would do anything from the current track, so views can grey out Next
-    /// at the end of the queue. Same rules as `next()`: any repeat mode makes the press do something;
+    /// at the end of the queue. Same answer `next()` acts on: any repeat mode makes the press do something;
     /// with repeat off there must be a track after the current one in play order.
     var canGoNext: Bool {
-        guard !queue.isEmpty else { return false }
-        if repeatMode == .one && !repeatOneRestartConsumed { return true }
-        return peekNext(wraps: repeatMode != .off).queueIndex != nil
+        order.step(.next) != .stop
     }
 
     /// Whether a manual `previous()` would do anything from the current track. Views use it to
@@ -86,24 +73,15 @@ extension PlaybackController {
     /// one in play order (repeat-all wraps to the last).
     var canGoPrevious: Bool {
         guard !queue.isEmpty else { return false }
-        if engine.currentTime > 3 { return true }
-        return computePrev().queueIndex != nil
+        return engine.currentTime > 3 || order.step(.previous) != .again
     }
 
     // MARK: - Shuffle
 
-    /// Fisher-Yates over all queue indices except current, prepend current.
-    /// Toggling shuffle off clears the order; back on regenerates.
+    /// On, the current track leads a fresh shuffle of the rest; off, the cursor stays on it.
     func toggleShuffle() {
         guard !queuePlaysInOrder else { return }  // a vibe queue or an in-order station
-        isShuffle.toggle()
-        if isShuffle, !queue.isEmpty {
-            shuffleOrder = buildShuffleOrder(keeping: currentIndex, total: queue.count)
-            shufflePosition = 0
-        } else {
-            shuffleOrder = []
-            shufflePosition = 0
-        }
+        order.setShuffle(!isShuffle)
         nowPlayingHook?()
         syncHook?()        // isShuffle changed
     }
@@ -111,27 +89,19 @@ extension PlaybackController {
     // MARK: - Repeat
 
     func cycleRepeat() {
-        repeatMode = repeatMode.next
-        repeatOneRestartConsumed = false  // re-arm the restart-once gate
+        order.cycleRepeat()  // re-arms the restart-once gate
         nowPlayingHook?()
     }
 
     // MARK: - Queue jump (for QueueSheet)
 
-    /// Jump directly to `queue[index]`, ignoring the 3-second restart rule of `previous()`. With shuffle on, the
-    /// shuffle cursor tracks the new index in `shuffleOrder`. Autoplays. Out-of-bounds `index` is ignored.
+    /// Jump directly to `queue[index]`, ignoring the 3-second restart rule of `previous()`. Autoplays.
+    /// Out-of-bounds `index` is ignored.
     func jumpTo(index: Int) {
-        guard queue.indices.contains(index) else { return }
+        guard case .go = order.step(.jump(to: index)) else { return }
         cancelSkipDebounce()
         cancelStationResume()
-
-        currentIndex = index
-
-        // Keep the shuffle cursor consistent so next()/previous() stay coherent after the jump.
-        if isShuffle, let shufflePos = shuffleOrder.firstIndex(of: index) {
-            shufflePosition = shufflePos
-        }
-
+        order.advance(.jump(to: index))
         loadCurrentTrack(autoplay: true)
         nowPlayingHook?()
         syncHook?()        // currentIndex changed
@@ -161,22 +131,17 @@ extension PlaybackController {
 
         guard !queue.isEmpty else { return }
 
-        if repeatMode == .one {
+        switch order.advance(.ended) {
+        case .again:
             // Natural end with repeat-one: loop without reloading the stream.
             engine.seek(to: 0)
             engine.play()
             nowPlayingHook?()
-            return
-        }
-
-        let (nextIdx, nextShufflePos) = computeNext()
-        if let nextIdx {
-            currentIndex = nextIdx
-            if let nextShufflePos { shufflePosition = nextShufflePos }
+        case .go:
             loadCurrentTrack(autoplay: true)
             nowPlayingHook?()
             syncHook?()        // currentIndex advanced on natural end
-        } else {
+        case .stop:
             // End of queue, repeat off: rest on the last track at 0:00, paused. An item parked
             // at its end ignores play() (AVPlayer), so never leave it there. A station still
             // playing fetches more and resumes at the first new song.
@@ -199,11 +164,8 @@ extension PlaybackController {
             engine.signalExternalError("couldn't play this. tap play to try again.")
             nowPlayingHook?()
         } else {
-            // Skip to next track.
-            let (nextIdx, nextShufflePos) = computeNextForManual()
-            if let nextIdx {
-                currentIndex = nextIdx
-                if let nextShufflePos { shufflePosition = nextShufflePos }
+            // Skip to next track, whatever the repeat mode.
+            if case .go = order.advance(.skip) {
                 loadCurrentTrack(autoplay: true)
             } else {
                 engine.signalExternalError("couldn't play this. tap play to try again.")
@@ -213,55 +175,18 @@ extension PlaybackController {
         }
     }
 
-    // MARK: - Queue advancement helpers
+    // MARK: - Acting on play order's answer
 
-    /// Next index for natural end (`.one` is handled in `handleEnded`). Pure peek with no side
-    /// effects — also used by advance prefetch to know which stream to warm while the current
-    /// track plays.
-    func computeNext() -> (queueIndex: Int?, shufflePos: Int?) {
-        peekNext(wraps: repeatMode == .all)
+    /// Play the current track again from the start, playing if paused.
+    func restartCurrent() {
+        engine.seek(to: 0)
+        if !engine.isPlaying { engine.play() }
     }
 
-    /// Next index for a manual skip. `repeat-one` is treated as `repeat-all` so the
-    /// user can always skip forward regardless of the repeat setting.
-    private func computeNextForManual() -> (queueIndex: Int?, shufflePos: Int?) {
-        peekNext(wraps: repeatMode != .off)
-    }
-
-    /// Shared next-index peek; `wraps` says whether running off the end loops back to the start.
-    private func peekNext(wraps: Bool) -> (queueIndex: Int?, shufflePos: Int?) {
-        if isShuffle {
-            let nextPos = shufflePosition + 1
-            if nextPos >= shuffleOrder.count {
-                return wraps ? (shuffleOrder[0], 0) : (nil, nil)
-            }
-            return (shuffleOrder[nextPos], nextPos)
-        } else {
-            let nextIdx = currentIndex + 1
-            if nextIdx >= queue.count {
-                return wraps ? (0, nil) : (nil, nil)
-            }
-            return (nextIdx, nil)
-        }
-    }
-
-    /// Previous index (shuffle-aware). Returns nil at the beginning of a non-wrapping queue,
-    /// which the caller interprets as "restart current".
-    private func computePrev() -> (queueIndex: Int?, shufflePos: Int?) {
-        if isShuffle {
-            let prevPos = shufflePosition - 1
-            if prevPos < 0 {
-                // Mirror the non-shuffle wrap on repeat-all (on repeat-all).
-                let last = shuffleOrder.count - 1
-                return repeatMode == .all && last >= 0 ? (shuffleOrder[last], last) : (nil, nil)
-            }
-            return (shuffleOrder[prevPos], prevPos)
-        } else {
-            let prevIdx = currentIndex - 1
-            if prevIdx < 0 {
-                return repeatMode == .all ? (queue.count - 1, nil) : (nil, nil)
-            }
-            return (prevIdx, nil)
-        }
+    /// The queue index natural end would play next, with no side effects: the stream advance prefetch warms
+    /// while the current track plays. Nil when nothing follows, or repeat-one loops the current track.
+    var queueIndexAfterEnd: Int? {
+        guard case .go(let index) = order.step(.ended) else { return nil }
+        return index
     }
 }

@@ -20,9 +20,7 @@ extension PlaybackController {
 
         case .track:
             // repeat-one advances by looping the CURRENT item (no reload) — nothing to warm.
-            guard repeatMode != .one, !queue.isEmpty else { return }
-            let (nextIdx, _) = computeNext()
-            guard let nextIdx, queue.indices.contains(nextIdx) else { return }
+            guard let nextIdx = queueIndexAfterEnd, queue.indices.contains(nextIdx) else { return }
             let track = queue[nextIdx]
             warmNextStream(epoch: epoch, logLabel: "track idx=\(nextIdx)") { source in
                 await source.playableURL(trackId: track.id)

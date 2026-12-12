@@ -114,7 +114,7 @@ final class StationRefillTests: XCTestCase {
         c.play(tracks: try tracks(["x", "y", "z"]))
         XCTAssertTrue(c.isShuffle, "the station's order must not change the listener's shuffle setting")
         XCTAssertFalse(c.queuePlaysInOrder)
-        XCTAssertEqual(c.shuffleOrder.count, 3)
+        XCTAssertEqual(c.order.shuffleOrder.count, 3)
     }
 
     func testAStationThatRunsDryGivesTheListenersShuffleBack() async throws {
@@ -132,5 +132,35 @@ final class StationRefillTests: XCTestCase {
         c.playStation(try tracks(["a", "b"]), serverOrdered: true) { [] }
         c.toggleShuffle()
         XCTAssertFalse(c.isShuffle)
+    }
+
+    func testASongsBatchLandsShuffledAmongItselfAtTheEndUnderShuffle() async throws {
+        let c = PlaybackController.stubbed()
+        c.order = PlayOrder(generator: SeededGenerator(seed: 5))
+        c.playStation(try tracks(["a"]), serverOrdered: false) {
+            try await Task.sleep(for: .milliseconds(100))
+            return try self.tracks(["b", "c", "d", "e", "f", "g", "h", "i"])
+        }
+        c.order.setShuffle(true)   // before the batch lands
+        try await Task.sleep(for: .milliseconds(500))
+        XCTAssertEqual(c.queue.count, 9)
+        let landed = Array(c.order.shuffleOrder.suffix(8))
+        XCTAssertEqual(Set(landed), Set(1...8))
+        XCTAssertNotEqual(landed, Array(1...8), "the new songs are scattered")
+    }
+
+    func testAShuffledStationResumesAtTheFirstSongOfTheLandedBatchInPlayOrder() async throws {
+        let c = PlaybackController.stubbed()
+        c.order = PlayOrder(generator: SeededGenerator(seed: 5))
+        c.playStation(try tracks(["a"]), serverOrdered: false) {
+            try await Task.sleep(for: .milliseconds(100))
+            return try self.tracks(["b", "c", "d", "e", "f", "g", "h", "i"])
+        }
+        c.order.setShuffle(true)
+        c.handleEnded()   // the only song ends before its refill lands
+        await waitUntil(message: "the station never resumed") { c.currentIndex != 0 }
+        let first = c.order.playOrder[1]
+        XCTAssertNotEqual(first, 1, "seed 5 scatters the batch, so its first song is not the first queued")
+        XCTAssertEqual(c.currentIndex, first)
     }
 }

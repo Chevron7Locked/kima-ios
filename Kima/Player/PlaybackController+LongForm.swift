@@ -19,7 +19,7 @@ extension PlaybackController {
         cancelSkipDebounce()
         stopLongForm()   // cancel any running session (progress timer, resign observer)
 
-        queue          = []
+        order.clear()
         playbackType   = .audiobook(session)
         longFormAPIClient   = client
         longFormNowPlayingMeta = LongFormNowPlayingMeta(
@@ -51,7 +51,7 @@ extension PlaybackController {
         cancelSkipDebounce()
         stopLongForm()
 
-        queue        = []
+        order.clear()
         playbackType = .podcastEpisode(podcastId: podcast.id, episode: episode, queue: episodeQueue)
         longFormAPIClient   = client
         longFormNowPlayingMeta = LongFormNowPlayingMeta(

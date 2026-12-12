@@ -157,9 +157,19 @@ struct PlayOrder {
 
     /// Every queue index once: `current` first, the rest in a random order.
     private mutating func shuffled(keeping current: Int) -> [Int] {
-        var rest = queue.indices.filter { $0 != current }
-        rest.shuffle(using: &generator)
-        return [current] + rest
+        [current] + scattered(queue.indices.filter { $0 != current })
+    }
+
+    /// `items` in a random order: Fisher-Yates over the injected generator, written out here so a seeded order is
+    /// defined by this code and not by the standard library's `shuffle(using:)`, which Swift does not promise to
+    /// keep the same across toolchains. Walking from the back, each slot swaps with one drawn from the slots up to
+    /// and including itself; a draw is `next() % (slot + 1)`, whose bias (under slot / 2^64) no queue can reach.
+    private mutating func scattered(_ items: [Int]) -> [Int] {
+        var items = items
+        for slot in items.indices.reversed().dropLast() {
+            items.swapAt(slot, Int(generator.next() % UInt64(slot + 1)))
+        }
+        return items
     }
 
     // MARK: - Editing
@@ -194,18 +204,17 @@ struct PlayOrder {
         let first = queue.count
         queue.append(contentsOf: tracks)
         guard isShuffle else { return tracks.isEmpty ? nil : first }
-        var added = Array(first..<queue.count)
-        if scatter { added.shuffle(using: &generator) }
+        let added = scatter ? scattered(Array(first..<queue.count)) : Array(first..<queue.count)
         shuffleOrder.append(contentsOf: added)
         return added.first
     }
 
     /// Insert right after the current track. Under shuffle the order is drawn afresh with the current track first
     /// and the new tracks straight after it (in a random order among themselves), so the cursor returns to 0 and
-    /// the current track does not move; what had already played is forgotten.
+    /// the current track does not move; what had already played is forgotten. An empty queue has no current track to
+    /// go after, so nothing happens: the controller starts those tracks instead (`startInsteadOfAdding`).
     mutating func insertNext(_ tracks: [Track]) {
-        guard !tracks.isEmpty else { return }
-        guard !queue.isEmpty else { return replace(with: tracks) }
+        guard !tracks.isEmpty, !queue.isEmpty else { return }
         let anchor = min(currentIndex, queue.count - 1)
         let insertAt = anchor + 1
         queue.insert(contentsOf: tracks, at: insertAt)

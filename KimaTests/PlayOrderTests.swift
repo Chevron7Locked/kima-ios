@@ -116,9 +116,26 @@ final class PlayOrderTests: XCTestCase {
     func testShuffleWithAFixedSeedIsOneExactOrderWithTheCurrentTrackFirst() throws {
         var o = try order("a", "b", "c", "d", "e", startAt: 2, seed: 42)
         o.setShuffle(true)
-        XCTAssertEqual(o.shuffleOrder, [2, 3, 1, 0, 4])
+        XCTAssertEqual(o.shuffleOrder, [2, 3, 0, 4, 1])
         XCTAssertEqual(o.shufflePosition, 0)
         XCTAssertEqual(current(o), "c", "turning shuffle on leaves the current track current")
+    }
+
+    /// Fisher-Yates from the back: the last slot swaps with draw % 4, then slot 2 with draw % 3, then slot 1 with
+    /// draw % 2. Draws 9, 4, 7 over [1, 2, 3, 4] give [1, 4, 3, 2], then [1, 3, 4, 2], then no change; the
+    /// current track (0) leads. The order is this code's, so it holds whatever the standard library's shuffle does.
+    func testShuffleIsFisherYatesOverTheGeneratorsDraws() throws {
+        var o = PlayOrder(queue: try tracks("a", "b", "c", "d", "e"), generator: ScriptedGenerator(9, 4, 7))
+        o.setShuffle(true)
+        XCTAssertEqual(o.shuffleOrder, [0, 1, 3, 4, 2])
+    }
+
+    func testAStationBatchIsScatteredByTheSameFisherYates() throws {
+        var o = PlayOrder(queue: try tracks("a"), generator: ScriptedGenerator(9, 4))
+        o.setShuffle(true)
+        o.append(try tracks("b", "c", "d"), shuffled: true)
+        // [1, 2, 3]: slot 2 swaps with 9 % 3 = 0 -> [3, 2, 1]; slot 1 swaps with 4 % 2 = 0 -> [2, 3, 1]
+        XCTAssertEqual(o.shuffleOrder, [0, 2, 3, 1])
     }
 
     func testTheSameSeedDrawsTheSameOrderAndAnotherSeedDoesNot() throws {

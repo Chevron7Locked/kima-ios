@@ -57,13 +57,15 @@ final class PlayOrderEditingTests: XCTestCase {
         }
     }
 
-    func testPlayNextOnAnEmptyQueueStartsIt() throws {
+    func testPlayNextOnAnEmptyQueueHasNothingToGoAfterAndChangesNothing() throws {
         var o = PlayOrder()
         o.insertNext(try tracks("x", "y"))
-        XCTAssertEqual(ids(o), ["x", "y"])
+        XCTAssertTrue(o.queue.isEmpty, "the controller starts those tracks instead; the order never invents a current one")
         XCTAssertEqual(o.currentIndex, 0)
-        o.insertNext([])
-        XCTAssertEqual(ids(o), ["x", "y"])
+        o.setShuffle(true)
+        o.insertNext(try tracks("x"))
+        XCTAssertTrue(o.queue.isEmpty)
+        XCTAssertTrue(o.shuffleOrder.isEmpty)
     }
 
     func testRemovingBeforeAtAndAfterTheCursorUnderShuffleKeepsTheOrderSound() throws {

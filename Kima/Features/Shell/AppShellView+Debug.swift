@@ -20,14 +20,14 @@ extension AppShellView {
            let data = #"{"id":"fake-track","title":"placeholder track","duration":200,"artist":{"id":"a","name":"placeholder artist"},"album":{"id":"b","title":"placeholder album","coverArt":null}}"#.data(using: .utf8),
            let track = try? JSONDecoder().decode(Track.self, from: data) {
             // Inserted at once, like a fast server restore, so shots exercise the launch path.
-            player.order.replace(with: [track])
+            player.seedQueue([track])
         }
         // UI-test hook: placeholder tracks queued (six, or the count after the flag) with the first current, nothing
         // loaded and nothing saved to the server, so reordering in the queue sheet can be tested on its own.
         if args.contains("-kima-fake-queue") {
             let count = DebugDeepLink.launchArgValue("-kima-fake-queue").flatMap(Int.init) ?? 6
             player.syncHook = nil
-            player.order.replace(with: (1...max(1, count)).compactMap { n in
+            player.seedQueue((1...max(1, count)).compactMap { n in
                 #"{"id":"fake-\#(n)","title":"queued \#(n)","duration":200,"artist":{"id":"a","name":"placeholder artist"}}"#
                     .data(using: .utf8).flatMap { try? JSONDecoder().decode(Track.self, from: $0) }
             })

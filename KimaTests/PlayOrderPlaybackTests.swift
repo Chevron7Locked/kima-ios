@@ -8,13 +8,8 @@ final class PlayOrderPlaybackTests: XCTestCase {
     override func tearDown() { StubURLProtocol.reset() }
 
     private func controller(_ ids: String..., startAt: Int = 0, seed: UInt64 = 1, shuffle: Bool = false) throws -> PlaybackController {
-        StubURLProtocol.handler = { _ in (200, Data(#"{"ticket":"t","expiresIn":14400}"#.utf8)) }
-        let c = PlaybackController.silent()
-        c.engine.activateSession = { _ in }
-        c.syncHook = nil
-        c.streamSource = StreamSource(server: c.server, client: .stubbed())
-        c.order = PlayOrder(generator: SeededGenerator(seed: seed))
-        c.order.replace(with: try ids.map { try Track.fixture($0) }, startAt: startAt, shuffle: shuffle)
+        let c = PlaybackController.silentLoading(orderSeed: seed)
+        c.seedQueue(try ids.map { try Track.fixture($0) }, startAt: startAt, shuffle: shuffle)
         return c
     }
 
@@ -74,7 +69,7 @@ final class PlayOrderPlaybackTests: XCTestCase {
 
     func testTrackEndedWithRepeatOneLoopsWithoutReloading() async throws {
         let c = try controller("a", "b")
-        c.order.setRepeat(.one)
+        c.seedRepeat(.one)
         let epoch = c.engine.loadEpoch
         c.handleEnded()
         XCTAssertEqual(c.engine.loadEpoch, epoch)
@@ -83,7 +78,7 @@ final class PlayOrderPlaybackTests: XCTestCase {
 
     func testTrackEndedWithRepeatOneRestartsAPausedItemAndPlaysIt() async throws {
         let c = try controller("a", "b")
-        c.order.setRepeat(.one)
+        c.seedRepeat(.one)
         c.engine.status = .paused      // an idle engine ignores play(), so the loop's play() would be unseen
         c.handleEnded()
         XCTAssertTrue(c.engine.wantsPlayback, "the loop plays again, it does not wait for a tap")
@@ -115,7 +110,7 @@ final class PlayOrderPlaybackTests: XCTestCase {
 
     func testAFailureUnderRepeatOneStillSkipsAhead() async throws {
         let c = try controller("a", "b", "c")
-        c.order.setRepeat(.one)
+        c.seedRepeat(.one)
         c.applyMusicFailurePolicy()
         await waitForLoad(of: "b", c)
         XCTAssertEqual(c.currentIndex, 1)
@@ -159,7 +154,7 @@ final class PlayOrderPlaybackTests: XCTestCase {
 
     func testUnderRepeatOneTheFirstNextRestartsAndAFreshlyLoadedTrackArmsItAgain() async throws {
         let c = try controller("a", "b", "c")
-        c.order.setRepeat(.one)
+        c.seedRepeat(.one)
         let epoch = c.engine.loadEpoch
         c.next()
         XCTAssertEqual(c.engine.loadEpoch, epoch, "the first next restarts the track")
@@ -174,7 +169,7 @@ final class PlayOrderPlaybackTests: XCTestCase {
 
     func testARestartAlreadyUsedDoesNotStopTheTrackEndingFromLooping() async throws {
         let c = try controller("a", "b", "c")
-        c.order.setRepeat(.one)
+        c.seedRepeat(.one)
         c.next()
         let epoch = c.engine.loadEpoch
         c.handleEnded()
@@ -193,7 +188,7 @@ final class PlayOrderPlaybackTests: XCTestCase {
     func testRepeatOneWarmsNothingBecauseTheTrackLoopsOnItself() async throws {
         let c = try controller("a", "b")
         c.apiClient = .stubbed()
-        c.order.setRepeat(.one)
+        c.seedRepeat(.one)
         c.prefetchNextStream()
         try await Task.sleep(for: .milliseconds(200))
         XCTAssertNil(c.engine.prefetchedAsset)

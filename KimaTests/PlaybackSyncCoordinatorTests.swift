@@ -10,7 +10,7 @@ final class PlaybackSyncCoordinatorTests: XCTestCase {
 
     private func controller(queued ids: [String]) throws -> PlaybackController {
         let c = PlaybackController(server: KimaServer(baseURL: URL(string: "https://stub.test")!))
-        c.order.replace(with: try ids.map(Track.fixture))
+        c.seedQueue(try ids.map(Track.fixture))
         return c
     }
 
@@ -54,7 +54,7 @@ final class PlaybackSyncCoordinatorTests: XCTestCase {
         sync.saveDelay = .milliseconds(10)
         sync.scheduleStateSave()
         try await Task.sleep(for: .milliseconds(150))   // the first POST is on the wire
-        c.order.go(to: 1)
+        c.seedCursor(at: 1)
         sync.scheduleStateSave()
         try await Task.sleep(for: .milliseconds(900))
         let saves = StubURLProtocol.posts(to: "/playback-state")
@@ -71,7 +71,7 @@ final class PlaybackSyncCoordinatorTests: XCTestCase {
         let sync = PlaybackSyncCoordinator(controller: c, client: .stubbed())
         sync.saveDelay = .milliseconds(50)
         for i in 0..<3 {
-            c.order.go(to: i)
+            c.seedCursor(at: i)
             sync.scheduleStateSave()
         }
         try await Task.sleep(for: .milliseconds(500))

@@ -112,9 +112,11 @@ extension KimaAPIClient {
 
 extension PlaybackController {
     /// A controller that never touches the audio session and never syncs the queue.
+    /// `orderSeed` seeds the shuffle (nil: the system's generator).
     @MainActor
-    static func stubbed(baseURL: String = "https://stub.test") -> PlaybackController {
-        let c = PlaybackController(server: KimaServer(baseURL: URL(string: baseURL)!))
+    static func stubbed(baseURL: String = "https://stub.test", orderSeed: UInt64? = nil) -> PlaybackController {
+        let c = PlaybackController(server: KimaServer(baseURL: URL(string: baseURL)!),
+                                   orderGenerator: SeededGenerator.forOrder(seed: orderSeed))
         c.engine.activateSession = { _ in }
         c.syncHook = nil
         // Load paths ask the stream source for playable URLs (ticket 13); wire one to the stub

@@ -48,7 +48,7 @@ final class PlaybackRecoveryTests: XCTestCase {
     func testMusicStallRebuildsTheTrackAtItsPositionAndKeepsPlaying() async throws {
         let c = controller()
         c.apiClient = .stubbed()
-        c.order.replace(with: [try Track.fixture("a"), try Track.fixture("b")])
+        c.seedQueue([try Track.fixture("a"), try Track.fixture("b")])
         playingAndStuck(c, at: 42)
         var lockScreen = 0
         c.nowPlayingHook = { lockScreen += 1 }
@@ -133,7 +133,7 @@ final class PlaybackRecoveryTests: XCTestCase {
     func testRepeatedStallsStopWithThePlaceKept() async throws {
         let c = controller()
         c.apiClient = .stubbed()
-        c.order.replace(with: [try Track.fixture("a"), try Track.fixture("b")])
+        c.seedQueue([try Track.fixture("a"), try Track.fixture("b")])
         for _ in 0..<c.maxRecoveryAttempts {
             playingAndStuck(c, at: 42)
             c.engine.giveUpOnStalledItem()
@@ -152,7 +152,7 @@ final class PlaybackRecoveryTests: XCTestCase {
     func testStallsAMinuteOfAudioApartEachGetAFreshBudget() throws {
         let c = controller()
         c.apiClient = .stubbed()
-        c.order.replace(with: [try Track.fixture("a")])
+        c.seedQueue([try Track.fixture("a")])
         for minute in 0..<5 {
             playingAndStuck(c, at: Double(minute) * 61)
             c.engine.giveUpOnStalledItem()
@@ -177,7 +177,7 @@ final class PlaybackRecoveryTests: XCTestCase {
     /// A music queue whose current track plays at 42.
     private func musicAt42(_ c: PlaybackController) throws {
         c.apiClient = .stubbed()
-        c.order.replace(with: [try Track.fixture("a"), try Track.fixture("b")])
+        c.seedQueue([try Track.fixture("a"), try Track.fixture("b")])
         playingAndStuck(c, at: 42)
     }
 
@@ -263,7 +263,7 @@ final class PlaybackRecoveryTests: XCTestCase {
     func testNoTicketBecauseTheSessionEndedSaysSo() async throws {
         let c = controller()
         c.apiClient = .stubbed()
-        c.order.replace(with: [try Track.fixture("a")])
+        c.seedQueue([try Track.fixture("a")])
         StubURLProtocol.handler = { _ in (401, Data()) }
         c.loadCurrentTrack(autoplay: true)
         for _ in 0..<40 where c.engine.status != .error { try await Task.sleep(for: .milliseconds(25)) }
@@ -273,7 +273,7 @@ final class PlaybackRecoveryTests: XCTestCase {
     func testNoTicketBecauseTheServerIsDownSaysSo() async throws {
         let c = controller()
         c.apiClient = .stubbed()
-        c.order.replace(with: [try Track.fixture("a")])
+        c.seedQueue([try Track.fixture("a")])
         StubURLProtocol.handler = { _ in (503, Data()) }
         c.loadCurrentTrack(autoplay: true)
         for _ in 0..<40 where c.engine.status != .error { try await Task.sleep(for: .milliseconds(25)) }

@@ -15,7 +15,7 @@ final class PlaybackDispatchTests: XCTestCase {
     /// falling into start-over here).
     func testTrackHeroTapResumesPausedOwnedSession() throws {
         let c = PlaybackController.stubbed()
-        c.order.replace(with: [try Track.fixture("a"), try Track.fixture("b")])
+        c.seedQueue([try Track.fixture("a"), try Track.fixture("b")])
         c.engine.status = .paused                      // the bug's exact state, literally
 
         c.handleHeroTap(trackIds: ["a", "z"], tracks: [try Track.fixture("z")])
@@ -29,7 +29,7 @@ final class PlaybackDispatchTests: XCTestCase {
     /// pause what you hear, queue untouched.
     func testTrackHeroTapPausesWhileAudible() throws {
         let c = PlaybackController.stubbed()
-        c.order.replace(with: [try Track.fixture("a")])
+        c.seedQueue([try Track.fixture("a")])
         c.engine.wantsPlayback = true
         c.engine.applyTimeControlStatus(.playing)          // genuinely audible, mirrors and all
 
@@ -44,7 +44,7 @@ final class PlaybackDispatchTests: XCTestCase {
     /// (CODING_STANDARDS §Precedence mirrors dispatch; this is the matrix's overlap state).
     func testTrackHeroTapPausesWhileFetching() throws {
         let c = PlaybackController.stubbed()
-        c.order.replace(with: [try Track.fixture("a")])
+        c.seedQueue([try Track.fixture("a")])
         c.engine.wantsPlayback = true
         c.engine.status = .loading               // fetching: isWaitingForAudio, not yet playing
 
@@ -58,7 +58,7 @@ final class PlaybackDispatchTests: XCTestCase {
     /// the page handed over, from its top, as one new play request.
     func testTrackHeroTapStartsFreshWhenNotOwned() throws {
         let c = PlaybackController.stubbed()
-        c.order.replace(with: [try Track.fixture("a")])
+        c.seedQueue([try Track.fixture("a")])
         c.engine.status = .paused
 
         c.handleHeroTap(trackIds: ["z"], tracks: [try Track.fixture("x"), try Track.fixture("y")])
@@ -75,7 +75,7 @@ final class PlaybackDispatchTests: XCTestCase {
     /// in place, and the start action is never reached.
     func testPredicateHeroTapResumesPausedOwnedSession() throws {
         let c = PlaybackController.stubbed()
-        c.order.replace(with: [Track.fixture("a", artist: .ref(id: nil, name: "Aurora"))])   // name-only: the fallback case
+        c.seedQueue([Track.fixture("a", artist: .ref(id: nil, name: "Aurora"))])   // name-only: the fallback case
         c.engine.status = .paused
 
         var started = false
@@ -89,7 +89,7 @@ final class PlaybackDispatchTests: XCTestCase {
     /// play-all fetch is the page's own — and dispatch itself touches nothing.
     func testPredicateHeroTapRunsStartActionWhenNotOwned() throws {
         let c = PlaybackController.stubbed()
-        c.order.replace(with: [Track.fixture("a", artist: .ref(id: "other", name: "Other"))])
+        c.seedQueue([Track.fixture("a", artist: .ref(id: "other", name: "Other"))])
         c.engine.status = .paused
 
         var started = false
@@ -103,7 +103,7 @@ final class PlaybackDispatchTests: XCTestCase {
     /// what you hear, and never reach the start action.
     func testPredicateHeroTapPausesWhileAudible() throws {
         let c = PlaybackController.stubbed()
-        c.order.replace(with: [Track.fixture("a", artist: .ref(id: "aurora", name: "Aurora"))])
+        c.seedQueue([Track.fixture("a", artist: .ref(id: "aurora", name: "Aurora"))])
         c.engine.wantsPlayback = true
         c.engine.applyTimeControlStatus(.playing)
 
@@ -199,7 +199,7 @@ final class PlaybackDispatchTests: XCTestCase {
     /// play-book action; dispatch itself toggles nothing.
     func testAudiobookHeroTapStartsFreshWhenNotOwned() throws {
         let c = PlaybackController.stubbed()
-        c.order.replace(with: [try Track.fixture("a")])
+        c.seedQueue([try Track.fixture("a")])
         c.engine.status = .paused
 
         var started = false
@@ -252,7 +252,7 @@ final class PlaybackDispatchTests: XCTestCase {
     /// on that), while dispatch itself toggles nothing.
     func testAwaitedBookHeroTapRunsAwaitedStartWhenNotOwned() async throws {
         let c = PlaybackController.stubbed()
-        c.order.replace(with: [try Track.fixture("a")])
+        c.seedQueue([try Track.fixture("a")])
         c.engine.status = .paused
 
         var started = false

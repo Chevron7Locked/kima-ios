@@ -16,7 +16,7 @@ final class PlaybackAudibleTests: XCTestCase {
     /// Nothing audible, "a" holds the session: it reads .current (findable, resumable), never .playing.
     func testCurrentTrackReadsCurrentWhenSilent() throws {
         let c = controller()
-        c.order.replace(with: [try Track.fixture("a"), try Track.fixture("b")])
+        c.seedQueue([try Track.fixture("a"), try Track.fixture("b")])
         XCTAssertEqual(c.displayState(of: "a"), .current)
         XCTAssertEqual(c.displayState(of: "b"), .none)
     }
@@ -24,7 +24,7 @@ final class PlaybackAudibleTests: XCTestCase {
     /// The engine is putting out sound and "a" holds the session: it reads .playing, its neighbour stays .none.
     func testCurrentTrackReadsPlayingWhileAudible() throws {
         let c = controller()
-        c.order.replace(with: [try Track.fixture("a"), try Track.fixture("b")])
+        c.seedQueue([try Track.fixture("a"), try Track.fixture("b")])
         c.engine.isPlaying = true
         XCTAssertEqual(c.displayState(of: "a"), .playing)
         XCTAssertEqual(c.displayState(of: "b"), .none)
@@ -33,7 +33,7 @@ final class PlaybackAudibleTests: XCTestCase {
     /// "a" is fetching sound bytes (no audio yet): the control holds .playing — a stall must not blink it to play.
     func testCurrentTrackHoldsPlayingWhileWaitingForAudio() throws {
         let c = controller()
-        c.order.replace(with: [try Track.fixture("a")])
+        c.seedQueue([try Track.fixture("a")])
         c.engine.wantsPlayback = true
         c.engine.status = .buffering
         XCTAssertEqual(c.displayState(of: "a"), .playing)
@@ -44,7 +44,7 @@ final class PlaybackAudibleTests: XCTestCase {
     /// The album-hero question while its track is audible: yes for its own album, no for the other.
     func testMembershipMatchesCurrentItemWhenAudible() throws {
         let c = controller()
-        c.order.replace(with: [try Track.fixture("a", albumId: "al1"), try Track.fixture("b", albumId: "al2")])
+        c.seedQueue([try Track.fixture("a", albumId: "al1"), try Track.fixture("b", albumId: "al2")])
         c.engine.isPlaying = true
         XCTAssertTrue(c.isAudible { $0.album?.id == "al1" })
         XCTAssertFalse(c.isAudible { $0.album?.id == "al2" })
@@ -53,7 +53,7 @@ final class PlaybackAudibleTests: XCTestCase {
     /// Same album holding the session, engine silent: nothing is audible anywhere.
     func testMembershipFalseWhenPaused() throws {
         let c = controller()
-        c.order.replace(with: [try Track.fixture("a", albumId: "al1")])
+        c.seedQueue([try Track.fixture("a", albumId: "al1")])
         XCTAssertFalse(c.isAudible { $0.album?.id == "al1" })
     }
 
@@ -61,7 +61,7 @@ final class PlaybackAudibleTests: XCTestCase {
     /// flickering to play during buffering.
     func testMembershipTrueWhileWaitingForAudio() throws {
         let c = controller()
-        c.order.replace(with: [try Track.fixture("a", albumId: "al1"), try Track.fixture("b", albumId: "al2")])
+        c.seedQueue([try Track.fixture("a", albumId: "al1"), try Track.fixture("b", albumId: "al2")])
         c.engine.wantsPlayback = true
         c.engine.status = .buffering
         XCTAssertTrue(c.isAudible { $0.album?.id == "al1" })
@@ -74,7 +74,7 @@ final class PlaybackAudibleTests: XCTestCase {
     /// dispatch reads session ownership — independent through pause and buffering.
     func testTrackIdSetAudibilityAndSessionOwnership() throws {
         let c = controller()
-        c.order.replace(with: [try Track.fixture("a"), try Track.fixture("b")])
+        c.seedQueue([try Track.fixture("a"), try Track.fixture("b")])
         let mine: Set<String> = ["a", "z"]
         let theirs: Set<String> = ["b"]
         XCTAssertFalse(c.isAudible(trackIds: mine))        // holds the session, silent
@@ -98,7 +98,7 @@ final class PlaybackAudibleTests: XCTestCase {
     func testPredicateOwnershipDispatchesResumeWhilePaused() throws {
         let c = controller()
         let aurora: (Track) -> Bool = { $0.artist?.id == "ar1" || $0.artist?.name == "Aurora" }
-        c.order.replace(with: [
+        c.seedQueue([
             Track.fixture("a", artist: .ref(id: "ar1", name: "Aurora")),
             Track.fixture("b", artist: .ref(id: "ar2", name: "Kai")),
             Track.fixture("c", artist: .ref(id: nil, name: "Aurora")),  // album-credit case
@@ -106,11 +106,11 @@ final class PlaybackAudibleTests: XCTestCase {
         c.engine.status = .paused                        // the bug's exact state, literally
         XCTAssertFalse(c.isAudible(where: aurora))       // silent to the eye…
         XCTAssertTrue(c.ownsSession(where: aurora))      // …resumable to the tap
-        c.order.go(to: 1)
+        c.seedCursor(at: 1)
         XCTAssertFalse(c.ownsSession(where: aurora))     // another artist's session: start over
-        c.order.go(to: 2)
+        c.seedCursor(at: 2)
         XCTAssertTrue(c.ownsSession(where: aurora))      // owned by name alone still resumes
-        c.order.go(to: 0)
+        c.seedCursor(at: 0)
         c.engine.isPlaying = true
         XCTAssertTrue(c.isAudible(where: aurora))        // its sound plays…
         XCTAssertTrue(c.ownsSession(where: aurora))      // …and the same tap now pauses
@@ -145,7 +145,7 @@ final class PlaybackAudibleTests: XCTestCase {
     /// The engine is putting out sound: the transport reads .playing — pause glyph, a tap stops what you hear.
     func testTransportReadsPlayingWhileAudible() throws {
         let c = controller()
-        c.order.replace(with: [try Track.fixture("a")])
+        c.seedQueue([try Track.fixture("a")])
         c.engine.isPlaying = true
         XCTAssertEqual(c.transportDisplayState, .playing)
     }
@@ -154,7 +154,7 @@ final class PlaybackAudibleTests: XCTestCase {
     /// stops the fetch), in both the loading and the buffering half of the window.
     func testTransportHoldsWaitingWhileFetchingSound() throws {
         let c = controller()
-        c.order.replace(with: [try Track.fixture("a")])
+        c.seedQueue([try Track.fixture("a")])
         c.engine.wantsPlayback = true
         c.engine.status = .loading
         XCTAssertEqual(c.transportDisplayState, .waiting)
@@ -165,7 +165,7 @@ final class PlaybackAudibleTests: XCTestCase {
     /// An errored item reads .retry — the arrow a tap acts on — even mid-fetch-want, never a mask.
     func testTransportReadsRetryOnError() throws {
         let c = controller()
-        c.order.replace(with: [try Track.fixture("a")])
+        c.seedQueue([try Track.fixture("a")])
         c.engine.wantsPlayback = true
         c.engine.status = .error
         c.engine.audioError = "stream died"
@@ -176,7 +176,7 @@ final class PlaybackAudibleTests: XCTestCase {
     /// and the status errored, this reads .playing — a tap pauses what you hear, never retries.
     func testTransportPlayingOutranksError() throws {
         let c = controller()
-        c.order.replace(with: [try Track.fixture("a")])
+        c.seedQueue([try Track.fixture("a")])
         c.engine.isPlaying = true
         c.engine.status = .error
         XCTAssertEqual(c.transportDisplayState, .playing)
@@ -186,7 +186,7 @@ final class PlaybackAudibleTests: XCTestCase {
     /// An interruption that ended without resume intent reads .blocked — a play glyph whose tap starts sound.
     func testTransportReadsBlockedAfterEndedInterruption() throws {
         let c = controller()
-        c.order.replace(with: [try Track.fixture("a")])
+        c.seedQueue([try Track.fixture("a")])
         c.engine.status = .blocked
         XCTAssertEqual(c.transportDisplayState, .blocked)
     }
@@ -195,7 +195,7 @@ final class PlaybackAudibleTests: XCTestCase {
     /// nothing loaded — or staged but not started — reads .stopped. Both show play; a tap starts sound.
     func testTransportSilentTailMapsEngineRestingStates() throws {
         let c = controller()
-        c.order.replace(with: [try Track.fixture("a")])
+        c.seedQueue([try Track.fixture("a")])
         c.engine.status = .paused
         XCTAssertEqual(c.transportDisplayState, .paused)
         c.engine.status = .loading   // staged, playback not wanted: still resting, not waiting
@@ -208,7 +208,7 @@ final class PlaybackAudibleTests: XCTestCase {
     /// Glyphs and labels are today's transport renderings; a label says what a tap honors (ADR 0001).
     func testTransportDisplayCarriesGlyphAndLabel() throws {
         let c = controller()
-        c.order.replace(with: [try Track.fixture("a")])
+        c.seedQueue([try Track.fixture("a")])
 
         c.engine.isPlaying = true
         XCTAssertEqual(c.transportDisplayState.systemImage, "pause.fill")
@@ -241,7 +241,7 @@ final class PlaybackAudibleTests: XCTestCase {
     /// glyph state in a view body (ADR 0001).
     func testTransportNudgeWeightCentersEachGlyph() throws {
         let c = controller()
-        c.order.replace(with: [try Track.fixture("a")])
+        c.seedQueue([try Track.fixture("a")])
 
         c.engine.isPlaying = true
         XCTAssertEqual(c.transportDisplayState.opticalNudgeWeight, 0)      // pause.fill is symmetric

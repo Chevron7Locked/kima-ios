@@ -135,13 +135,12 @@ final class StationRefillTests: XCTestCase {
     }
 
     func testASongsBatchLandsShuffledAmongItselfAtTheEndUnderShuffle() async throws {
-        let c = PlaybackController.stubbed()
-        c.order = PlayOrder(generator: SeededGenerator(seed: 5))
+        let c = PlaybackController.stubbed(orderSeed: 5)
+        c.toggleShuffle()   // the listener's shuffle setting, which a station that is not in order keeps
         c.playStation(try tracks(["a"]), serverOrdered: false) {
             try await Task.sleep(for: .milliseconds(100))
             return try self.tracks(["b", "c", "d", "e", "f", "g", "h", "i"])
         }
-        c.order.setShuffle(true)   // before the batch lands
         try await Task.sleep(for: .milliseconds(500))
         XCTAssertEqual(c.queue.count, 9)
         let landed = Array(c.order.shuffleOrder.suffix(8))
@@ -150,17 +149,16 @@ final class StationRefillTests: XCTestCase {
     }
 
     func testAShuffledStationResumesAtTheFirstSongOfTheLandedBatchInPlayOrder() async throws {
-        let c = PlaybackController.stubbed()
-        c.order = PlayOrder(generator: SeededGenerator(seed: 5))
+        let c = PlaybackController.stubbed(orderSeed: 6)
+        c.toggleShuffle()
         c.playStation(try tracks(["a"]), serverOrdered: false) {
             try await Task.sleep(for: .milliseconds(100))
             return try self.tracks(["b", "c", "d", "e", "f", "g", "h", "i"])
         }
-        c.order.setShuffle(true)
         c.handleEnded()   // the only song ends before its refill lands
         await waitUntil(message: "the station never resumed") { c.currentIndex != 0 }
         let first = c.order.playOrder[1]
-        XCTAssertNotEqual(first, 1, "seed 5 scatters the batch, so its first song is not the first queued")
+        XCTAssertNotEqual(first, 1, "seed 6 scatters the batch, so its first song is not the first queued")
         XCTAssertEqual(c.currentIndex, first)
     }
 }

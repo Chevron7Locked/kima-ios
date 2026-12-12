@@ -21,14 +21,12 @@ final class PlaybackController {
 
     // MARK: - Queue state
 
-    /// The play order (GLOSSARY): tracks, cursor, shuffle and repeat; changes go through its methods by convention
-    /// (internal so extensions and tests can call them). It is one stored property, so any change, even
-    /// `rearmRepeatOne()` on every load or an advance answering stop, re-fires every reader of `queue`,
-    /// `currentIndex`, `isShuffle` and `repeatMode` (queue sheet, transport controls, now-playing bar, vibe map,
-    /// the sync coordinator). Harmless: they only re-read cheap values, and nothing writes in response.
-    var order = PlayOrder()
-
-    // Read-only views of `order` for the views and the sync coordinator.
+    /// The play order (GLOSSARY). Only `PlayOrder.swift` and `PlaybackController*.swift` change it; everything else
+    /// reads it (`private(set)` cannot span extension files, so a grep holds the rule). Debug hooks and tests place a
+    /// queue through `+Seed.swift` and seed the shuffle through `init(orderGenerator:)`. One stored property: any
+    /// change, even `rearmRepeatOne()` on a load, re-fires every reader of the read-only views below (queue sheet,
+    /// transport controls, now-playing bar, vibe map, sync coordinator); harmless, they re-read cheap values.
+    var order: PlayOrder
     var queue: [Track] { order.queue }
     var currentIndex: Int { order.currentIndex }
     var isShuffle: Bool { order.isShuffle }
@@ -271,8 +269,9 @@ final class PlaybackController {
 
     // MARK: - Init
 
-    init(server: KimaServer) {
+    init(server: KimaServer, orderGenerator: any RandomNumberGenerator = SystemRandomNumberGenerator()) {
         self.server = server
+        self.order = PlayOrder(generator: orderGenerator)
         self.engine = PlaybackEngine()
         // `nowPlaying` must exist before the engine callbacks are wired (the tick reads it).
         self.nowPlaying = NowPlayingController(controller: self, server: server)

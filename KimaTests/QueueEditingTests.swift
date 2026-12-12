@@ -9,11 +9,10 @@ final class QueueEditingTests: XCTestCase {
     }
 
     private func shuffled() throws -> PlaybackController {
-        let c = controller()
         // the play order's own tests pin the exact order; here the controller only has to forward
-        c.order = PlayOrder(generator: SeededGenerator(seed: 7))
-        c.order.replace(with: [try Track.fixture("a"), try Track.fixture("b"), try Track.fixture("c"), try Track.fixture("d")], shuffle: true)
-        c.order.go(to: c.order.playOrder[1])
+        let c = PlaybackController.silent(orderSeed: 7)
+        c.seedQueue([try Track.fixture("a"), try Track.fixture("b"), try Track.fixture("c"), try Track.fixture("d")], shuffle: true)
+        c.seedCursor(at: c.order.playOrder[1])
         return c
     }
 
@@ -30,7 +29,7 @@ final class QueueEditingTests: XCTestCase {
 
     func testMoveWithDuplicateIdsKeepsCurrentEntry() throws {
         let c = controller()
-        c.order.replace(with: [try Track.fixture("a"), try Track.fixture("a"), try Track.fixture("b")], startAt: 1)
+        c.seedQueue([try Track.fixture("a"), try Track.fixture("a"), try Track.fixture("b")], startAt: 1)
         c.moveInQueue(fromPlayPositions: [2], toPlayPosition: 0)
         XCTAssertEqual(c.queue.map(\.id), ["b", "a", "a"])
         XCTAssertEqual(c.currentIndex, 2)

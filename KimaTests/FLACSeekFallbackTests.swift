@@ -8,17 +8,33 @@ import XCTest
 @MainActor
 final class FLACSeekFallbackTests: FLACClockTestCase {
 
+    /// The byte the stream restarted at 60 s begins at, once `playingWithTheRestartAt60` has found it.
+    private var restartByte: Int?
+
     /// A playing engine whose own reads answer the stream from the frame holding 60 s as `reply` says;
     /// the header and the frame search are served. AVPlayer's whole-track reads take `server`.
     private func playingWithTheRestartAt60(_ reply: RangeFileURLProtocol.Reply) async throws {
         let read = try await FLACStream.read(from: server.byteSource)
         let found = try await XCTUnwrap(read).start(at: 60, from: server.byteSource)
         let start = try XCTUnwrap(found)
+        // The frame search is this same algorithm over the same bytes the engine's transport serves.
         XCTAssertFalse(server.ranges.contains { $0.lowerBound == start.byte }, "precondition: finding the frame doesn't read from it")
+        restartByte = start.byte
         RangeFileURLProtocol.serve(try FLACClockFixture.data()) { $0.lowerBound == start.byte ? reply : .serve }
         engine.clear()
         engine = makeEngine(sessions: RangeFileURLProtocol.Factory())
         await playing()
+    }
+
+    /// Waits until the skip's restarted stream has asked the server for its bytes; call it after
+    /// `playingWithTheRestartAt60`, which finds the byte. A refused restart is given up on about 5 to
+    /// 50 ms after it starts, so `isRestartedStream` is true for less than a 10 ms poll can be trusted
+    /// to catch under load (ticket 61: the wait timed out 3 in 150 runs, each time the window was about
+    /// 5 ms). The request stays in the record, and it can only come after the restart.
+    private func waitForTheRestart(file: StaticString = #filePath, line: UInt = #line) async {
+        await waitUntil(5, message: "the skip never restarted the stream", file: file, line: line) {
+            RangeFileURLProtocol.ranges.contains { $0.lowerBound == self.restartByte }
+        }
     }
 
     /// The whole track plays on from somewhere past the top after the skip to 60, not from the top. It
@@ -40,7 +56,7 @@ final class FLACSeekFallbackTests: FLACClockTestCase {
         engine.onStalled = { handedToTheLadder += 1 }
         let stateChanges = countStateChanges()
         engine.seek(to: 60)
-        await waitUntil(5, message: "the skip never restarted the stream", file: file, line: line) { self.engine.isRestartedStream }
+        await waitForTheRestart(file: file, line: line)
         await onceRestarted()
         await waitUntil(10, file: file, line: line) { !self.engine.isRestartedStream && self.engine.status == .playing }
         XCTAssertEqual(handedToTheLadder, 0, file: file, line: line)
@@ -99,7 +115,7 @@ final class FLACSeekFallbackTests: FLACClockTestCase {
     /// and stays silent.
     private func assertTheSkipFallsBackSilently(file: StaticString = #filePath, line: UInt = #line) async throws {
         engine.seek(to: 60)
-        await waitUntil(5, file: file, line: line) { self.engine.isRestartedStream }
+        await waitForTheRestart(file: file, line: line)
         await waitUntil(10, file: file, line: line) { !self.engine.isRestartedStream }
         try await assertStaysSilentOnceReady(after: "the fallback", file: file, line: line)
     }
@@ -155,9 +171,9 @@ final class FLACSeekFallbackTests: FLACClockTestCase {
     /// own seek, which in a FLAC lands seconds near, not on, the skip.
     func testASkipDuringTheFallBackLandsAtTheSkip() async throws {
         try await playingWithTheRestartAt60(.refuse)
+        server.delay = { _ in 1 }   // the whole track takes a moment to come back (the restart goes through RangeFileURLProtocol, not `server`)
         engine.seek(to: 60)
-        await waitUntil(5) { self.engine.flacSeek.loader != nil }
-        server.delay = { _ in 1 }   // the whole track takes a moment to come back
+        await waitForTheRestart()
         await waitUntil(10) { self.engine.flacSeek.loader == nil }
         XCTAssertNotEqual(engine.player.currentItem?.status, .readyToPlay, "precondition: the whole track is still coming back")
         engine.seek(to: 30)

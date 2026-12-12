@@ -53,10 +53,13 @@ final class PlaybackSyncCoordinatorTests: XCTestCase {
         let sync = PlaybackSyncCoordinator(controller: c, client: .stubbed())
         sync.saveDelay = .milliseconds(10)
         sync.scheduleStateSave()
-        try await Task.sleep(for: .milliseconds(150))   // the first POST is on the wire
+        // StubURLProtocol records a request before its handler runs: the first POST is on the wire, held 0.4 s.
+        await waitUntil(5, message: "precondition: the first save never went out") {
+            StubURLProtocol.posts(to: "/playback-state").count == 1
+        }
         c.seedCursor(at: 1)
         sync.scheduleStateSave()
-        try await Task.sleep(for: .milliseconds(900))
+        await waitUntil(5, message: "the newer save never landed") { spans.count == 2 }
         let saves = StubURLProtocol.posts(to: "/playback-state")
         XCTAssertEqual(saves.map { $0["currentIndex"] as? Int }, [0, 1])
         XCTAssertEqual(spans.count, 2)

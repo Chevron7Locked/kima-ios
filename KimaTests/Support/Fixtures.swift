@@ -27,10 +27,26 @@ extension TrackArtistRef {
     }
 }
 
+/// The `"progress"` member of an episode or audiobook that left off at `time` seconds, with its leading comma; empty
+/// for none.
+func progressJSONMember(_ time: Double?) -> String {
+    guard let time else { return "" }
+    return #","progress":{"currentTime":\#(time),"progress":10,"isFinished":false,"lastPlayedAt":"2026-01-01T00:00:00Z"}"#
+}
+
 extension Episode {
-    /// A minimal 30-minute episode whose title is its id.
-    static func fixture(_ id: String) throws -> Episode {
+    /// A minimal 30-minute episode whose title is its id; `progress` is where it left off.
+    static func fixture(_ id: String, progress: Double? = nil) throws -> Episode {
         try JSONDecoder().decode(Episode.self, from: Data(
-            #"{"id":"\#(id)","title":"\#(id)","duration":1800,"publishedAt":"2026-01-01T00:00:00Z"}"#.utf8))
+            #"{"id":"\#(id)","title":"\#(id)","duration":1800,"publishedAt":"2026-01-01T00:00:00Z"\#(progressJSONMember(progress))}"#.utf8))
+    }
+}
+
+extension PodcastPreview {
+    /// A show preview that is not followed, with a cover.
+    static func fixture(title: String = "Show", author: String = "A", coverUrl: String? = "cv") throws -> PodcastPreview {
+        let cover = coverUrl.map { #","coverUrl":"\#($0)""# } ?? ""
+        return try JSONDecoder().decode(PodcastPreview.self, from: Data(
+            #"{"title":"\#(title)","author":"\#(author)"\#(cover),"isSubscribed":false}"#.utf8))
     }
 }

@@ -301,7 +301,7 @@ final class PlaybackAudibleTests: XCTestCase {
 
     /// Display and tap agree in every window, because the light *is* the dispatch answer conjoined
     /// with engine truth: a silent sample reads play and its tap resumes; a real episode of the
-    /// same show is not the sample even while the sample flag lingers, so display says play and
+    /// same show is not the sample even while the sample policy lingers, so display says play and
     /// tap starts the sample fresh; another show's audible sample never reads as ours.
     func testSampleDisplayAndDispatchAgreeInEveryWindow() throws {
         let c = controller()
@@ -313,7 +313,7 @@ final class PlaybackAudibleTests: XCTestCase {
         XCTAssertTrue(c.isAudibleSample(of: "sh1"))         // sound out: pause glyph, tap pauses
         c.engine.isPlaying = false
 
-        c.podcastSampleItunesId = "sh1"                     // the flag a real play may leave behind
+        c.longFormPolicy = .sample(itunesId: "sh1")         // the policy a real play may leave behind
         let real = try Episode.fixture("ep9")
         c.playbackType = .podcastEpisode(podcastId: "sh1", episode: real, queue: [real])
         XCTAssertFalse(c.isAudibleSample(of: "sh1"))        // a real episode is not the sample…

@@ -96,7 +96,7 @@ extension PlaybackController {
         podcastId: String, episode: Episode, seekTo: @escaping @MainActor () -> Double?, autoplay: Bool,
         prepare: (@MainActor () async -> Void)? = nil
     ) {
-        let sampleItunesId = podcastSampleItunesId  // read before the async hop: a sample streams its snippet
+        let sampleItunesId = longFormPolicy.sampleItunesId  // read before the async hop: a sample streams its snippet
         let epClaim = engine.claimLoad()  // staleness guard — see loadCurrentTrack
         loadStream(claim: epClaim, autoplay: autoplay,
                    seekTo: seekTo, prepare: prepare) { source in

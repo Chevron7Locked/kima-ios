@@ -87,20 +87,21 @@ extension PlaybackController {
     func handlePodcastEpisodeEnded(autoplay: Bool = true) {
         guard case .podcastEpisode(let podcastId, let episode, let queue) = playbackType else { return }
 
-        // A sample of a show not followed: nothing to save and nothing after it.
-        if podcastSampleItunesId != nil {
+        // Save the finished episode, after any save already on its way; later saves skip it. A sample marks nothing.
+        let client = longFormAPIClient
+        if longFormPolicy.marksFinished {
+            finishedLongFormId = episode.id
+            enqueueProgressSave {
+                _ = try? await client?.saveEpisodeProgress(
+                    podcastId: podcastId, episodeId: episode.id,
+                    currentTime: episode.duration, duration: episode.duration, isFinished: true
+                )
+            }
+        }
+        // Nothing plays after a sample.
+        guard longFormPolicy.playsAfter else {
             pauseAtPodcastQueueEnd()
             return
-        }
-
-        // Save the finished episode, after any save already on its way; later saves skip it.
-        finishedLongFormId = episode.id
-        let client = longFormAPIClient
-        enqueueProgressSave {
-            _ = try? await client?.saveEpisodeProgress(
-                podcastId: podcastId, episodeId: episode.id,
-                currentTime: episode.duration, duration: episode.duration, isFinished: true
-            )
         }
 
         // The answer asked when the episode became ready, if any; the server's next episode does not depend on this
@@ -225,21 +226,18 @@ extension PlaybackController {
 
     /// Shared continuous-play tail: switch playback to `nextEpisode` within `queue`.
     private func advancePodcastEpisode(podcastId: String, nextEpisode: Episode, queue: [Episode], autoplay: Bool) {
-        lastSavedProgressTime = nextEpisode.progress?.currentTime ?? 0
-
-        playbackType = .podcastEpisode(podcastId: podcastId, episode: nextEpisode, queue: queue)
-        longFormNowPlayingMeta = LongFormNowPlayingMeta(
-            title: nextEpisode.title,
-            artist: longFormNowPlayingMeta?.artist ?? "",
-            // No Podcast object in scope here (only podcastId) — prefer the next episode's own
-            // art; fall back to the just-finished episode's meta so the cover doesn't blank out
-            // when neither episode carries per-episode art (it was resolved from the podcast's
-            // cover at playPodcastEpisode(), so this carries that forward correctly).
-            coverURL: longFormCoverURL(nextEpisode.imageUrl) ?? longFormNowPlayingMeta?.coverURL
-        )
-
-        let resumeTime = nextEpisode.progress?.currentTime ?? 0
-        loadPodcastEpisode(podcastId: podcastId, episode: nextEpisode, seekTo: { resumeTime }, autoplay: autoplay)
-        nowPlayingHook?()
+        enterLongFormItem(
+            .podcastEpisode(podcastId: podcastId, episode: nextEpisode, queue: queue),
+            meta: LongFormNowPlayingMeta(
+                title: nextEpisode.title,
+                artist: longFormNowPlayingMeta?.artist ?? "",
+                // No Podcast object in scope here (only podcastId) — prefer the next episode's own
+                // art; fall back to the just-finished episode's meta so the cover doesn't blank out
+                // when neither episode carries per-episode art (it was resolved from the podcast's
+                // cover at playPodcastEpisode(), so this carries that forward correctly).
+                coverURL: longFormCoverURL(nextEpisode.imageUrl) ?? longFormNowPlayingMeta?.coverURL
+            ),
+            resumeAt: nextEpisode.progress?.currentTime ?? 0,
+            autoplay: autoplay)
     }
 }

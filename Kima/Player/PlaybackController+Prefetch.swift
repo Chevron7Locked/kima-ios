@@ -35,7 +35,7 @@ extension PlaybackController {
 
         case .podcastEpisode(let podcastId, let episode, let episodeQueue):
             // A sample plays nothing after it.
-            guard podcastSampleItunesId == nil else { return }
+            guard longFormPolicy.playsAfter else { return }
             // Warm what the episode's end will play: the server's next episode, or with no answer the list's next row.
             let lookup = nextEpisodeLookup(podcastId: podcastId, episodeId: episode.id)
             Task { @MainActor [weak self] in

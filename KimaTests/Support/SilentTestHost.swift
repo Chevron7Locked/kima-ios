@@ -22,10 +22,11 @@ extension PlaybackController {
 
     /// `stubbed` (no sync hook, stream tickets from `StubURLProtocol`) with the host-audio observers detached too: a
     /// load mints a ticket and reaches the engine without a server, so a test can watch which track the controller
-    /// loads. The caller resets `StubURLProtocol` in tearDown.
-    static func silentLoading(orderSeed: UInt64? = nil) -> PlaybackController {
+    /// loads. The caller resets `StubURLProtocol` in tearDown. `baseURL` is the stream host: a test that needs a
+    /// load to stay pending (a host that never answers, as `https://192.0.2.1`) passes it.
+    static func silentLoading(baseURL: String = "https://stub.test", orderSeed: UInt64? = nil) -> PlaybackController {
         StubURLProtocol.handler = { _ in (200, Data(#"{"ticket":"t","expiresIn":14400}"#.utf8)) }
-        let c = stubbed(orderSeed: orderSeed)
+        let c = stubbed(baseURL: baseURL, orderSeed: orderSeed)
         c.engine.detachHostObservers()
         return c
     }

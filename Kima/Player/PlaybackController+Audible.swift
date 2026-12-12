@@ -151,7 +151,7 @@ extension PlaybackController {
     /// Whether this show's sample holds the playback session — dispatch for the sample row
     /// (resume vs start fresh), never a light (ADR 0001). Membership keys on the id only
     /// `playPodcastSample` mints, self-authenticating: a real episode of the same show never
-    /// owns it, even while the sample flag lingers behind.
+    /// owns it, even while the sample policy lingers behind.
     func ownsSampleSession(of itunesId: String) -> Bool {
         currentPodcastEpisode?.id == Self.podcastSampleEpisodeId(for: itunesId)
     }

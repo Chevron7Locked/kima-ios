@@ -127,23 +127,4 @@ final class PodcastNextEpisodeTests: XCTestCase {
         XCTAssertEqual(c.engine.prefetchedAsset?.url.path, "/api/podcasts/p/episodes/e3/stream",
                        "warmed the list's next row instead of the server's next episode")
     }
-
-    func testASampleSavesNothingAndStopsAtItsEnd() async throws {
-        StubURLProtocol.handler = { _ in (200, Data("{}".utf8)) }
-        let c = PlaybackController.stubbed()
-        let preview = try JSONDecoder().decode(PodcastPreview.self, from: Data(
-            #"{"title":"Show","author":"A","isSubscribed":false}"#.utf8))
-        let snippet = PodcastSnippet(title: "First", publishedAt: "2020-01-01T00:00:00Z", duration: 1200)
-        c.playPodcastSample(snippet, of: preview, itunesId: "100", client: .stubbed())
-        XCTAssertTrue(c.ownsSampleSession(of: "100"))
-        c.engine.status = .paused
-        c.engine.currentTime = 600
-        c.saveProgress()
-        c.handlePodcastEpisodeEnded(autoplay: false)
-        try await settle()
-        let paths = StubURLProtocol.requests.compactMap { $0.url?.path }
-        XCTAssertFalse(paths.contains { $0.contains("/progress") || $0.hasSuffix("/next") }, "\(paths)")
-        XCTAssertEqual(playing(c), "sample-100")
-    }
 }
-

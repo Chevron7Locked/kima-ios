@@ -105,9 +105,9 @@ final class PlaybackController {
     /// can't save it as unfinished. Cleared by a seek and by a new session.
     @ObservationIgnored var finishedLongFormId: String?
 
-    /// Apple id of a not-followed show whose first episode is playing as a sample: nothing is saved, nothing is
-    /// marked finished, and nothing plays after it. Cleared by a new session.
-    var podcastSampleItunesId: String?
+    /// What the session may do: a sample saves nothing, marks nothing finished and plays nothing after it (ADR 0002,
+    /// held by `LongFormPolicy`). Observed, as the sample id it replaces was; set by `beginLongForm`, `.standard` per session.
+    var longFormPolicy: LongFormPolicy = .standard
 
     /// The station playing (library or artist radio), which refills the queue as it nears its end; nil otherwise.
     /// Observed, so the shuffle button can show that an in-order station has it off. Ended with `endStation()`.

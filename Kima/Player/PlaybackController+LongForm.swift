@@ -8,37 +8,22 @@ import os
 
 extension PlaybackController {
 
-    // MARK: - Audiobook entry point
+    // MARK: - Entry points
+    // Each says what differs; `beginLongForm` (+LongFormSession) is the setup they share.
 
     /// Begin playing an audiobook, fetching tracks from the server when not embedded. Resumes from
     /// `audiobook.progress?.currentTime`; `resumeAt` overrides it when the caller already knows the position
     /// (e.g. CarPlay's Continue list), so a fetched `progress` that comes back nil can't restart the book at 0.
     func playAudiobook(_ audiobook: Audiobook, client: KimaAPIClient, resumeAt: Double? = nil) async {
         guard let session = await makeBookSession(audiobook: audiobook, client: client) else { return }
-
-        cancelSkipDebounce()
-        stopLongForm()   // cancel any running session (progress timer, resign observer)
-
-        order.clear()
-        playbackType   = .audiobook(session)
-        longFormAPIClient   = client
-        longFormNowPlayingMeta = LongFormNowPlayingMeta(
-            title: audiobook.title, artist: audiobook.author,
-            coverURL: longFormCoverURL(audiobook.coverUrl)
-        )
-
-        let resumeTime = resumeAt ?? audiobook.progress?.currentTime ?? 0
-        lastSavedProgressTime = resumeTime
-
-        engine.claimAudioSession(mode: .spokenAudio)
-        loadBookPosition(bookTime: { resumeTime }, autoplay: true)
-
-        startProgressTimer()
-        startResignObserver()
-        nowPlayingHook?()
+        beginLongForm(LongFormSession(
+            playbackType: .audiobook(session),
+            meta: LongFormNowPlayingMeta(title: audiobook.title, artist: audiobook.author,
+                                         coverURL: longFormCoverURL(audiobook.coverUrl)),
+            client: client,
+            resumeAt: resumeAt ?? audiobook.progress?.currentTime ?? 0
+        ))
     }
-
-    // MARK: - Podcast entry point
 
     /// Begin playing a podcast episode. `queue` is the full sorted episode list so
     /// auto-advance works at end-of-episode. Resumes from `episode.progress?.currentTime`.
@@ -48,26 +33,13 @@ extension PlaybackController {
         queue episodeQueue: [Episode],
         client: KimaAPIClient
     ) {
-        cancelSkipDebounce()
-        stopLongForm()
-
-        order.clear()
-        playbackType = .podcastEpisode(podcastId: podcast.id, episode: episode, queue: episodeQueue)
-        longFormAPIClient   = client
-        longFormNowPlayingMeta = LongFormNowPlayingMeta(
-            title: episode.title, artist: podcast.title,
-            coverURL: longFormCoverURL(episode.imageUrl ?? podcast.coverUrl)
-        )
-
-        let resumeTime = episode.progress?.currentTime ?? 0
-        lastSavedProgressTime = resumeTime
-
-        engine.claimAudioSession(mode: .spokenAudio)
-        loadPodcastEpisode(podcastId: podcast.id, episode: episode, seekTo: { resumeTime }, autoplay: true)
-
-        startProgressTimer()
-        startResignObserver()
-        nowPlayingHook?()
+        beginLongForm(LongFormSession(
+            playbackType: .podcastEpisode(podcastId: podcast.id, episode: episode, queue: episodeQueue),
+            meta: LongFormNowPlayingMeta(title: episode.title, artist: podcast.title,
+                                         coverURL: longFormCoverURL(episode.imageUrl ?? podcast.coverUrl)),
+            client: client,
+            resumeAt: episode.progress?.currentTime ?? 0
+        ))
     }
 
     // MARK: - Session teardown (called before switching content or back to music)
@@ -82,7 +54,7 @@ extension PlaybackController {
     }
 
     /// Cancel the progress timer, remove the resign observer, and reset long-form state.
-    /// Called from `playAudiobook`, `playPodcastEpisode`, and `PlaybackController.play(tracks:)`.
+    /// Called from `beginLongForm` and `PlaybackController.play(tracks:)`.
     func stopLongForm() {
         progressTimerTask?.cancel()
         progressTimerTask = nil
@@ -96,7 +68,7 @@ extension PlaybackController {
         // We DO clear the API client reference to prevent phantom saves after teardown.
         longFormAPIClient = nil
         finishedLongFormId = nil
-        podcastSampleItunesId = nil
+        longFormPolicy = .standard
         endStation()
         resetRecoveryBudget()   // new content starts with a full recovery budget
     }
@@ -174,7 +146,7 @@ extension PlaybackController {
     /// Dedup guard: skipped when |currentTime − lastSavedProgressTime| ≤ 0.5 s.
     /// Thread: @MainActor (inherited from PlaybackController).
     func saveProgress() {
-        guard let client = longFormAPIClient, podcastSampleItunesId == nil else { return }
+        guard let client = longFormAPIClient, longFormPolicy.savesProgress else { return }
         // Mid-load engine time is 0; saving it would overwrite the real position.
         guard [.playing, .paused, .buffering, .blocked].contains(engine.status) else { return }
         // A load is on its way: the engine's time still belongs to the previous file or episode.

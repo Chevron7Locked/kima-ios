@@ -1,0 +1,119 @@
+import XCTest
+@testable import Kima
+
+/// ADR 0002: a sample is main playback with three exceptions, one test each, driven through the session the entry
+/// point built; and a real episode started after a sample has none of them (ticket 49). The next-episode answer
+/// itself is PodcastNextEpisodeTests'.
+@MainActor
+final class LongFormSampleTests: LongFormSessionTestCase {
+
+    private func progressRequests() -> [URLRequest] {
+        StubURLProtocol.requests.filter { $0.url?.path.contains("/progress") == true }
+    }
+
+    private func lookups() -> [String] { requestedPaths.filter { $0.hasSuffix("/next") } }
+
+    /// Paused at `time`: what a save at this moment would send.
+    private func pause(at time: Double, _ c: PlaybackController) {
+        c.engine.status = .paused
+        c.engine.currentTime = time
+    }
+
+    // MARK: The three exceptions
+
+    func testASampleSavesNoProgress() async throws {
+        let c = try controller()
+        try await start(.sample, on: c)
+        pause(at: 600, c)
+        c.saveProgress()
+        await waitUntil(absenceWindow, message: "a progress save went out", expectTimeout: true) { !progressRequests().isEmpty }
+    }
+
+    func testASampleMarksNothingFinishedWhenItEnds() async throws {
+        let c = try controller(nextBody: Self.nextIsE2(progress: 0))
+        try await start(.sample, on: c)
+        c.handlePodcastEpisodeEnded(autoplay: false)
+        XCTAssertNil(c.finishedLongFormId)
+        await waitUntil(absenceWindow, message: "a progress save went out", expectTimeout: true) { !progressRequests().isEmpty }
+    }
+
+    func testNothingPlaysAfterASample() async throws {
+        let c = try controller(nextBody: Self.nextIsE2(progress: 0))
+        try await start(.sample, on: c)
+        c.handlePodcastEpisodeEnded(autoplay: false)
+        await waitUntil(absenceWindow, message: "the server was asked what comes next", expectTimeout: true) { !lookups().isEmpty }
+        XCTAssertEqual(playingId(c), "sample-100")
+        XCTAssertFalse(c.engine.wantsPlayback, "it paused at the end instead")
+    }
+
+    func testNothingIsWarmedForAfterASample() async throws {
+        let c = try controller(nextBody: Self.nextIsE2(progress: 0))
+        try await start(.sample, on: c)
+        c.prefetchNextStream()
+        await waitUntil(absenceWindow, message: "the next episode was looked up", expectTimeout: true) {
+            !lookups().isEmpty || c.engine.prefetchedAsset != nil
+        }
+    }
+
+    // MARK: A real episode after a sample
+
+    func testARealEpisodeAfterASampleSavesItsProgress() async throws {
+        let c = try controller()
+        try await start(.sample, on: c)
+        try await start(.episode, on: c)
+        XCTAssertEqual(c.longFormPolicy, .standard)
+        XCTAssertFalse(c.ownsSampleSession(of: "100"))
+        pause(at: 600, c)
+        c.saveProgress()
+        await waitUntil(message: "the episode's position was saved") { !progressRequests().isEmpty }
+    }
+
+    func testARealEpisodeAfterASampleIsMarkedFinishedAndPlaysTheNext() async throws {
+        let c = try controller(nextBody: Self.nextIsE2(progress: 0))
+        try await start(.sample, on: c)
+        try await start(.episode, on: c)
+        c.handlePodcastEpisodeEnded(autoplay: false)
+        XCTAssertEqual(c.finishedLongFormId, "e1")
+        await waitUntil(message: "the next episode plays") { playingId(c) == "e2" }
+        await waitUntil(message: "the finished save went out") {
+            StubURLProtocol.bodies.contains { String(decoding: $0, as: UTF8.self).contains(#""isFinished":true"#) }
+        }
+    }
+
+    func testARealEpisodeAfterASampleWarmsTheNextEpisode() async throws {
+        let c = try controller(nextBody: Self.nextIsE2(progress: 0))
+        try await start(.sample, on: c)
+        try await start(.episode, on: c)
+        c.prefetchNextStream()
+        await waitUntil(message: "the next episode was looked up") { !lookups().isEmpty }
+    }
+
+    func testARealEpisodeAfterASampleRunsTheProgressTimer() async throws {
+        let c = try controller()
+        try await start(.sample, on: c)
+        try await start(.episode, on: c)
+        XCTAssertNotNil(c.progressTimerTask)
+        XCTAssertNotNil(c.progressResignToken)
+    }
+
+    // MARK: The next episode continues the session
+
+    func testTheNextEpisodeContinuesTheSessionWithoutStartingAnother() async throws {
+        let c = try controller(nextBody: Self.nextIsE2(progress: 77))
+        let client = KimaAPIClient.stubbed()
+        try await start(.episode, on: c, client: client)
+        let timer = c.progressTimerTask
+        c.handlePodcastEpisodeEnded(autoplay: false)
+        await waitUntil(message: "the next episode plays") { playingId(c) == "e2" }
+        XCTAssertEqual(c.lastSavedProgressTime, 77)
+        await waitUntil(message: "the load carries the start position") { c.engine.pendingSeek == 77 }
+        XCTAssertEqual(c.longFormNowPlayingMeta?.title, "e2")
+        XCTAssertEqual(c.longFormNowPlayingMeta?.artist, "show", "the show's name carries over")
+        XCTAssertEqual(c.finishedLongFormId, "e1", "the finished episode's mark is kept so its save is not undone")
+        XCTAssertTrue(c.longFormAPIClient === client)
+        XCTAssertEqual(c.longFormPolicy, .standard)
+        XCTAssertEqual(c.progressTimerTask, timer, "the timer is the session's, not restarted")
+        guard case .podcastEpisode(_, _, let queue) = c.playbackType else { return XCTFail("not an episode") }
+        XCTAssertEqual(queue.map(\.id), ["e1", "e2"], "the list playback started from carries over")
+    }
+}

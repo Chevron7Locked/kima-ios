@@ -19,11 +19,6 @@ final class PageLoadTests: XCTestCase {
 
     private func loadedValue(_ page: PageLoad<String>) -> String? { page.value }
 
-    private func failedMessage(_ page: PageLoad<String>) -> String? {
-        if case .failed(let message) = page.phase { return message }
-        return nil
-    }
-
     // MARK: - Load
 
     func testFirstSourceSucceedsAndNoFallbackIsAsked() async {
@@ -46,20 +41,20 @@ final class PageLoadTests: XCTestCase {
         let page = page()
         let outcome = await page.load(failing("first"), fallbacks: [{ _ in failing("second") }])
         XCTAssertEqual(outcome, .failed)
-        XCTAssertEqual(failedMessage(page), "second")
+        XCTAssertEqual(page.phase.failureText, "second")
     }
 
     func testNoFallbackShowsTheFirstErrorsMessage() async {
         let page = page()
         let outcome = await page.load(failing("first"))
         XCTAssertEqual(outcome, .failed)
-        XCTAssertEqual(failedMessage(page), "first")
+        XCTAssertEqual(page.phase.failureText, "first")
     }
 
     func testTheFailureMessageComesFromThePage() async {
         let page = page(failureMessage: { _ in "couldn't load thing" })
         await page.load(failing("first"))
-        XCTAssertEqual(failedMessage(page), "couldn't load thing")
+        XCTAssertEqual(page.phase.failureText, "couldn't load thing")
     }
 
     func testAFallbackWhoseRuleSaysNilIsSkipped() async {
@@ -78,7 +73,7 @@ final class PageLoadTests: XCTestCase {
         let page = page()
         let outcome = await page.load(failing("first"), fallbacks: [{ _ in nil }, { _ in nil }])
         XCTAssertEqual(outcome, .failed)
-        XCTAssertEqual(failedMessage(page), "first")
+        XCTAssertEqual(page.phase.failureText, "first")
     }
 
     func testAFailingFallbackMovesOnToTheNextWithTheFirstError() async {
@@ -137,7 +132,7 @@ final class PageLoadTests: XCTestCase {
         let toast = ToastCenter()
         let outcome = await page.load(failing("boom"), toast: toast)
         XCTAssertEqual(outcome, .failed)
-        XCTAssertEqual(failedMessage(page), "boom")
+        XCTAssertEqual(page.phase.failureText, "boom")
         XCTAssertNil(toast.current, "a first-load failure toasted; it shows the failed state instead")
     }
 
@@ -226,5 +221,15 @@ final class PageLoadTests: XCTestCase {
         let page = page()
         page.edit { $0 = "x" }
         guard case .loading = page.phase else { return XCTFail("edit moved a loading page to \(page.phase)") }
+    }
+
+    // MARK: - Starting loaded
+
+    func testAPageStartedWithContentShowsItAndAFailedReloadKeepsIt() async {
+        let page = PageLoad<String>(noun: "thing", loaded: "seed")
+        XCTAssertEqual(loadedValue(page), "seed")
+        let outcome = await page.load(failing("down"))
+        XCTAssertEqual(outcome, .keptStale)
+        XCTAssertEqual(loadedValue(page), "seed")
     }
 }

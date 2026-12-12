@@ -7,9 +7,11 @@ import Observation
 @Observable
 final class AudiobookDetailViewModel {
 
-    var audiobook: Audiobook? = nil
-    var isLoading = false
-    var errorMessage: String? = nil
+    /// Loading, failure and the book: the page-load module owns the phase. A reload that fails keeps the book on
+    /// screen and says nothing (no `toast`).
+    private let page = PageLoad<Audiobook>(noun: "audiobook")
+    var phase: LoadPhase<Audiobook> { page.phase }
+    var audiobook: Audiobook? { page.value }
     var palette: CoverArtPalette? = nil
     var isResettingProgress = false
     var isMarkingComplete   = false
@@ -17,15 +19,7 @@ final class AudiobookDetailViewModel {
     // MARK: - Fetch
 
     func load(id: String, client: KimaAPIClient) async {
-        guard !isLoading else { return }
-        isLoading    = true
-        errorMessage = nil
-        defer { isLoading = false }
-        do {
-            audiobook = try await client.getAudiobook(id: id)
-        } catch {
-            errorMessage = error.localizedDescription
-        }
+        await page.load { try await client.getAudiobook(id: id) }
     }
 
     func fetchPalette(server: KimaServer) async {
@@ -35,6 +29,9 @@ final class AudiobookDetailViewModel {
 
     // MARK: - Actions
 
+    /// Shows `book` in place of the loaded one; does nothing while the page has no book.
+    private func show(_ book: Audiobook) { page.edit { $0 = book } }
+
     /// Reset all progress for the book ("reset progress" or "listen again"). Returns the progress it
     /// replaced, for undo.
     @discardableResult
@@ -42,12 +39,12 @@ final class AudiobookDetailViewModel {
         guard let book = audiobook else { return nil }
         isResettingProgress = true
         defer { isResettingProgress = false }
-        audiobook = book.withProgress(nil)
+        show(book.withProgress(nil))
         do {
             try await client.deleteAudiobookProgress(bookId: book.id)
             return book.progress
         } catch {
-            audiobook = book
+            show(book)
             throw error
         }
     }
@@ -59,7 +56,7 @@ final class AudiobookDetailViewModel {
         guard let book = audiobook else { return nil }
         isMarkingComplete = true
         defer { isMarkingComplete = false }
-        audiobook = book.withProgress(AudiobookProgress(currentTime: book.duration, progress: 100.0, isFinished: true))
+        show(book.withProgress(AudiobookProgress(currentTime: book.duration, progress: 100.0, isFinished: true)))
         do {
             try await client.saveAudiobookProgress(
                 bookId: book.id,
@@ -69,7 +66,7 @@ final class AudiobookDetailViewModel {
             )
             return book.progress
         } catch {
-            audiobook = book
+            show(book)
             throw error
         }
     }
@@ -77,7 +74,7 @@ final class AudiobookDetailViewModel {
     /// Undo for reset and mark as finished: saves `previous` again, or clears progress when there was none.
     func restoreProgress(_ previous: AudiobookProgress?, client: KimaAPIClient) async throws {
         guard let book = audiobook else { return }
-        audiobook = book.withProgress(previous)
+        show(book.withProgress(previous))
         do {
             if let previous {
                 try await client.saveAudiobookProgress(
@@ -87,7 +84,7 @@ final class AudiobookDetailViewModel {
                 try await client.deleteAudiobookProgress(bookId: book.id)
             }
         } catch {
-            audiobook = book
+            show(book)
             throw error
         }
     }

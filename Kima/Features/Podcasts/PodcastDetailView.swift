@@ -28,14 +28,14 @@ struct PodcastDetailView: View {
 
     var body: some View {
         Group {
-            switch vm.mode {
+            switch vm.phase {
             case .loading:
                 loadingView
-            case .error(let msg):
+            case .failed(let msg):
                 errorView(msg)
-            case .subscribed(let podcast):
+            case .loaded(.subscribed(let podcast)):
                 subscribedBody(podcast)
-            case .preview(let preview):
+            case .loaded(.preview(let preview)):
                 PodcastPreviewView(
                     preview: preview,
                     itunesId: id,
@@ -66,7 +66,7 @@ struct PodcastDetailView: View {
         .onChange(of: vm.episodeSort) { _, _ in
             Task {
                 await vm.sortChanged(client: env.client)
-                if case .subscribed(let podcast) = vm.mode {
+                if let podcast = vm.subscribedPodcast {
                     player.updatePodcastQueue(podcastId: podcast.id, episodes: vm.sortedEpisodes())
                 }
             }
@@ -160,10 +160,7 @@ struct PodcastDetailView: View {
             }
             // Pull-to-refresh checks the feed for new episodes and re-seeds the episode list.
             // Failures toast — never silent.
-            .refreshable {
-                do { try await vm.refresh(client: env.client) }
-                catch { toastCenter.show("couldn't refresh podcast", style: .error) }
-            }
+            .refreshable { await vm.refresh(client: env.client, toast: toastCenter) }
             .task(id: podcast.coverUrl) {
                 palette = await CoverArtColor.palette(coverId: podcast.coverUrl, server: env.server)
             }

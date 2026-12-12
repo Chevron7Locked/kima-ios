@@ -8,7 +8,14 @@ import Observation
 final class PodcastDetailViewModel {
     let id: String
 
-    private(set) var mode: PodcastDetailMode = .loading
+    /// Loading, failure and the loaded content (subscribed or preview): the page-load module owns the phase.
+    private let page: PageLoad<PodcastDetailContent>
+    var phase: LoadPhase<PodcastDetailContent> { page.phase }
+    /// The subscribed show once loaded; nil while loading, failed or in preview.
+    var subscribedPodcast: Podcast? {
+        if case .subscribed(let podcast)? = page.value { return podcast }
+        return nil
+    }
     /// "more like this": shows on the charts of this show's categories.
     private(set) var similar: [DiscoveryPodcast] = []
     private(set) var isSubscribing = false
@@ -42,19 +49,24 @@ final class PodcastDetailViewModel {
         self.activeId = id
         let raw = UserDefaults.standard.string(forKey: Self.sortKey(id))
         self.episodeSort = raw.flatMap(PodcastEpisodeSort.init(rawValue:)) ?? .newest
+        let seeded: Podcast? = {
         #if DEBUG
-        // UI-test hook (DebugPodcastSeed, "-kima-fake-podcast"): the seeded detail page renders from
-        // local fixture JSON, no server call — the launch args point the client at a refused port, so
-        // a page that fetched would hang or error. mode starts .subscribed, so the view's loadIfNeeded
-        // (which loads only on .loading/.error) skips the fetch and draws hero, action bar, continue
-        // stack and episode list straight from the seed.
-        if DebugPodcastSeed.isActive, id == DebugPodcastSeed.seedId,
-           let seedData = DebugPodcastSeed.podcastJson.data(using: .utf8),
-           let seedPodcast = try? JSONDecoder().decode(Podcast.self, from: seedData) {
-            seed(from: seedPodcast)
-            mode = .subscribed(seedPodcast)
-        }
+            // UI-test hook (DebugPodcastSeed, "-kima-fake-podcast"): the seeded detail page renders from
+            // local fixture JSON, no server call — the launch args point the client at a refused port, so
+            // a page that fetched would hang or error. The page starts loaded as .subscribed, so the view's
+            // loadIfNeeded (which loads only while loading or failed) skips the fetch and draws hero, action
+            // bar, continue stack and episode list straight from the seed.
+            if DebugPodcastSeed.isActive, id == DebugPodcastSeed.seedId,
+               let seedData = DebugPodcastSeed.podcastJson.data(using: .utf8) {
+                return try? JSONDecoder().decode(Podcast.self, from: seedData)
+            }
         #endif
+            return nil
+        }()
+        page = PageLoad(noun: "podcast",
+                        failureMessage: { _ in "couldn't load podcast. check your connection." },
+                        loaded: seeded.map { .subscribed($0) })
+        if let seeded { seed(from: seeded) }
     }
 
     private static func sortKey(_ id: String) -> String { "kima.podcast.sort.\(id)" }
@@ -64,23 +76,23 @@ final class PodcastDetailViewModel {
     /// Try subscribed first (GET /podcasts/:id). Falls back to preview on any error.
     /// If the preview reports `isSubscribed`, transparently redirects to the subscribed view.
     func load(client: KimaAPIClient) async {
-        mode = .loading
-        do {
+        var loadedSubscribed = false
+        let outcome = await page.load({ [self] in
             let podcast = try await client.getPodcast(id: id)
             seed(from: podcast)
-            mode = .subscribed(podcast)
             fetchSimilar(podcastId: id, client: client)
-            await sortChanged(client: client)
-        } catch {
-            await loadAsPreview(itunesId: id, client: client)
-        }
+            loadedSubscribed = true
+            return .subscribed(podcast)
+        }, fallbacks: [{ [self] _ in { [self] in try await previewContent(itunesId: id, client: client) } }])
+        // Only the direct subscribed load pages the oldest-first list; a redirect from the preview does not.
+        if outcome == .loaded, loadedSubscribed { await sortChanged(client: client) }
     }
 
     /// First load, or a retry after an error. A re-appearing screen keeps what it shows.
     func loadIfNeeded(client: KimaAPIClient) async {
-        switch mode {
-        case .loading, .error: await load(client: client)
-        case .subscribed, .preview: return
+        switch page.phase {
+        case .loading, .failed: await load(client: client)
+        case .loaded: return
         }
     }
 
@@ -100,7 +112,7 @@ final class PodcastDetailViewModel {
     /// from .onAppear of the last visible row; serialized by isLoadingPage, stops at reachedEnd.
     func loadNextPage(client: KimaAPIClient) async {
         if usesOldestPages { return await loadNextOldestPage(client: client) }
-        guard !reachedEnd, !isLoadingPage, mode.isSubscribedMode else { return }
+        guard !reachedEnd, !isLoadingPage, subscribedPodcast != nil else { return }
         isLoadingPage = true
         defer { isLoadingPage = false }
         do {
@@ -140,7 +152,7 @@ final class PodcastDetailViewModel {
     }
 
     private func loadNextOldestPage(client: KimaAPIClient) async {
-        guard !oldestReachedEnd, !isLoadingOldestPage, mode.isSubscribedMode else { return }
+        guard !oldestReachedEnd, !isLoadingOldestPage, subscribedPodcast != nil else { return }
         isLoadingOldestPage = true
         defer { isLoadingOldestPage = false }
         do {
@@ -157,27 +169,24 @@ final class PodcastDetailViewModel {
         }
     }
 
-    private func loadAsPreview(itunesId: String, client: KimaAPIClient) async {
+    /// The preview step: a show already followed under a Kima id redirects to its subscribed detail (a failed
+    /// redirect shows the preview with the subscribe button). A failed preview fetch fails the page.
+    private func previewContent(itunesId: String, client: KimaAPIClient) async throws -> PodcastDetailContent {
+        let preview = try await client.getPodcastPreview(itunesId: itunesId)
+        guard preview.isSubscribed, let pid = preview.subscribedPodcastId else {
+            fetchPreviewSimilar(itunesId: itunesId, client: client)
+            return .preview(preview)
+        }
+        // Transparent redirect: podcast was already subscribed under a Kima ID.
         do {
-            let preview = try await client.getPodcastPreview(itunesId: itunesId)
-            if preview.isSubscribed, let pid = preview.subscribedPodcastId {
-                // Transparent redirect: podcast was already subscribed under a Kima ID.
-                do {
-                    let podcast = try await client.getPodcast(id: pid)
-                    activeId = pid
-                    seed(from: podcast)
-                    mode = .subscribed(podcast)
-                    fetchSimilar(podcastId: pid, client: client)
-                } catch {
-                    // Redirect failed; show preview with subscribe CTA.
-                    mode = .preview(preview)
-                }
-            } else {
-                mode = .preview(preview)
-                fetchPreviewSimilar(itunesId: itunesId, client: client)
-            }
+            let podcast = try await client.getPodcast(id: pid)
+            activeId = pid
+            seed(from: podcast)
+            fetchSimilar(podcastId: pid, client: client)
+            return .subscribed(podcast)
         } catch {
-            mode = .error("couldn't load podcast. check your connection.")
+            // Redirect failed; show preview with subscribe CTA.
+            return .preview(preview)
         }
     }
 
@@ -199,15 +208,18 @@ final class PodcastDetailViewModel {
 
     /// GET /api/podcasts/:id/refresh (the server checks the feed for new episodes), then re-fetches detail and
     /// re-seeds the paging accumulators. `seed` resets allEpisodes, episodeTotal, reachedEnd and the oldest-first
-    /// pages together, so accumulated pages are REPLACED — never appended to a stale list. Throws so the view can
-    /// say the refresh failed; on throw the previous state is untouched. Preview mode is a no-op.
-    func refresh(client: KimaAPIClient) async throws {
-        guard case .subscribed = mode else { return }
-        _ = try await client.refreshPodcast(id: activeId)
-        let updated = try await client.getPodcast(id: activeId)
-        seed(from: updated)
-        mode = .subscribed(updated)
-        await sortChanged(client: client)
+    /// pages together, so accumulated pages are REPLACED — never appended to a stale list. A failed refresh keeps
+    /// the page as it is and toasts "couldn't refresh podcast". Preview mode is a no-op.
+    func refresh(client: KimaAPIClient, toast: ToastCenter) async {
+        guard subscribedPodcast != nil else { return }
+        let podcastId = activeId
+        let outcome = await page.load({ [self] in
+            _ = try await client.refreshPodcast(id: podcastId)
+            let updated = try await client.getPodcast(id: podcastId)
+            seed(from: updated)
+            return .subscribed(updated)
+        }, toast: toast)
+        if outcome == .loaded { await sortChanged(client: client) }
     }
 
     // MARK: - Unsubscribe
@@ -221,7 +233,7 @@ final class PodcastDetailViewModel {
     // MARK: - Subscribe from preview
 
     /// POST /api/podcasts/subscribe with feedUrl + optional itunesId.
-    /// Transitions mode to `.subscribed` on success.
+    /// Shows the subscribed detail in place of the preview on success.
     /// Returns the new Kima podcast ID for optional nav use.
     func subscribe(feedUrl: String, itunesId: String?, client: KimaAPIClient) async throws -> String? {
         isSubscribing = true
@@ -231,7 +243,9 @@ final class PodcastDetailViewModel {
             activeId = podcastId
             let podcast = try await client.getPodcast(id: podcastId)
             seed(from: podcast)
-            mode = .subscribed(podcast)
+            // Replaces the preview on screen. A page that is not loaded has nothing to replace; subscribe is only
+            // reachable from the loaded preview.
+            page.edit { $0 = .subscribed(podcast) }
             fetchSimilar(podcastId: podcastId, client: client)
             await sortChanged(client: client)
             return podcastId
@@ -265,17 +279,24 @@ final class PodcastDetailViewModel {
     /// Shows `progress` on the episode at once, runs `save`, and puts the episode back if `save` throws.
     private func applyProgress(_ progress: EpisodeProgress?, to episode: Episode,
                                save: (Podcast) async throws -> Void) async {
-        guard case .subscribed(let podcast) = mode else { return }
+        guard let podcast = subscribedPodcast else { return }
         let previous = (allEpisodes + oldestEpisodes).first { $0.id == episode.id }
         replaceEpisode(id: episode.id) { $0.withProgress(progress) }
-        mode = .subscribed(podcast.updatingEpisode(id: episode.id) { $0.withProgress(progress) })
+        editSubscribed { $0.updatingEpisode(id: episode.id) { $0.withProgress(progress) } }
         do {
             try await save(podcast)
         } catch {
             if let previous {
                 replaceEpisode(id: previous.id) { _ in previous }
-                if case .subscribed(let current) = mode { mode = .subscribed(current.updatingEpisode(id: episode.id) { _ in previous }) }
+                editSubscribed { $0.updatingEpisode(id: episode.id) { _ in previous } }
             }
+        }
+    }
+
+    /// Changes the subscribed show in place; does nothing while the page shows anything else.
+    private func editSubscribed(_ change: (Podcast) -> Podcast) {
+        page.edit { content in
+            if case .subscribed(let podcast) = content { content = .subscribed(change(podcast)) }
         }
     }
 
@@ -289,6 +310,6 @@ final class PodcastDetailViewModel {
     var allLoaded: Bool { usesOldestPages ? oldestReachedEnd : reachedEnd }
 
     /// "Load more" visibility: true while server episodes remain un-accumulated.
-    var canLoadMore: Bool { !allLoaded && mode.isSubscribedMode }
+    var canLoadMore: Bool { !allLoaded && subscribedPodcast != nil }
 
 }

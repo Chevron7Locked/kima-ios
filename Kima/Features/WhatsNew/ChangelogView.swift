@@ -8,16 +8,16 @@ import SwiftUI
 struct ChangelogView: View {
     @Environment(AppEnvironment.self) private var env
 
-    @State private var phase: LoadPhase<WhatsNewChangelog> = .loading
+    @State private var vm = ChangelogViewModel()
     @State private var expanded: Set<String> = []
 
     var body: some View {
         Group {
-            switch phase {
+            switch vm.phase {
             case .loading:
-                KimaLoadingState(onRetry: { Task { await load() } })
-            case .failed:
-                KimaErrorState(message: "couldn't load the changelog") { Task { await load() } }
+                KimaLoadingState(onRetry: { Task { await vm.load(client: env.client) } })
+            case .failed(let message):
+                KimaErrorState(message: message) { Task { await vm.load(client: env.client) } }
             case .loaded(let changelog):
                 content(changelog)
             }
@@ -26,13 +26,7 @@ struct ChangelogView: View {
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         // Read again on every visit: an item can settle on the server between visits.
-        .task { await load() }
-    }
-
-    private func load() async {
-        if !phase.isLoaded { phase = .loading }
-        do { phase = .loaded(try await env.client.getChangelog()) }
-        catch { if !phase.isLoaded { phase = .failed(error.localizedDescription) } }
+        .task { await vm.load(client: env.client) }
     }
 
     private func content(_ changelog: WhatsNewChangelog) -> some View {
@@ -54,7 +48,7 @@ struct ChangelogView: View {
         }
         .kimaScrollTopGround()
         .kimaMiniPlayerClearance()
-        .refreshable { await load() }
+        .refreshable { await vm.load(client: env.client) }
     }
 
     // MARK: - Still open

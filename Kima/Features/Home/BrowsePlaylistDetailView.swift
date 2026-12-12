@@ -13,28 +13,16 @@ struct BrowsePlaylistDetailView: View {
     @Environment(PlaybackController.self) private var player
     @Environment(ToastCenter.self) private var toast
 
-    @State private var playlist: BrowsePlaylistDetail? = nil
-    @State private var isLoading = true
-    @State private var errorMessage: String? = nil
+    @State private var vm = BrowsePlaylistDetailViewModel()
     @State private var previewer = ClipPreviewPlayer()
     @State private var showImport = false
     @State private var heroHeight: CGFloat = 0
 
     var body: some View {
-        ZStack {
-            KimaScreenGround()
-            if let playlist {
-                content(playlist: playlist)
-            } else if let errorMessage, !isLoading {
-                KimaErrorState(message: errorMessage) { Task { await load() } }
-            } else {
-                KimaLoadingState { Task { await load() } }
-            }
+        KimaPhaseScreen(phase: vm.phase, retry: { Task { await vm.load(id: playlistId, using: env.client) } }) { playlist in
+            content(playlist: playlist)
         }
-        // System back button in a transparent bar, like the other pushed screens.
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
-        .task { await load() }
+        .task { await vm.load(id: playlistId, using: env.client) }
     }
 
     // MARK: - Main content
@@ -171,20 +159,6 @@ struct BrowsePlaylistDetailView: View {
             }
         }
         .padding(.top, KimaSpacing.md)
-    }
-
-    // MARK: - Data
-
-    private func load() async {
-        if playlist == nil { isLoading = true }
-        errorMessage = nil
-        do {
-            playlist = try await env.client.getBrowsePlaylist(id: playlistId)
-        } catch {
-            if Task.isCancelled { isLoading = false; return }
-            if playlist == nil { errorMessage = "couldn't load this playlist" }
-        }
-        isLoading = false
     }
 }
 

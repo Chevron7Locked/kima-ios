@@ -4,15 +4,8 @@ import XCTest
 /// The album page's load: library first, the discovery album by release-group id when the library has none, and
 /// the album kept on screen when a reload fails. Seam: `AlbumDetailViewModel` over `StubURLProtocol`.
 @MainActor
-final class AlbumDetailLoadTests: XCTestCase {
-
-    override func tearDown() { StubURLProtocol.reset() }
-
-    private static let host = URL(string: "https://album-load.test")!
-    private var client: KimaAPIClient { .stubbed(baseURL: Self.host) }
-    private var paths: [String] {
-        StubURLProtocol.requests.filter { $0.url?.host == Self.host.host }.compactMap { $0.url?.path }
-    }
+final class AlbumDetailLoadTests: StubHostTestCase {
+    override class var hostName: String { "album-load.test" }
 
     private static func albumJSON(_ id: String, title: String) -> Data {
         Data(#"{"id":"\#(id)","title":"\#(title)","owned":true}"#.utf8)

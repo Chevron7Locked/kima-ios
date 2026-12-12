@@ -6,7 +6,8 @@ import Observation
 ///
 /// - A load with nothing shown moves to `.loading`, then `.loaded`, or `.failed` with the page's message.
 /// - A reload with content shown never leaves `.loaded`: a failed reload keeps what is shown and toasts
-///   "couldn't refresh <noun>" (the page's existing noun), the same on every page.
+///   "couldn't refresh <noun>", the same on every page, when the page passes a toast; a page that passes none
+///   stays silent.
 /// - Each fallback is handed the first fetch's error and answers the step to try next, or nil when its rule does
 ///   not apply. A step that throws moves on to the next fallback; when none is left the last error is the failure.
 ///   Fallbacks run for a load and a reload alike; a page that must not fall back on a reload passes none then.
@@ -37,10 +38,13 @@ final class PageLoad<Value: Sendable> {
     @ObservationIgnored private let failureMessage: (Error) -> String
 
     /// `noun` names the page in "couldn't refresh <noun>". `failureMessage` is what a failed load shows; the
-    /// default is the error's own description.
-    init(noun: String, failureMessage: @escaping (Error) -> String = { $0.localizedDescription }) {
+    /// default is the error's own description. `loaded` starts the page with content already shown (a DEBUG
+    /// fixture); production pages start empty.
+    init(noun: String, failureMessage: @escaping (Error) -> String = { $0.localizedDescription },
+         loaded: Value? = nil) {
         self.noun = noun
         self.failureMessage = failureMessage
+        if let loaded { phase = .loaded(loaded) }
     }
 
     /// The loaded content, nil while loading or failed.

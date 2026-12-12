@@ -27,12 +27,10 @@ struct AudiobookDetailView: View {
 
     @ViewBuilder
     private var content: some View {
-        if vm.isLoading && vm.audiobook == nil {
-            KimaLoadingState()
-        } else if let book = vm.audiobook {
-            bookScroll(book)
-        } else if let err = vm.errorMessage {
-            errorView(err)
+        switch vm.phase {
+        case .loading: KimaLoadingState()
+        case .loaded(let book): bookScroll(book)
+        case .failed(let message): errorView(message)
         }
     }
 

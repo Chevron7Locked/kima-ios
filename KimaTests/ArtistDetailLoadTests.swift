@@ -5,15 +5,8 @@ import XCTest
 /// artist or kept failing, the artist kept on screen when a reload fails, and the error message on a failed load.
 /// Seam: `ArtistDetailViewModel` over `StubURLProtocol`.
 @MainActor
-final class ArtistDetailLoadTests: XCTestCase {
-
-    override func tearDown() { StubURLProtocol.reset() }
-
-    private static let host = URL(string: "https://artist-load.test")!
-    private var client: KimaAPIClient { .stubbed(baseURL: Self.host) }
-    private var paths: [String] {
-        StubURLProtocol.requests.filter { $0.url?.host == Self.host.host }.compactMap { $0.url?.path }
-    }
+final class ArtistDetailLoadTests: StubHostTestCase {
+    override class var hostName: String { "artist-load.test" }
 
     nonisolated private static func artistJSON(_ id: String, name: String) -> Data {
         Data(#"{"id":"\#(id)","name":"\#(name)"}"#.utf8)

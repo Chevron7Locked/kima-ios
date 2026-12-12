@@ -1,20 +1,13 @@
 import Foundation
 
-// MARK: - PodcastDetailMode
+// MARK: - PodcastDetailContent
 
-/// Discriminates the two loading paths for PodcastDetailView.
+/// What PodcastDetailView shows once it has loaded (the page-load module owns loading and error).
 /// `.subscribed` → full detail via GET /api/podcasts/:id.
 /// `.preview`    → read-only preview via GET /api/podcasts/preview/:itunesId.
-enum PodcastDetailMode: Sendable {
-    case loading
+enum PodcastDetailContent: Sendable {
     case subscribed(Podcast)
     case preview(PodcastPreview)
-    case error(String)
-
-    var isSubscribedMode: Bool {
-        if case .subscribed = self { return true }
-        return false
-    }
 }
 
 // MARK: - PodcastEpisodeSort

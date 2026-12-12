@@ -2,11 +2,7 @@ import XCTest
 @testable import Kima
 
 @MainActor
-final class SettingsViewModelTests: XCTestCase {
-    override func tearDown() {
-        StubURLProtocol.reset()
-        super.tearDown()
-    }
+final class SettingsViewModelTests: StubHostTestCase {
 
     func testDeleteAccountRetriesConcurrentChange() async throws {
         StubURLProtocol.handler = { _ in

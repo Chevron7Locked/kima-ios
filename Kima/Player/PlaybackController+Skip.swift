@@ -31,7 +31,6 @@ extension PlaybackController {
             // performSeekInternal handles cross-file seeks for audiobooks.
             self.performSeekInternal(to: finalTarget)
             self.skipTask = nil
-            self.nowPlayingHook?()
         }
     }
 

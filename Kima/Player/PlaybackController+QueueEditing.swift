@@ -23,7 +23,6 @@ extension PlaybackController {
         guard !tracks.isEmpty else { return .added }
         if let started = startInsteadOfAdding(tracks, shuffle: false) { return started }
         order.append(tracks)
-        nowPlayingHook?()
         syncHook?()
         return .added
     }

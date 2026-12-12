@@ -16,15 +16,6 @@ private let recoveryLog = Logger(subsystem: "com.chevron7locked.kima", category:
 
 extension PlaybackController {
 
-    /// Id of what is loaded: the track, the audiobook or the episode.
-    var nowPlayingItemId: String? {
-        switch playbackType {
-        case .track:                              return currentTrack?.id
-        case .audiobook(let session):             return session.bookId
-        case .podcastEpisode(_, let episode, _):  return episode.id
-        }
-    }
-
     /// The engine and the queue as the recovery module reads them.
     var recoverySituation: PlaybackRecovery.Situation {
         let content: PlaybackRecovery.Situation.Content
@@ -34,7 +25,7 @@ extension PlaybackController {
         case .audiobook(let session):   content = .book(fileOffset: session.loadedFile?.startOffset ?? 0)
         }
         return PlaybackRecovery.Situation(
-            content: content, itemId: nowPlayingItemId, neverReachedReady: !engine.currentLoadReachedReady,
+            content: content, itemId: currentItem?.id, neverReachedReady: !engine.currentLoadReachedReady,
             wasPlaying: engine.wasPlayingBeforeFailure, pendingSeek: engine.pendingSeek,
             currentTime: engine.currentTime, queueCount: queue.count, skipStep: order.step(.skip))
     }
@@ -79,8 +70,6 @@ extension PlaybackController {
             #if DEBUG
             recoveryLog.error("KIMA_AUDIO rebuild-at-position \(String(format: "%.1f", position), privacy: .public)s attempt=\(self.recovery.attempts, privacy: .public) resume=\(autoplay, privacy: .public)")
             #endif
-            // The lock screen keeps the item, shown paused, while it rebuilds.
-            nowPlayingHook?()
             // Drop the cached ticket first: a clock-valid ticket the server just rejected would fail the rebuild too.
             streamSource?.dropTicket()
             loadCurrentItem(from: .resumePoint, autoplay: autoplay)
@@ -96,7 +85,6 @@ extension PlaybackController {
             // Full stop: keep the queue and the place. Tapping play reloads this item
             // (togglePlayPause/resume treat .error as "rebuild here").
             engine.signalExternalError(stop.message)
-            nowPlayingHook?()
         case .askServer:
             askServerIfTrackIsGone()
         }
@@ -143,7 +131,6 @@ extension PlaybackController {
         case .advanced, .currentKept:
             loadCurrentTrack(autoplay: true)
         }
-        nowPlayingHook?()
         syncHook?()
     }
 

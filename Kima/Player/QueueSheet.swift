@@ -38,7 +38,7 @@ struct QueueSheet: View {
 
     /// True when playback stops after the current song: nothing upcoming and repeat off.
     private var endsAfterCurrent: Bool {
-        upcomingCount == 0 && player.repeatMode == .off && !player.playbackType.isLongForm
+        upcomingCount == 0 && player.repeatMode == .off && !player.currentItem.isLongForm
     }
 
     /// Clamped currentIndex — safe to subscript `queue` with.

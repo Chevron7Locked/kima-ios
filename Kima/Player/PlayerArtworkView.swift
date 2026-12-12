@@ -37,14 +37,13 @@ struct PlayerArtworkView: View {
                 // Tap the hero cover → open it full-screen. Owned bool; presenter dismisses via
                 // onClose (an @Environment(\.dismiss) inside would not reset this binding here).
                 .fullScreenCover(isPresented: $showCoverViewer) {
-                    let isLong = player.playbackType.isLongForm
-                    let meta = player.longFormNowPlayingMeta
+                    let meta = player.currentItem?.metadata
                     CoverImageViewer(
-                        coverId: player.currentTrack?.album?.coverArt,
-                        directURL: isLong ? meta?.coverURL : nil,
+                        coverId: meta?.coverId,
+                        directURL: meta?.coverURL,
                         size: 1024,
-                        title: isLong ? meta?.title : player.currentTrack?.effectiveTitle,
-                        subtitle: isLong ? meta?.artist : player.currentTrack?.artist?.name,
+                        title: meta?.title,
+                        subtitle: meta?.artist,
                         onClose: { showCoverViewer = false }
                     )
                     .appEnvironment(env, toast)
@@ -68,10 +67,9 @@ struct PlayerArtworkView: View {
 
             // Album art — square, capped at maxSide
             CoverArtImage(
-                coverId: player.currentTrack?.album?.coverArt,
+                coverId: player.currentItem?.metadata?.coverId,
                 // Long-form (audiobook/podcast) art is a resolved URL, not a library cover id.
-                directURL: player.playbackType.isLongForm
-                    ? player.longFormNowPlayingMeta?.coverURL : nil,
+                directURL: player.currentItem?.metadata?.coverURL,
                 size: maxSide > FullPlayerLayout.phoneArtworkSide ? 1024 : 512,
                 cornerRadius: KimaRadius.hero,
                 heroPlaceholder: true

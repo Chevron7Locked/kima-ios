@@ -19,7 +19,6 @@ extension PlaybackController {
         // Restart current if more than 3 s in.
         if engine.currentTime > 3 {
             restartCurrent()
-            nowPlayingHook?()
             return
         }
 
@@ -46,7 +45,6 @@ extension PlaybackController {
         switch order.advance(.next) {
         case .again:  // repeat-one: the first manual Next restarts; the second advances
             restartCurrent()
-            nowPlayingHook?()
         case .go:
             loadCurrentTrackAndPublish(autoplay: true)  // currentIndex advanced
         case .stop:
@@ -78,7 +76,6 @@ extension PlaybackController {
     func toggleShuffle() {
         guard !queuePlaysInOrder else { return }  // a vibe queue or an in-order station
         order.setShuffle(!isShuffle)
-        nowPlayingHook?()
         syncHook?()        // isShuffle changed
     }
 
@@ -86,7 +83,6 @@ extension PlaybackController {
 
     func cycleRepeat() {
         order.cycleRepeat()  // re-arms the restart-once gate
-        nowPlayingHook?()
     }
 
     // MARK: - Queue jump (for QueueSheet)
@@ -128,12 +124,10 @@ extension PlaybackController {
         switch order.advance(.ended) {
         case .again:
             // Natural end with repeat-one: loop without reloading the stream.
-            engine.seek(to: 0)
+            movePlayhead(to: 0)
             engine.play()
-            nowPlayingHook?()
         case .go:
             loadCurrentTrack(autoplay: true)
-            nowPlayingHook?()
             syncHook?()        // currentIndex advanced on natural end
         case .stop:
             // End of queue, repeat off: rest on the last track at 0:00, paused. An item parked
@@ -149,7 +143,7 @@ extension PlaybackController {
 
     /// Play the current track again from the start, playing if paused.
     func restartCurrent() {
-        engine.seek(to: 0)
+        movePlayhead(to: 0)
         if !engine.isPlaying { engine.play() }
     }
 

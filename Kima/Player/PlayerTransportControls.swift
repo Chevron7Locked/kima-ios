@@ -33,7 +33,7 @@ struct PlayerTransportControls: View {
     private var transportRow: some View {
         HStack(alignment: .center, spacing: 0) {
             // for audiobooks, shuffle + next/prev are disabled.
-            if player.playbackType.isAudiobook {
+            if player.currentItem.isAudiobook {
                 audiobookTransportRow
             } else {
                 musicTransportRow
@@ -166,7 +166,7 @@ struct PlayerTransportControls: View {
     ///   Shuffle and next/prev are already removed from the transport row for audiobooks.
     @ViewBuilder
     private var secondaryCluster: some View {
-        let isLongForm = player.playbackType.isLongForm
+        let isLongForm = player.currentItem.isLongForm
 
         VStack(spacing: KimaSpacing.md) {
             // A faint hairline under the transport, on the column's gutter like every other rule.

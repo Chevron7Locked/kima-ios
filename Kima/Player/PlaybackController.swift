@@ -34,8 +34,16 @@ final class PlaybackController {
 
     // MARK: - Hooks
 
-    /// Called after queue / track / play-state changes so the lock screen refreshes. Assigned in `init`.
+    /// Pushes the lock screen once. Assigned in `init`; called by `LockScreenFeed`, the one change point
+    /// (`PlaybackController+LockScreen.swift`), when what is loaded, what is audible, the speed or the playhead changes.
     var nowPlayingHook: (() -> Void)?
+
+    /// Calls `nowPlayingHook` when the lock screen's inputs change. Set in `init`.
+    @ObservationIgnored var lockScreenFeed: LockScreenFeed?
+
+    /// How many times the playhead has jumped (`movePlayhead`): one of the lock screen's inputs, so a seek is
+    /// pushed at once. Internal so the extension that seeks can write it; nothing else does.
+    var playheadJumps = 0
 
     /// Called after queue / index / shuffle changes to schedule a debounced server save. Assigned by
     /// `AppEnvironment`. Not called from `hydrateFromServer` (server-applied state must not re-save).
@@ -229,6 +237,7 @@ final class PlaybackController {
         self.nowPlaying = NowPlayingController(controller: self, server: server)
         wireEngineCallbacks()
         nowPlayingHook = { [weak self] in self?.nowPlaying?.refresh(isUserAction: true) }
+        startLockScreenFeed()
         // Load persisted long-form speeds (default 1.0 when not yet stored).
         let abSpeed = UserDefaults.standard.float(forKey: "kima.speed.audiobook")
         audiobookSpeed = abSpeed > 0 ? abSpeed : 1.0
@@ -258,7 +267,6 @@ final class PlaybackController {
             case .podcastEpisode: self.engine.player.rate = self.podcastSpeed
             case .track:          break
             }
-            self.nowPlayingHook?()
         }
         // A successful (re)load — clear the recovery budget so a later idle-drop can
         // recover afresh. A genuinely-unplayable track never reaches readyToPlay, so its budget
@@ -274,7 +282,6 @@ final class PlaybackController {
         // saves long-form progress so the position is persisted immediately.
         engine.onPlaybackStateChanged = { [weak self] in
             guard let self else { return }
-            self.nowPlayingHook?()
             if !self.engine.isPlaying {
                 self.longFormSession?.saveProgress()
             }

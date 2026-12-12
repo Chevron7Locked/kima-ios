@@ -66,6 +66,7 @@ final class LongFormSessionTests: LongFormSessionTestCase {
             var published = 0
             c.nowPlayingHook = { published += 1 }
             try await start(entry, on: c)
+            await c.lockScreenSettled()
             XCTAssertTrue(c.engine.wantsPlayback, "\(entry)")
             XCTAssertGreaterThan(published, 0, "\(entry)")
         }

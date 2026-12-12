@@ -95,7 +95,7 @@ struct FullPlayerView: View {
             showLyrics = false   // reset lyrics panel on track change
             // Only dismiss when both the music track is gone AND we are not playing long-form
             // (audiobooks/podcasts have currentTrack == nil on purpose; don't dismiss then).
-            if newID == nil && !player.playbackType.isLongForm { dismiss() }
+            if newID == nil && !player.currentItem.isLongForm { dismiss() }
         }
         // Vibe toast forwarding — keeps PlaybackController (Core) decoupled from DesignSystem.
         // The controller sets vibeError / vibeNotice; the view bridges them to ToastCenter.
@@ -286,19 +286,10 @@ struct FullPlayerView: View {
     // MARK: - Track info
 
     /// Title and artist are tappable.
-    /// For long-form, metadata comes from `longFormNowPlayingMeta` (title/artist
-    /// injected by PlaybackController+LongForm on load).
     private func trackInfoBlock(titleFont: Font = KimaType.pageTitle) -> some View {
-        // Resolve title/artist — prefer long-form meta when in that mode.
-        let longFormMeta = player.longFormNowPlayingMeta
-        let titleText: String = {
-            if player.playbackType.isLongForm { return longFormMeta?.title ?? "—" }
-            return player.currentTrack?.effectiveTitle ?? "—"
-        }()
-        let artistText: String? = {
-            if player.playbackType.isLongForm { return longFormMeta?.artist }
-            return player.currentTrack?.artist?.name
-        }()
+        // The current item answers the title and artist for every kind.
+        let titleText = player.currentItem?.metadata?.title ?? "—"
+        let artistText = player.currentItem?.metadata?.artist
 
         return VStack(alignment: .leading, spacing: KimaSpacing.xs) {
 
@@ -324,13 +315,13 @@ struct FullPlayerView: View {
                 .buttonStyle(.plain)
             }
 
-            if !player.playbackType.isLongForm {
+            if !player.currentItem.isLongForm {
                 PlayCountLine(trackId: player.currentTrack?.id) { openStats() }
             }
 
             // Vibe match badge.
             // Music only (long-form doesn't have audio feature vectors yet).
-            if !player.playbackType.isLongForm, let score = player.vibeMatchScore {
+            if !player.currentItem.isLongForm, let score = player.vibeMatchScore {
                 PlayerVibeMatchBadge(score: score)
             }
         }

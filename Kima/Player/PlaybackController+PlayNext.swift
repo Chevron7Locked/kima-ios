@@ -28,7 +28,6 @@ extension PlaybackController {
         if let started = startInsteadOfAdding(tracks, shuffle: nil) { return started }
 
         order.insertNext(tracks)
-        nowPlayingHook?()
         syncHook?()
         return .added
     }

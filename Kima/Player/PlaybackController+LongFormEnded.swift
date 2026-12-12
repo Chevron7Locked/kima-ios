@@ -16,8 +16,7 @@ extension PlaybackController {
             finishAudiobook(session: session)
             return
         }
-        loadBookFile(nextFile, of: session, autoplay: autoplay, seekTo: { nil },
-                     afterLoad: { [weak self] in self?.nowPlayingHook?() })
+        loadBookFile(nextFile, of: session, autoplay: autoplay, seekTo: { nil })
     }
 
     /// Called when the current podcast episode finishes: the session saves it finished and says what plays next
@@ -51,7 +50,6 @@ extension PlaybackController {
     /// Pause cleanly at the true end of the episode queue (last-episode state preserved).
     private func pauseAtPodcastQueueEnd() {
         engine.pause()
-        nowPlayingHook?()
     }
 
     /// Shared continuous-play tail: switch playback to `nextEpisode` within `queue`.

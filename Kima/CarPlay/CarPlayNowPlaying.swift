@@ -84,7 +84,7 @@ final class CarPlayNowPlaying: NSObject, CPNowPlayingTemplateObserver {
     func configure(env: AppEnvironment) {
         let template = CPNowPlayingTemplate.shared
 
-        guard env.player.playbackType.isAudiobook else {
+        guard env.player.currentItem.isAudiobook else {
             // Not an audiobook (music/podcast/nothing) → strip audiobook-only chrome so speed/
             // chapters don't bleed onto other content. `updateNowPlayingButtons` is the ONLY way
             // to set buttons — the `nowPlayingButtons` array itself is readonly.
@@ -118,13 +118,13 @@ final class CarPlayNowPlaying: NSObject, CPNowPlayingTemplateObserver {
     /// and re-publish so the CarPlay/lock-screen rate label updates immediately.
     func cycleSpeed() {
         guard let env = CarPlayLink.shared.environment,
-              env.player.playbackType.isAudiobook else { return }
+              env.player.currentItem.isAudiobook else { return }
 
         let current = env.player.audiobookSpeed
         let next = Self.nextRate(after: current)
 
         // THE live-speed call: applies engine.rate while playing AND re-pushes now-playing
-        // internally (setLongFormSpeed → nowPlayingHook), so the CarPlay rate button / lock screen
+        // internally (setLongFormSpeed → the lock-screen feed), so the CarPlay rate button / lock screen
         // refresh without a second hook call here (that would double-rebuild the info dict).
         env.player.setLongFormSpeed(next)
     }

@@ -85,10 +85,8 @@ extension PlaybackController {
         if engine.isPlaying || engine.status == .buffering {
             engine.player.rate = rate
         }
-        // Re-push now-playing so CarPlay's rate button (and the lock screen) reflect a
-        // phone-initiated speed change immediately — symmetric with CarPlayNowPlaying.cycleSpeed,
-        // which drives the same call from the CarPlay side.
-        nowPlayingHook?()
+        // The speed is one of the lock screen's inputs (LockScreenFeed): CarPlay's rate button and the lock screen
+        // reflect a speed change from the phone or from CarPlay without a push from here.
     }
 
     // MARK: - Cover art resolution
@@ -116,16 +114,16 @@ extension PlaybackController {
         case .audiobook:
             guard let (target, session) = updateBook({ $0.markLoaded(at: seconds) }) else { return }
             if target.isSameFile {
-                engine.seek(to: target.fileTime)
+                movePlayhead(to: target.fileTime)
             } else {
                 // Cross-file seek — reload the new file at its time.
                 let shouldAutoplay = engine.isPlaying || engine.status == .buffering
                 loadBookFile(target.file, of: session, autoplay: shouldAutoplay, seekTo: { target.fileTime })
             }
         case .podcastEpisode:
-            engine.seek(to: seconds)
+            movePlayhead(to: seconds)
         case .track:
-            engine.seek(to: seconds)
+            movePlayhead(to: seconds)
             // Every user seek (scrubber or ±30 s) is where a rebuild of a failed track restarts,
             // the top included: the engine's 0 can't tell "skipped to the top" from "never played".
             notePlayhead()

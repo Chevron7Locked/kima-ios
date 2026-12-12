@@ -11,7 +11,7 @@ extension FullPlayerView {
     /// `NavigationRouter.open` — publish the tab + route, let the Library tab consume it.
     func openAlbum() {
         dismiss()
-        guard !player.playbackType.isLongForm,
+        guard !player.currentItem.isLongForm,
               let albumId = player.currentTrack?.album?.id else { return }
         env.router.selectedTab = .library                   // hosts album/artist
         env.router.pendingLibraryRoute = .album(id: albumId)
@@ -26,7 +26,7 @@ extension FullPlayerView {
     /// Artist tap → the artist detail. Music only (long-form has no artist page → just dismiss).
     func openArtist() {
         dismiss()
-        guard !player.playbackType.isLongForm,
+        guard !player.currentItem.isLongForm,
               let artistId = player.currentTrack?.artist?.id else { return }
         env.router.selectedTab = .library
         env.router.pendingLibraryRoute = .artist(id: artistId)

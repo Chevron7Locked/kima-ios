@@ -150,20 +150,19 @@ struct IssueReportSheet: View {
     /// Snapshot the surrounding context at tap time. Every field is best-effort; a report with
     /// only a timestamp is still valid.
     private func captureContext() -> IssueReport {
-        let track = player.currentTrack
-        let isLong = player.playbackType.isLongForm
+        let item = player.currentItem
         let hasItem = player.isActive
-        let meta = player.longFormNowPlayingMeta
 
         let kind: String
-        switch player.playbackType {
-        case .track:          kind = track != nil ? "music" : "nothing playing"
-        case .audiobook:      kind = "audiobook"
-        case .podcastEpisode: kind = "podcast"
+        switch item?.kind {
+        case nil:                kind = "nothing playing"
+        case .track:             kind = "music"
+        case .audiobook:         kind = "audiobook"
+        case .episode, .sample:  kind = "podcast"
         }
 
-        let title  = isLong ? meta?.title  : track?.effectiveTitle
-        let artist = isLong ? meta?.artist : track?.artist?.name
+        let title  = item?.metadata?.title
+        let artist = item?.metadata?.artist
         let info = Bundle.main.infoDictionary
 
         return IssueReport(

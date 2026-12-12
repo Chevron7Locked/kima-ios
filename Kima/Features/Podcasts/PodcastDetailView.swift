@@ -240,7 +240,7 @@ struct PodcastDetailView: View {
 
     /// Start the episode, or — if it is already the current episode — just toggle pause/resume (no reload from the resume point).
     func playOrToggle(_ ep: Episode, podcast: Podcast, queue: [Episode]) {  // internal: +EpisodeList extension file
-        if case .podcastEpisode(_, let cur, _) = player.playbackType, cur.id == ep.id {
+        if player.currentItem?.episodeId == ep.id {
             player.togglePlayPause()
         } else {
             player.playPodcastEpisode(ep, podcast: podcast, queue: queue, client: env.client)

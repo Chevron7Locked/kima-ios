@@ -56,7 +56,7 @@ extension PlaybackController {
     /// Used by remote-command handlers instead of `currentTrack != nil` so audiobook/podcast
     /// lock-screen controls respond correctly when there is no `currentTrack` object.
     var isActive: Bool {
-        currentTrack != nil || playbackType.isLongForm
+        currentItem != nil
     }
 
     /// A queue is committed and its first item is still being fetched: the tap happened, the
@@ -107,9 +107,8 @@ extension PlaybackController {
         endStation()   // a queue from another device is not this device's station
         order.replace(with: queue, startAt: currentIndex, shuffle: isShuffle)
 
-        // Update the lock screen with the restored track identity (shows paused, no URL loaded).
+        // The lock screen shows the restored track identity (paused, no URL loaded) by itself: the item changed.
         // syncHook is intentionally NOT called here.
-        nowPlayingHook?()
         hydrateCurrentTrackCoverIfNeeded()  // a restored queue can also lack album metadata
     }
 
@@ -156,18 +155,16 @@ extension PlaybackController {
     }
 
     /// Replace every queued copy of `full.id` that `full` would fill (matched by id, not index —
-    /// the queue may have moved or been replaced during the fetch), then nudge the lock screen.
+    /// the queue may have moved or been replaced during the fetch). The lock screen follows by itself: the
+    /// current track's metadata is part of the current item.
     private func spliceHydrated(_ full: Track) {
-        var changed = false
         for idx in queue.indices where queue[idx].id == full.id {
             let elem = queue[idx]
             let fillsArtist = !Self.hasArtist(elem) && Self.hasArtist(full)
             let fillsCover = !Self.hasCover(elem) && Self.hasCover(full)
             guard fillsArtist || fillsCover else { continue }
             order.refresh(at: idx, with: full)            // @Observable → mini + full player re-render
-            changed = true
         }
-        if changed { nowPlayingHook?() }
     }
 
     private static func hasArtist(_ t: Track) -> Bool { t.artist?.name.map { !$0.isEmpty } ?? false }

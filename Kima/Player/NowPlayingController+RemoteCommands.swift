@@ -102,7 +102,7 @@ extension NowPlayingController {
         rc.skipForwardCommand.addTarget { [weak self] _ in
             Self.onMain {
                 guard let c = self?.controller, c.isActive else { return .noActionableNowPlayingItem }
-                c.skip(by: c.playbackType.isLongForm ? 30 : 15)
+                c.skip(by: c.currentItem.isLongForm ? 30 : 15)
                 return .success
             }
         }
@@ -110,7 +110,7 @@ extension NowPlayingController {
         rc.skipBackwardCommand.addTarget { [weak self] _ in
             Self.onMain {
                 guard let c = self?.controller, c.isActive else { return .noActionableNowPlayingItem }
-                c.skip(by: c.playbackType.isLongForm ? -30 : -15)
+                c.skip(by: c.currentItem.isLongForm ? -30 : -15)
                 return .success
             }
         }
@@ -124,8 +124,8 @@ extension NowPlayingController {
             }
             return Self.onMain {
                 guard let c = self?.controller, c.isActive else { return .noActionableNowPlayingItem }
-                guard c.playbackType.isLongForm else { return .commandFailed }
-                // setLongFormSpeed re-pushes now-playing internally (→ nowPlayingHook), so no
+                guard c.currentItem.isLongForm else { return .commandFailed }
+                // setLongFormSpeed re-pushes now-playing internally (→ the lock-screen feed), so no
                 // second hook call here — that would double-rebuild the info dict per rate change.
                 c.setLongFormSpeed(Float(rateEvent.playbackRate))
                 return .success

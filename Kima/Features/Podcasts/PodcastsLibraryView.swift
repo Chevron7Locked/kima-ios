@@ -139,10 +139,7 @@ struct PodcastsLibraryView: View {
     }
 
     /// The episode holding the playback session, audible or not — session-change detection only.
-    private var currentEpisodeId: String? {
-        if case .podcastEpisode(_, let episode, _) = player.playbackType { return episode.id }
-        return nil
-    }
+    private var currentEpisodeId: String? { player.currentItem?.episodeId }
 
     // MARK: - Editorial header
 

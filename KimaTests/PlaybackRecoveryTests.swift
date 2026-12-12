@@ -3,7 +3,7 @@ import XCTest
 @testable import Kima
 
 /// The one recovery path for music, audiobooks and podcasts: a stall or a dropped stream is rebuilt
-/// at the position it stopped, the lock screen is refreshed first, and repeated failures stop with
+/// at the position it stopped, the lock screen keeps its item, and repeated failures stop with
 /// the place kept. The stream ticket comes from a stubbed server; no audio plays.
 @MainActor
 final class PlaybackRecoveryTests: XCTestCase {
@@ -50,10 +50,8 @@ final class PlaybackRecoveryTests: XCTestCase {
         c.apiClient = .stubbed()
         c.seedQueue([try Track.fixture("a"), try Track.fixture("b")])
         playingAndStuck(c, at: 42)
-        var lockScreen = 0
-        c.nowPlayingHook = { lockScreen += 1 }
         c.engine.giveUpOnStalledItem()
-        XCTAssertGreaterThan(lockScreen, 0, "the lock screen is refreshed before the rebuild")
+        XCTAssertEqual(c.currentItem?.id, "a", "the lock screen keeps the item while it rebuilds")
         let url = try await landed(c)
         XCTAssertEqual(url?.path, "/api/library/tracks/a/stream")
         XCTAssertEqual(url?.query, "token=fresh")
@@ -68,10 +66,8 @@ final class PlaybackRecoveryTests: XCTestCase {
         c.playbackType = .audiobook(book(loaded: 2))
         c.longFormSession = c.makeLongFormSession(client: .stubbed(), policy: .standard)
         playingAndStuck(c, at: 30)
-        var lockScreen = 0
-        c.nowPlayingHook = { lockScreen += 1 }
         c.engine.giveUpOnStalledItem()
-        XCTAssertGreaterThan(lockScreen, 0, "long-form refreshes the lock screen too")
+        XCTAssertEqual(c.currentItem?.id, "b", "long-form keeps its item on the lock screen too")
         let url = try await landed(c)
         XCTAssertEqual(url?.path, "/api/audiobooks/b/stream")
         XCTAssertTrue(url?.query?.contains("trackIndex=2") == true)

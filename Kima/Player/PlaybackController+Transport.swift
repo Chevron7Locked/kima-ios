@@ -18,7 +18,6 @@ extension PlaybackController {
         } else {
             engine.play()
         }
-        nowPlayingHook?()
     }
 
     /// Tapping play when the engine is idle/errored — an unloaded hydrated session, OR the item
@@ -26,7 +25,7 @@ extension PlaybackController {
     /// last-known position, never restart from 0 (§3). Long-form runs with an EMPTY `queue`, so it
     /// is not gated on `!queue.isEmpty` — it routes through its own rebuild instead.
     private func reloadCurrentItemAtPosition() {
-        if playbackType.isLongForm {
+        if currentItem.isLongForm {
             let resumeAt = max(0, longFormSession?.lastSavedTime ?? 0)
             loadCurrentItem(from: .at(resumeAt), autoplay: true)
         } else if !queue.isEmpty {
@@ -42,7 +41,6 @@ extension PlaybackController {
         // exactly here (long-form persists via saveProgress on the same pause).
         notePlayhead()
         engine.pause()
-        nowPlayingHook?()
     }
 
     func resume() {
@@ -52,7 +50,6 @@ extension PlaybackController {
         } else {
             engine.play()
         }
-        nowPlayingHook?()
     }
 
     func seek(to seconds: Double) {
@@ -60,6 +57,5 @@ extension PlaybackController {
         cancelStationResume()
         performSeekInternal(to: seconds)
         displayTime = seconds
-        nowPlayingHook?()
     }
 }

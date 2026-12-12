@@ -30,7 +30,7 @@ extension PlaybackController {
 
     /// What the session reads of the player.
     private var longFormReading: LongFormReading {
-        LongFormReading(playbackType: playbackType, itemId: nowPlayingItemId, status: engine.status,
+        LongFormReading(playbackType: playbackType, itemId: currentItem?.id, status: engine.status,
                         isPlaying: engine.isPlaying, isLoadPending: engine.isLoadPending,
                         currentTime: engine.currentTime, loadEpoch: engine.loadEpoch)
     }
@@ -43,6 +43,5 @@ extension PlaybackController {
         playbackType = type
         longFormNowPlayingMeta = meta
         loadCurrentItem(from: .at(resumeAt), autoplay: autoplay)
-        nowPlayingHook?()
     }
 }

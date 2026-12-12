@@ -71,7 +71,7 @@ struct PlayerSeekBlock: View {
     }
 
     private var rightLabel: String {
-        if player.playbackType.isLongForm {
+        if player.currentItem.isLongForm {
             // Long-form: show remaining time prefixed with "−"
             let currentT = isScrubbing
                 ? scrubProgress * max(1, player.duration)

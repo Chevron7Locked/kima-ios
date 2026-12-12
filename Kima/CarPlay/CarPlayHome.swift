@@ -37,30 +37,21 @@ extension CarPlayBrowse {
         let coverId: String?
     }
 
-    /// Reads whatever `env.player` currently holds. Audiobook/podcast metadata comes from
-    /// `longFormNowPlayingMeta` (populated whenever long-form playback starts, including a book
-    /// resumed on the phone before CarPlay connected — see `CarPlayNowPlaying.activate`); music
-    /// comes straight off the queue's `currentTrack`. Nil when the player is truly idle.
+    /// Reads whatever `env.player` currently holds, through its current item (a book resumed on the
+    /// phone before CarPlay connected included — see `CarPlayNowPlaying.activate`). Nil when the
+    /// player is truly idle.
     private static func nowPlayingCard(env: AppEnvironment) -> NowPlayingCard? {
-        switch env.player.playbackType {
+        guard let item = env.player.currentItem, let meta = item.metadata else { return nil }
+        switch item.kind {
         case .audiobook:
-            guard let meta = env.player.longFormNowPlayingMeta else { return nil }
             return NowPlayingCard(
-                title: meta.title, subtitle: "audiobook · \(meta.artist)",
+                title: meta.title, subtitle: meta.artist.map { "audiobook · \($0)" },
                 coverURL: meta.coverURL, coverId: nil
             )
-        case .podcastEpisode:
-            guard let meta = env.player.longFormNowPlayingMeta else { return nil }
-            return NowPlayingCard(
-                title: meta.title, subtitle: meta.artist,
-                coverURL: meta.coverURL, coverId: nil
-            )
+        case .episode, .sample:
+            return NowPlayingCard(title: meta.title, subtitle: meta.artist, coverURL: meta.coverURL, coverId: nil)
         case .track:
-            guard let track = env.player.currentTrack else { return nil }
-            return NowPlayingCard(
-                title: track.effectiveTitle, subtitle: track.artist?.name,
-                coverURL: nil, coverId: track.album?.coverArt
-            )
+            return NowPlayingCard(title: meta.title, subtitle: meta.artist, coverURL: nil, coverId: meta.coverId)
         }
     }
 }

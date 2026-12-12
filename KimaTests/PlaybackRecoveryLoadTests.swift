@@ -95,13 +95,15 @@ final class PlaybackRecoveryLoadTests: PendingLoadTestCase {
     func testAMusicStopKeepsTheQueueAndShowsTheUnplayableMessage() async throws {
         let c = try controller(streamStatus: 500, "a")
         c.spendTheRebuildBudget()
+        await c.lockScreenSettled()
         var lockScreen = 0
         c.nowPlayingHook = { lockScreen += 1 }
         c.handleFailed()
+        await c.lockScreenSettled()
         XCTAssertEqual(c.engine.status, .error)
         XCTAssertEqual(c.engine.audioError, "couldn't play this. tap play to try again.")
         XCTAssertEqual(c.queue.map(\.id), ["a"])
-        XCTAssertGreaterThan(lockScreen, 0)
+        XCTAssertEqual(lockScreen, 1, "the retry glyph is published once")
     }
 
     func testASingleTrackOnRepeatAllStopsInsteadOfSkippingToItself() throws {
@@ -226,6 +228,33 @@ final class PlaybackRecoveryLoadTests: PendingLoadTestCase {
         c.togglePlayPause()
         await waitUntil(message: "the book never reloaded") { c.engine.player.currentItem != nil }
         XCTAssertTrue(c.engine.wantsPlayback)
+    }
+
+    func testTappingPlayOnAnErroredEpisodeRebuildsItPlaying() async throws {
+        let c = try controller(streamStatus: 500)   // long-form runs with an empty queue
+        let ep = try Episode.fixture("e1")
+        c.playbackType = .podcastEpisode(podcastId: "p", episode: ep, queue: [ep])
+        c.longFormSession = c.makeLongFormSession(client: .stubbed(), policy: .standard)
+        c.engine.status = .error
+        c.engine.wantsPlayback = false
+        c.togglePlayPause()
+        await waitUntil(message: "the episode never reloaded") { c.engine.player.currentItem != nil }
+        XCTAssertTrue(c.engine.wantsPlayback)
+    }
+
+    /// A load that lands moves the playhead to the new stream's start: the lock screen is told even when the item and
+    /// the display state are what they were (a rebuild, a book's next file, the same track played again).
+    func testALoadLandingPublishesEvenWhenItemAndDisplayAreUnchanged() async throws {
+        let c = try controller(streamStatus: 500, "a")
+        c.engine.wantsPlayback = true
+        c.engine.status = .loading
+        await c.lockScreenSettled()
+        var lockScreen = 0
+        c.nowPlayingHook = { lockScreen += 1 }
+        c.loadCurrentTrack(autoplay: true)
+        await waitUntil(message: "the load never landed") { c.engine.player.currentItem != nil }
+        await c.lockScreenSettled()
+        XCTAssertEqual(lockScreen, 1)
     }
 
     func testReloadingWithNothingQueuedClaimsNothing() throws {

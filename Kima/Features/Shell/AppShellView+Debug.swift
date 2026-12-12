@@ -60,9 +60,8 @@ extension AppShellView {
             default:          // "paused"
                 player.engine.status = .paused
             }
-            // Publish like a real transition would — the lock-screen probe (DebugLockScreenProbe)
-            // reads back what the system center actually holds.
-            player.nowPlayingHook?()
+            // The lock screen publishes these writes by itself (LockScreenFeed), like a real transition; the
+            // lock-screen probe (DebugLockScreenProbe) reads back what the system center actually holds.
         }
         // UI-test hooks: a fake song-path queue, then ask to replace it with a play-similar queue. Agreeing
         // flips the queue to "play similar"; cancelling leaves "song path". Plain: asked over the full

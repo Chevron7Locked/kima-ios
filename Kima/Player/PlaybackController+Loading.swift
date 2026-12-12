@@ -22,16 +22,14 @@ extension PlaybackController {
         order.replace(with: tracks, startAt: startIndex, shuffle: shuffle)
 
         loadCurrentTrack(autoplay: true)
-        nowPlayingHook?()
         syncHook?()        // new queue, index, shuffle all changed
     }
 
     // MARK: - URL building + item loading
 
-    /// The current index moved to a track that now loads: load it, show it on the lock screen, save the queue's place.
+    /// The current index moved to a track that now loads: load it, save the queue's place.
     func loadCurrentTrackAndPublish(autoplay: Bool) {
         loadCurrentTrack(autoplay: autoplay)
-        nowPlayingHook?()
         syncHook?()
     }
 

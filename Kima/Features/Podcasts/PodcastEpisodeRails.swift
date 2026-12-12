@@ -69,7 +69,7 @@ struct PodcastEpisodeRails: View {
 
     /// The episode on its own: what plays after it comes from the server when it ends.
     private func play(_ item: PodcastListeningRow) {
-        if case .podcastEpisode(_, let current, _) = player.playbackType, current.id == item.episode.id {
+        if player.currentItem?.episodeId == item.episode.id {
             player.togglePlayPause()
             return
         }

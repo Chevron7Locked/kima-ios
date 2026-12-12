@@ -118,7 +118,6 @@ extension PlaybackController {
                 self.order.go(to: firstNew)
                 self.loadCurrentTrack(autoplay: true)
             }
-            self.nowPlayingHook?()
             self.syncHook?()
         }
     }

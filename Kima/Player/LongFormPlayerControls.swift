@@ -41,13 +41,7 @@ struct SpeedPickerButton: View {
 
     static let rates: [Float] = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0]
 
-    private var currentSpeed: Float {
-        switch player.playbackType {
-        case .audiobook:       return player.audiobookSpeed
-        case .podcastEpisode:  return player.podcastSpeed
-        case .track:           return 1.0
-        }
-    }
+    private var currentSpeed: Float { player.currentSpeed }
 
     var body: some View {
         Button { showPicker = true } label: {

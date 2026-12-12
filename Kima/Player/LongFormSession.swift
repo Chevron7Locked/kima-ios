@@ -53,7 +53,7 @@ struct LongFormStart {
 /// controller or the engine (the seam is this value and `LongFormIntent`).
 struct LongFormReading {
     var playbackType: LongFormPlaybackType
-    /// Id of what is loaded (`nowPlayingItemId`): the book or the episode.
+    /// Id of what is loaded (`currentItem?.id`): the book or the episode.
     var itemId: String?
     var status: EngineStatus
     var isPlaying: Bool

@@ -108,14 +108,11 @@ struct MiniPlayerBar: View {
                 isLongForm: false
             )
         }
-        if player.playbackType.isLongForm, let meta = player.longFormNowPlayingMeta {
-            let stableId: String
-            if case .podcastEpisode(_, let ep, _) = player.playbackType { stableId = ep.id }
-            else { stableId = meta.title }
+        if let item = player.currentItem, item.isLongForm, let meta = item.metadata {
             return NowPlayingDisplay(
-                id: AnyHashable(stableId),
+                id: AnyHashable(item.isPodcast ? item.id : meta.title),
                 title: meta.title,
-                artist: meta.artist,
+                artist: meta.artist ?? "",
                 coverId: nil,
                 directURL: meta.coverURL,
                 isLongForm: true

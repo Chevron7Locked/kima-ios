@@ -7,11 +7,10 @@ extension PlaybackController {
     /// recovery rebuild, a cross-file seek) cancels this one instead of racing it. Landings and
     /// teardowns bump the epoch (monotonic, never zeroed), so a stale claim can never collide. A
     /// refused mint ends in a terminal error with the queue kept — and the login token is never a
-    /// fallback. `afterLoad` follows `engine.load`. `seekTo` is read when the load is issued, after
+    /// fallback. `seekTo` is read when the load is issued, after
     /// the ask: a rebuild restarts at a skip made while its ticket was fetched.
     func loadStream(
         autoplay: Bool, seekTo: @escaping @MainActor () -> Double?,
-        afterLoad: (@MainActor () -> Void)? = nil,
         ask: @escaping @MainActor (StreamSource) async -> StreamSource.Answer
     ) {
         let claim = engine.claimLoad()
@@ -29,7 +28,9 @@ extension PlaybackController {
             switch answer {
             case .url(let url):
                 self.engine.load(url: url, autoplay: autoplay, seekTo: seekTo())
-                afterLoad?()
+                // The playhead moved to the new stream's start (or its seek): a jump, so the lock screen is
+                // told even when item and display state are what they were (a book's next file, a rebuild).
+                self.playheadJumps += 1
             case .noTicket:
                 let expired = await self.sessionHasExpired(self.apiClient)
                 guard self.engine.isCurrentLoad(claim) else { return }

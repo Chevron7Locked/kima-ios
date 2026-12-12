@@ -38,7 +38,7 @@ struct RegularNowPlayingBar: View {
                     .frame(minWidth: 180, maxWidth: 360)
             }
 
-            if !player.playbackType.isLongForm {
+            if !player.currentItem.isLongForm {
                 NowPlayingVibeButton()
             }
         }
@@ -79,19 +79,18 @@ struct RegularNowPlayingBar: View {
         Button(action: onExpand) {
             HStack(spacing: KimaSpacing.md) {
                 AlbumSleeveThumbnail(
-                    coverId: player.currentTrack?.album?.coverArt,
-                    directURL: player.playbackType.isLongForm ? player.longFormNowPlayingMeta?.coverURL : nil,
+                    coverId: player.currentItem?.metadata?.coverId,
+                    directURL: player.currentItem?.metadata?.coverURL,
                     size: 44,
                     cornerRadius: KimaRadius.card,
                     shadowRadius: 6,
                     shadowOpacity: 0.45,
                     shadowY: 3,
-                    animationId: player.currentTrack?.id ?? player.longFormNowPlayingMeta?.title
+                    animationId: player.currentItem?.id ?? player.currentItem?.metadata?.title
                 )
 
                 VStack(alignment: .leading, spacing: KimaSpacing.xs) {
-                    // Long-form (audiobook/podcast) has no currentTrack — title/artist come from longFormNowPlayingMeta,
-                    // as on the mini player. A missing artist hides the line.
+                    // The current item answers title and artist for every kind. A missing artist hides the line.
                     Text(barTitle.lowercased())
                         .font(KimaType.bodyStrong)
                         .foregroundStyle(KimaColor.textPrimary)
@@ -112,21 +111,15 @@ struct RegularNowPlayingBar: View {
         .accessibilityLabel("now playing: \(barTitle). open full player.")
     }
 
-    private var barTitle: String {
-        if let t = player.currentTrack { return t.effectiveTitle }
-        return player.longFormNowPlayingMeta?.title ?? ""
-    }
+    private var barTitle: String { player.currentItem?.metadata?.title ?? "" }
 
-    private var barArtist: String? {
-        if let a = player.currentTrack?.artist?.name { return a }
-        return player.longFormNowPlayingMeta?.artist
-    }
+    private var barArtist: String? { player.currentItem?.metadata?.artist }
 
     // MARK: - Transport (previous · play/pause · next; ±30 s for long-form)
 
     private var transport: some View {
         HStack(spacing: KimaSpacing.xs) {
-            if player.playbackType.isLongForm {
+            if player.currentItem.isLongForm {
                 transportButton("gobackward.30", label: "skip back 30 seconds") { player.skip(by: -30) }
                 NowPlayingPlayButton()
                 transportButton("goforward.30", label: "skip forward 30 seconds") { player.skip(by: 30) }

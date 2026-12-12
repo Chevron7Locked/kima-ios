@@ -62,9 +62,8 @@ extension PlaybackController {
     /// Stream `file` of `session`'s book: the one shape of every audiobook file load. `seekTo` is
     /// read when the load is issued (see `loadStream`); nil starts at the file's top.
     func loadBookFile(_ file: AudiobookTrack, of session: BookSession, autoplay: Bool,
-                      seekTo: @escaping @MainActor () -> Double?,
-                      afterLoad: (@MainActor () -> Void)? = nil) {
-        loadStream(autoplay: autoplay, seekTo: seekTo, afterLoad: afterLoad) { source in
+                      seekTo: @escaping @MainActor () -> Double?) {
+        loadStream(autoplay: autoplay, seekTo: seekTo) { source in
             await source.playableURL(bookId: session.bookId, index: file.index)
         }
     }
@@ -105,6 +104,5 @@ extension PlaybackController {
     func finishAudiobook(session: BookSession) {
         longFormSession?.bookFinished(session)
         engine.pause()
-        nowPlayingHook?()
     }
 }

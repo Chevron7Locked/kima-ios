@@ -45,21 +45,21 @@ final class NowPlayingPublishTests: XCTestCase {
     /// A session fetching its sound bytes publishes playing — the lock screen and Control Center
     /// show pause, matching the tap that will stop the fetch. The bare is-playing read published
     /// paused here: play offered while a tap paused.
-    func testFetchWindowPublishesPlaying() throws {
+    func testFetchWindowPublishesPlaying() async throws {
         let c = try seededMusic()
         c.engine.wantsPlayback = true
         c.engine.status = .buffering
-        c.nowPlayingHook?()
+        await c.lockScreenSettled()
         XCTAssertEqual(MPNowPlayingInfoCenter.default().playbackState, .playing)
     }
 
     /// The fetch window shows pause but does not run the clock: no sound is out yet, so the
     /// published rate stays zero — the scrubber holds its position instead of drifting and snapping.
-    func testFetchWindowFreezesPositionWhileShowingPause() throws {
+    func testFetchWindowFreezesPositionWhileShowingPause() async throws {
         let c = try seededMusic()
         c.engine.wantsPlayback = true
         c.engine.status = .loading
-        c.nowPlayingHook?()
+        await c.lockScreenSettled()
         XCTAssertEqual(MPNowPlayingInfoCenter.default().playbackState, .playing)
         let rate = MPNowPlayingInfoCenter.default().nowPlayingInfo?[MPNowPlayingInfoPropertyPlaybackRate] as? Double
         XCTAssertEqual(rate, 0.0)
@@ -68,48 +68,51 @@ final class NowPlayingPublishTests: XCTestCase {
     // MARK: - The rest of the display states, published honestly
 
     /// Sound out: playing — the pause glyph a tap will honor.
-    func testAudiblePublishesPlaying() throws {
+    func testAudiblePublishesPlaying() async throws {
         let c = try seededMusic()
         c.engine.isPlaying = true
-        c.nowPlayingHook?()
+        await c.lockScreenSettled()
         XCTAssertEqual(MPNowPlayingInfoCenter.default().playbackState, .playing)
         let rate = MPNowPlayingInfoCenter.default().nowPlayingInfo?[MPNowPlayingInfoPropertyPlaybackRate] as? Double
         XCTAssertEqual(rate, 1.0)   // the clock runs only when sound is
     }
 
     /// A paused session publishes paused: the lock screen offers play, and a tap resumes.
-    func testPausedSessionPublishesPaused() throws {
+    func testPausedSessionPublishesPaused() async throws {
         let c = try seededMusic()
         c.engine.status = .paused
-        c.nowPlayingHook?()
+        await c.lockScreenSettled()
         XCTAssertEqual(MPNowPlayingInfoCenter.default().playbackState, .paused)
     }
 
     /// A resting session publishes stopped — the silent tail named by ticket 01's derivation reads
     /// as what it is, not as a paused transport. The old two-valued publish could not say this.
-    func testStoppedSessionPublishesStopped() throws {
+    func testStoppedSessionPublishesStopped() async throws {
         let c = try seededMusic()
+        c.engine.status = .paused
+        await c.lockScreenSettled()
+        XCTAssertEqual(MPNowPlayingInfoCenter.default().playbackState, .paused)
         c.engine.status = .idle   // staged, playback not wanted
-        c.nowPlayingHook?()
+        await c.lockScreenSettled()
         XCTAssertEqual(MPNowPlayingInfoCenter.default().playbackState, .stopped)
     }
 
     /// A dead item publishes the play affordance: the system offers no retry glyph, and a tap on
     /// play retries through `togglePlayPause`'s precedence — honest without pretending otherwise.
-    func testErroredItemPublishesPlayAffordance() throws {
+    func testErroredItemPublishesPlayAffordance() async throws {
         let c = try seededMusic()
         c.engine.status = .error
         c.engine.audioError = "stream died"
-        c.nowPlayingHook?()
+        await c.lockScreenSettled()
         XCTAssertEqual(MPNowPlayingInfoCenter.default().playbackState, .paused)
     }
 
     /// An ended interruption publishes the play affordance: a tap starts sound, never auto-resumes —
     /// the same reading `EngineStatus.blocked` promises in-app.
-    func testBlockedPublishesPlayAffordance() throws {
+    func testBlockedPublishesPlayAffordance() async throws {
         let c = try seededMusic()
         c.engine.status = .blocked
-        c.nowPlayingHook?()
+        await c.lockScreenSettled()
         XCTAssertEqual(MPNowPlayingInfoCenter.default().playbackState, .paused)
     }
 
@@ -117,20 +120,61 @@ final class NowPlayingPublishTests: XCTestCase {
 
     /// The long-form branch publishes from the same derived value: a podcast episode fetching its
     /// sound shows pause on the lock screen too — the surface where build 20's mislabel lived.
-    func testPodcastFetchWindowPublishesPlaying() throws {
+    func testPodcastFetchWindowPublishesPlaying() async throws {
         let c = try seededPodcast()
         c.engine.wantsPlayback = true
         c.engine.status = .buffering
-        c.nowPlayingHook?()
+        await c.lockScreenSettled()
         XCTAssertEqual(MPNowPlayingInfoCenter.default().playbackState, .playing)
     }
 
     /// Long-form pause stays paused on the lock screen — the fetch fix must not read a resting
     /// podcast as playing.
-    func testPodcastPausedPublishesPaused() throws {
+    func testPodcastPausedPublishesPaused() async throws {
         let c = try seededPodcast()
         c.engine.status = .paused
-        c.nowPlayingHook?()
+        await c.lockScreenSettled()
         XCTAssertEqual(MPNowPlayingInfoCenter.default().playbackState, .paused)
+    }
+
+    // MARK: - What the lock screen says (the current item's metadata)
+
+    private func info() -> [String: Any]? { MPNowPlayingInfoCenter.default().nowPlayingInfo }
+
+    /// Music speaks from the track: title, artist and album.
+    func testMusicPublishesItsTrackMetadata() async throws {
+        let c = controller()
+        let track = try JSONDecoder().decode(Track.self, from: Data(
+            #"{"id":"a","title":"song","duration":100,"artist":{"id":"r","name":"band"},"album":{"id":"al","title":"disc"}}"#.utf8))
+        c.seedQueue([track])
+        await c.lockScreenSettled()
+        XCTAssertEqual(info()?[MPMediaItemPropertyTitle] as? String, "song")
+        XCTAssertEqual(info()?[MPMediaItemPropertyArtist] as? String, "band")
+        XCTAssertEqual(info()?[MPMediaItemPropertyAlbumTitle] as? String, "disc")
+    }
+
+    /// Long-form speaks from its own meta, not from a stale track.
+    func testLongFormPublishesItsMetaNotAStaleTrack() async throws {
+        let c = controller()
+        c.seedQueue([try Track.fixture("stale")])
+        let ep = try Episode.fixture("ep1")
+        c.playbackType = .podcastEpisode(podcastId: "sh1", episode: ep, queue: [ep])
+        c.longFormNowPlayingMeta = LongFormNowPlayingMeta(title: "seed one", artist: "seed station", coverURL: nil)
+        await c.lockScreenSettled()
+        XCTAssertEqual(info()?[MPMediaItemPropertyTitle] as? String, "seed one")
+        XCTAssertEqual(info()?[MPMediaItemPropertyArtist] as? String, "seed station")
+    }
+
+    /// The published rate is the speed of the kind that plays: a podcast at its own, a book at its own.
+    func testPublishedRateFollowsTheKindsSpeed() async throws {
+        let c = try seededPodcast()
+        c.podcastSpeed = 1.5
+        c.audiobookSpeed = 1.25
+        c.engine.isPlaying = true
+        await c.lockScreenSettled()
+        XCTAssertEqual(info()?[MPNowPlayingInfoPropertyPlaybackRate] as? Double, 1.5)
+        c.playbackType = .audiobook(.singleFile())
+        await c.lockScreenSettled()
+        XCTAssertEqual(info()?[MPNowPlayingInfoPropertyPlaybackRate] as? Double, 1.25)
     }
 }

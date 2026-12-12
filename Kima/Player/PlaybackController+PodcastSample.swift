@@ -6,7 +6,7 @@ extension PlaybackController {
 
     /// The id a first-episode sample is played under. Minted only here, so an episode carrying it
     /// *is* the sample — membership (ADR 0001's row light) keys on it instead of a side flag.
-    static func podcastSampleEpisodeId(for itunesId: String) -> String { "sample-\(itunesId)" }
+    static func podcastSampleEpisodeId(for itunesId: String) -> String { "\(CurrentItem.samplePrefix)\(itunesId)" }
 
     /// Plays a not-followed show's first episode in the main player (lock screen, scrubbing) from the server's
     /// sample stream. Unlike a followed episode it saves no position, is never marked finished, and stops at its end.

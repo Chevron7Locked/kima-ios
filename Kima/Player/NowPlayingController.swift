@@ -60,9 +60,10 @@ final class NowPlayingController {
             return
         }
 
-        // update remote-command skip intervals based on current playback type.
+        // update remote-command skip intervals based on what is loaded.
+        let item = controller.currentItem
         let rc = MPRemoteCommandCenter.shared()
-        if controller.playbackType.isLongForm {
+        if item.isLongForm {
             rc.skipForwardCommand.preferredIntervals  = [30]
             rc.skipBackwardCommand.preferredIntervals = [30]
             rc.nextTrackCommand.isEnabled     = false
@@ -76,26 +77,21 @@ final class NowPlayingController {
             rc.changePlaybackRateCommand.isEnabled = false
         }
 
-        // handle long-form (no currentTrack — metadata comes from longFormNowPlayingMeta).
-        if controller.playbackType.isLongForm {
-            guard let meta = controller.longFormNowPlayingMeta else {
-                MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
-                MPNowPlayingInfoCenter.default().playbackState  = .stopped
-                return
-            }
-            // Generic item ID for the artwork cache key — a book's bookId or an episode's id.
-            let itemId: String?
-            switch controller.playbackType {
-            case .audiobook(let session):             itemId = session.bookId
-            case .podcastEpisode(_, let episode, _):  itemId = episode.id
-            case .track:                              itemId = nil
-            }
+        // Nothing loaded, or a long-form item whose meta is not set yet → clear the lock screen entirely.
+        guard let item, let meta = item.metadata else {
+            MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+            MPNowPlayingInfoCenter.default().playbackState  = .stopped
+            return
+        }
+
+        // Long-form: the item's id keys the artwork cache — a book's bookId or an episode's id.
+        if item.isLongForm {
             buildAndPushInfo(
                 title: meta.title, artist: meta.artist,
-                albumTitle: nil, itemId: itemId, coverURL: meta.coverURL,
+                albumTitle: nil, itemId: item.id, coverURL: meta.coverURL,
                 duration: controller.duration,     // book total or episode duration
                 currentTime: controller.currentTime,
-                playbackRate: controller.playbackType.isAudiobook
+                playbackRate: item.isAudiobook
                     ? Double(controller.audiobookSpeed)
                     : Double(controller.podcastSpeed),
                 displayState: controller.transportDisplayState,
@@ -104,14 +100,7 @@ final class NowPlayingController {
             return
         }
 
-        guard let track = controller.currentTrack else {
-            // No media loaded → clear the lock screen entirely.
-            MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
-            MPNowPlayingInfoCenter.default().playbackState  = .stopped
-            return
-        }
-
-        let now     = CACurrentMediaTime()
+        let now    = CACurrentMediaTime()
         // The one derived display value (ticket 03, ADR 0001): the published state maps from this,
         // never a bare is-playing read — during a fetch window it must offer pause, not play.
         let display   = controller.transportDisplayState
@@ -120,9 +109,9 @@ final class NowPlayingController {
 
         // ── Metadata ──────────────────────────────────────────────────────────────────
         var info: [String: Any] = [:]
-        info[MPMediaItemPropertyTitle]           = track.effectiveTitle
-        if let name  = track.artist?.name  { info[MPMediaItemPropertyArtist]     = name  }
-        if let title = track.album?.title  { info[MPMediaItemPropertyAlbumTitle] = title }
+        info[MPMediaItemPropertyTitle]           = meta.title
+        if let name  = meta.artist      { info[MPMediaItemPropertyArtist]     = name  }
+        if let title = meta.albumTitle  { info[MPMediaItemPropertyAlbumTitle] = title }
         info[MPMediaItemPropertyPlaybackDuration]         = duration
         // A non-zero `PlaybackRate` makes the system advance the lock-screen / CarPlay time between pushes, and our
         // 1 Hz re-push then snaps it back (a jumping scrubber while paused; `playbackState = .paused` alone does
@@ -152,10 +141,10 @@ final class NowPlayingController {
         // Keyed on the resolved coverId, not the track id: a bare radio/shuffle/vibe track is hydrated with its
         // cover later under the same id, and that must still trigger a fetch. On a real track change the cover
         // key is reset so art never carries across items.
-        let coverId     = track.album?.coverArt
-        let itemChanged = lastArtworkItemId != track.id
+        let coverId     = meta.coverId
+        let itemChanged = lastArtworkItemId != item.id
         if itemChanged {
-            lastArtworkItemId  = track.id
+            lastArtworkItemId  = item.id
             lastArtworkCoverId = nil
             currentItemArtwork = nil
             artworkFetchTask?.cancel()
@@ -179,7 +168,7 @@ final class NowPlayingController {
     /// `itemId`, fetched once per item via the shared `fetchArtwork(from:)`.
     private func buildAndPushInfo(
         title: String,
-        artist: String,
+        artist: String?,
         albumTitle: String?,
         itemId: String?,
         coverURL: URL?,
@@ -192,7 +181,7 @@ final class NowPlayingController {
         let now = CACurrentMediaTime()
         var info: [String: Any] = [:]
         info[MPMediaItemPropertyTitle]  = title
-        info[MPMediaItemPropertyArtist] = artist
+        if let artist { info[MPMediaItemPropertyArtist] = artist }
         if let albumTitle { info[MPMediaItemPropertyAlbumTitle] = albumTitle }
         info[MPMediaItemPropertyPlaybackDuration]         = duration
         // `PlaybackRate` drives the OS elapsed-time extrapolation: a non-zero rate while paused makes the

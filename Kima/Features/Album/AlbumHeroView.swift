@@ -1,7 +1,7 @@
 import SwiftUI
 
-// Cover, metadata and action bar; the page pins AlbumHeroBackdrop (the cover's colours) behind it.
-// Action bar lives in AlbumActionBar.swift.
+// The album page's top: the cover edge to edge, the name over its fade, the action bar under it. The page lays the
+// cover's colours behind everything (`kimaCoverRoom`). Action bar lives in AlbumActionBar.swift.
 
 // MARK: - Hero view
 
@@ -12,10 +12,8 @@ struct AlbumHeroView: View {
     let onTapArtist: (String) -> Void
     /// Opens the metadata editor from the action row's menu; nil for albums not in the library.
     var onEdit: (() -> Void)? = nil
-    /// Top safe-area inset (status bar + nav bar), passed from AlbumDetailView. The atmospheric
-    /// backdrop bleeds to the true screen top (the ScrollView ignores the top safe area); this
-    /// pushes only the CONTENT down so the cover/title clear the notch — "gradient fills the whole
-    /// top, only the content stops for the notch."
+    /// Top safe-area inset (status bar + nav bar), passed from AlbumDetailView. The cover runs to the true screen top
+    /// (the ScrollView ignores the top safe area); the name never runs under the bars.
     var topSafeArea: CGFloat = 0
 
     @Environment(AppEnvironment.self) private var env
@@ -29,20 +27,16 @@ struct AlbumHeroView: View {
     static func coverId(for album: Album) -> String? { album.userCoverUrl ?? album.coverArt ?? album.coverUrl }
 
     var body: some View {
-        // The page draws the cover-colour backdrop (AlbumHeroBackdrop) behind the hero at its height.
-        VStack(alignment: .leading, spacing: 0) {
-            heroInfo
-
-            AlbumActionBarView(
-                album: album,
-                isOwned: isOwned,
-                vm: vm,
-                onEdit: onEdit
-            )
-            .padding(.horizontal, KimaSpacing.lg)
-            .padding(.bottom, KimaSpacing.lg)
+        KimaBleedHero(topInset: topSafeArea, onArtTap: { showCoverViewer = true }) {
+            CoverArtImage(coverId: coverId, size: 1024, cornerRadius: 0, fillsContainer: true, heroPlaceholder: true)
+        } info: {
+            titleRow
+            artistButton
+            metadataText
+            genreTag
+        } actions: {
+            AlbumActionBarView(album: album, isOwned: isOwned, vm: vm, onEdit: onEdit)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
         // Tap the cover → open it full-screen (owned bool; presenter dismisses via onClose).
         .fullScreenCover(isPresented: $showCoverViewer) {
             CoverImageViewer(
@@ -56,30 +50,12 @@ struct AlbumHeroView: View {
         }
     }
 
-    // MARK: - Hero info (cover art + metadata)
-
-    private var heroInfo: some View {
-        KimaDetailHero(topInset: topSafeArea) {
-            CoverArtImage(coverId: coverId, size: 512, cornerRadius: KimaRadius.hero)
-                .contentShape(Rectangle())
-                .onTapGesture { showCoverViewer = true }
-                .accessibilityAddTraits(.isButton)
-                .accessibilityHint("opens the cover full screen")
-        } info: {
-            KimaKicker(title: "album")
-            titleRow
-            artistButton
-            metadataText
-            genreTag
-        }
-    }
-
     private var titleRow: some View {
-        HStack(alignment: .top, spacing: KimaSpacing.sm) {
-            KimaDetailHeroTitle(text: album.effectiveTitle)
+        HStack(alignment: .firstTextBaseline, spacing: KimaSpacing.sm) {
+            KimaBleedHeroTitle(text: album.effectiveTitle)
 
             if album.hasUserOverrides == true {
-                KimaTag(text: "edited", tone: .strong).padding(.top, KimaSpacing.xs)
+                KimaTag(text: "edited", tone: .strong)
             }
         }
     }
@@ -90,7 +66,7 @@ struct AlbumHeroView: View {
             Button {
                 if let id = artist.id { onTapArtist(id) }
             } label: {
-                KimaDetailHeroByline(text: artist.name ?? "")
+                KimaBleedHeroByline(text: artist.name ?? "")
             }
             .buttonStyle(.plain)
             .disabled(artist.id == nil)
@@ -98,13 +74,14 @@ struct AlbumHeroView: View {
     }
 
     private var metadataText: some View {
-        KimaDetailHeroMeta(parts: metadataParts)
+        KimaBleedHeroMeta(parts: metadataParts)
     }
 
     @ViewBuilder
     private var genreTag: some View {
         if let genre = album.userGenres?.first ?? album.genres?.first ?? album.genre {
             KimaTag(text: genre.lowercased())
+                .padding(.top, KimaSpacing.xs)
         }
     }
 
@@ -122,23 +99,5 @@ struct AlbumHeroView: View {
         }
         if let dur = album.duration, dur > 0 { parts.append(dur.durationFormatted) }
         return parts
-    }
-}
-
-// MARK: - Backdrop
-
-/// The album page's cover colour: the cover blurred and darkened, the palette gradient over it, and the scrim that
-/// keeps the bars legible. The page sets it behind the top of the hero and it scrolls away with it (`kimaHeroGround`).
-struct AlbumHeroBackdrop: View {
-    let coverId: String?
-
-    @Environment(AppEnvironment.self) private var env
-    @State private var palette: CoverArtPalette? = nil
-
-    var body: some View {
-        KimaCoverColourBackdrop(coverId: coverId, palette: palette, topOpacity: 0.30, midOpacity: 0.60, scrim: true)
-            .task(id: coverId) {
-                palette = await CoverArtColor.palette(coverId: coverId, server: env.server)
-            }
     }
 }

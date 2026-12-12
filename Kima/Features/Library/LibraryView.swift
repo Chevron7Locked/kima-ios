@@ -114,12 +114,15 @@ struct LibraryView: View {
                 vm.activeTab = .albums
                 await vm.loadActiveTab(using: env.client)
             }
+            // `-kima-open-index N` picks the Nth artist or album (UI pass screenshots: covers of different colours).
+            let n = Int(DebugDeepLink.launchArgValue("-kima-open-index") ?? "") ?? 0
             for _ in 0..<50 {
-                if want == "artist", let id = vm.sortedArtists.first?.id {
-                    path.append(LibraryRoute.artist(id: id)); return
+                if want == "artist", !vm.sortedArtists.isEmpty {
+                    let artists = vm.sortedArtists
+                    path.append(LibraryRoute.artist(id: artists[min(max(n, 0), artists.count - 1)].id)); return
                 }
-                if want == "album", case .loaded(let list) = vm.albumsPhase, let id = list.first?.id {
-                    path.append(LibraryRoute.album(id: id)); return
+                if want == "album", case .loaded(let list) = vm.albumsPhase, !list.isEmpty {
+                    path.append(LibraryRoute.album(id: list[min(max(n, 0), list.count - 1)].id)); return
                 }
                 try? await Task.sleep(for: .milliseconds(120))
             }

@@ -8,7 +8,6 @@ enum ArtistSource: Equatable { case library, discovery }
 /// View model for the artist detail screen. `load` tries the library endpoint, then discovery.
 /// `playAll` / `shuffleAll` fetch every owned album's tracks in parallel and queue them by disc and track number.
 /// `startRadio` is for library artists only; `preview` plays 30-second clips and pauses the main player.
-/// `palette` loads after the artist resolves; the hero uses the amber glow until it is ready.
 private let artistVMLogger = Logger(subsystem: "com.chevron7locked.kima", category: "ArtistDetailViewModel")
 
 @MainActor
@@ -20,7 +19,6 @@ final class ArtistDetailViewModel {
     private let page = PageLoad<Artist>(noun: "artist")
     var phase: LoadPhase<Artist> { page.phase }
     var albumSortOrder: AlbumSort = .year
-    var palette: CoverArtPalette? = nil
     var isLoadingAction: Bool = false  // true while playAll / radio fetch is in flight
 
     /// 30-second clips for unowned popular tracks.
@@ -112,12 +110,6 @@ final class ArtistDetailViewModel {
             artistVMLogger.error("Artist \(attempt.rawValue, privacy: .public) FAILED for \(id, privacy: .public): \(error.localizedDescription, privacy: .public)")
         }
         ArtistLoadDiagnostics.record(id: id, name: name, attempt: attempt, error: error)
-    }
-
-    /// Load the cover-art palette asynchronously.
-    func loadPalette(artist: Artist, server: KimaServer) async {
-        let coverId = artist.userHeroUrl ?? artist.coverArt ?? artist.image
-        palette = await CoverArtColor.palette(coverId: coverId, server: server)
     }
 
     // MARK: - Album sorting

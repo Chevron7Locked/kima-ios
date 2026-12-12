@@ -15,7 +15,6 @@ struct AlbumDetailView: View {
     @State private var vm = AlbumDetailViewModel()
     @State private var showMetadataEditor = false
     @State private var trackForEdit: Track? = nil
-    @State private var heroHeight: CGFloat = 0
 
     var body: some View {
         KimaPhaseScreen(phase: vm.phase, retry: reload) { content in
@@ -49,11 +48,11 @@ struct AlbumDetailView: View {
     @ViewBuilder
     private func albumContent(_ album: Album) -> some View {
         let isOwned = AlbumDetailViewModel.isOwned(album)
-        // The hero's backdrop fills the top under the notch; its content pads down by `topSafeArea`.
+        // The cover fills the top under the notch; the hero's name clears the bars by `topSafeArea`.
         KimaTopInsetReader { topSafeArea in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    // Hero: blurred backdrop + dynamic gradient + cover art + info + action bar
+                    // Hero: the cover edge to edge, the name over its fade, the action bar
                     AlbumHeroView(
                         album: album,
                         isOwned: isOwned,
@@ -62,7 +61,6 @@ struct AlbumDetailView: View {
                         onEdit: isOwned ? { showMetadataEditor = true } : nil,
                         topSafeArea: topSafeArea
                     )
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heroHeight = $0 }
 
                     // Track list: disc-grouped, missing interleaved, preview taps
                     AlbumTrackListView(
@@ -86,12 +84,10 @@ struct AlbumDetailView: View {
             }
             .scrollContentBackground(.hidden)
             .kimaMiniPlayerClearance()
-            // Let the hero backdrop reach the true top edge (the notch). Only .top — the bottom
+            // Let the cover reach the true top edge (the notch). Only .top — the bottom
             // mini-player / tab bar insets stay intact.
             .ignoresSafeArea(.container, edges: .top)
-            .kimaHeroGround(heroHeight: heroHeight) {
-                AlbumHeroBackdrop(coverId: AlbumHeroView.coverId(for: album))
-            }
+            .kimaCoverRoom(coverId: AlbumHeroView.coverId(for: album))
             // Pull-to-refresh is a reload: the current album stays on screen until the fresh one lands, and a
             // failure toasts "couldn't refresh album". Only a pull speaks; the other reloads are silent.
             .refreshable { await vm.refresh(id: albumId, using: env.client, toast: toast) }

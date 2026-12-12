@@ -34,6 +34,9 @@ struct KimaIconDiscButton: View {
     var tint: Color = KimaColor.textSecondary
     let action: () -> Void
 
+    /// On a detail page the disc takes a glass of the cover's colour instead of the surface grey.
+    @Environment(\.kimaRoom) private var room
+
     var body: some View {
         Button(action: action) {
             Group {
@@ -46,8 +49,8 @@ struct KimaIconDiscButton: View {
                 }
             }
             .frame(width: 36, height: 36)
-            .background(KimaColor.surface, in: Circle())
-            .overlay(Circle().strokeBorder(isOn ? KimaColor.brand.opacity(0.6) : KimaColor.hairline, lineWidth: 1))
+            .background(room?.glass ?? KimaColor.surface, in: Circle())
+            .overlay(Circle().strokeBorder(isOn ? KimaColor.brand.opacity(0.6) : room?.rim ?? KimaColor.hairline, lineWidth: 1))
             .kimaHitTarget(growsLayout: false)
         }
         .buttonStyle(.plain)
@@ -74,6 +77,9 @@ struct KimaPrimaryButton: View {
     var size: Size = .full
     let action: () -> Void
 
+    /// On a detail page the secondary button takes a glass of the cover's colour instead of grey.
+    @Environment(\.kimaRoom) private var room
+
     var body: some View {
         Button(action: action) {
             HStack(spacing: size == .full ? KimaSpacing.sm : KimaSpacing.xs) {
@@ -92,7 +98,7 @@ struct KimaPrimaryButton: View {
             .frame(minHeight: size == .full ? nil : KimaLayout.minTouchTarget)
             .background(Capsule().fill(fill))
             .overlay {
-                if style == .secondary { Capsule().strokeBorder(KimaColor.hairline, lineWidth: 1) }
+                if style == .secondary { Capsule().strokeBorder(room?.rim ?? KimaColor.hairline, lineWidth: 1) }
             }
             .contentShape(Capsule())
             .kimaDisabled(opacity: 0.5)
@@ -104,7 +110,7 @@ struct KimaPrimaryButton: View {
     private var fill: Color {
         switch style {
         case .primary:     KimaColor.brand
-        case .secondary:   KimaColor.fillQuiet
+        case .secondary:   room?.glass ?? KimaColor.fillQuiet
         case .destructive: KimaColor.dangerFill
         }
     }
@@ -207,7 +213,7 @@ extension Text {
 
 /// Standard screen canvas: opaque base + ambient wash, full-bleed, so every screen meets the top
 /// edge the same way. Apply at a screen's root. Detail screens with an artwork hero sit on the same
-/// ground and fade the hero into it (`kimaHeroGround`). Keep the nav bar background hidden so no
+/// ground in their cover's colours (`kimaCoverRoom`). Keep the nav bar background hidden so no
 /// opaque bar brings back the edge.
 private struct KimaScreenCanvas: ViewModifier {
     func body(content: Content) -> some View {

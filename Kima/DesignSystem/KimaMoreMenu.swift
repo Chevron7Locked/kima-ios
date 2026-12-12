@@ -9,6 +9,9 @@ struct KimaMoreMenu<Content: View>: View {
     var isWorking = false
     @ViewBuilder let content: () -> Content
 
+    /// On a detail page the disc takes a glass of the cover's colour instead of the surface grey.
+    @Environment(\.kimaRoom) private var room
+
     var body: some View {
         Menu {
             content()
@@ -19,12 +22,12 @@ struct KimaMoreMenu<Content: View>: View {
                 } else {
                     Image(systemName: "ellipsis")
                         .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(KimaColor.textSecondary)
+                        .foregroundStyle(room == nil ? KimaColor.textSecondary : KimaColor.textPrimary)
                 }
             }
             .frame(width: 36, height: 36)
-            .background(KimaColor.surface, in: Circle())
-            .overlay(Circle().strokeBorder(KimaColor.hairline, lineWidth: 1))
+            .background(room?.glass ?? KimaColor.surface, in: Circle())
+            .overlay(Circle().strokeBorder(room?.rim ?? KimaColor.hairline, lineWidth: 1))
             .kimaHitTarget()
         }
         .accessibilityLabel(label)

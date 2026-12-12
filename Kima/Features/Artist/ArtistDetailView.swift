@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Artist detail screen: `ArtistHeroView` above the scrollable sections (`ArtistSectionsView`).
-/// The cover palette loads once the artist resolves and flows to both.
+/// The page takes the photo's colours (`kimaCoverRoom`).
 struct ArtistDetailView: View {
     let artistId: String
     @Binding var path: [LibraryRoute]
@@ -13,9 +13,6 @@ struct ArtistDetailView: View {
     var body: some View {
         KimaPhaseScreen(phase: vm.phase, retry: reload) { artist in
             ArtistDetailContent(artist: artist, vm: vm, path: $path)
-                .task(id: artist.id) {
-                    await vm.loadPalette(artist: artist, server: env.server)
-                }
         }
         .navigationBarTitleDisplayMode(.inline)
         .task { await vm.load(id: artistId, using: env.client) }
@@ -48,7 +45,6 @@ private struct ArtistDetailContent: View {
     @Environment(ToastCenter.self) private var toast
 
     @State private var showMetadataEditor = false
-    @State private var heroHeight: CGFloat = 0
 
     private var source: ArtistSource { ArtistDetailViewModel.source(for: artist) }
     private var albums: [Album] { artist.albums ?? [] }
@@ -57,7 +53,7 @@ private struct ArtistDetailContent: View {
         KimaTopInsetReader { topInset in
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                // Hero: rounded art + metadata + action bar; the backdrop is pinned behind the page below.
+                // Hero: the photo edge to edge, name and facts over its fade, action bar.
                 ArtistHeroView(
                     artist: artist,
                     source: source,
@@ -78,7 +74,6 @@ private struct ArtistDetailContent: View {
                     onEdit: source == .library ? { showMetadataEditor = true } : nil,
                     topSafeInset: topInset
                 )
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heroHeight = $0 }
 
                 // Scrollable body: bio → popular → discography → available → similar
                 ArtistSectionsView(
@@ -94,9 +89,7 @@ private struct ArtistDetailContent: View {
         }
         .kimaMiniPlayerClearance()
         .ignoresSafeArea(.container, edges: .top)
-        .kimaHeroGround(heroHeight: heroHeight) {
-            ArtistHeroBackdrop(coverId: ArtistHeroView.coverId(for: artist), palette: vm.palette)
-        }
+        .kimaCoverRoom(coverId: ArtistHeroView.coverId(for: artist))
         }
         .onDisappear { vm.preview.stop() }
         .sheet(isPresented: $showMetadataEditor) {

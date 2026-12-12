@@ -151,15 +151,10 @@ enum KimaLayout {
         return (count, max(0, (inner - CGFloat(count - 1) * railGap) / CGFloat(count)))
     }
 
-    /// How far a hero backdrop reaches past each side of the readable column to meet the screen edges.
+    /// How far a hero's art reaches past each side of the readable column to meet the screen edges.
     static func columnBleed(viewport: CGFloat) -> CGFloat {
         max(0, (viewport - readableWidth) / 2)
     }
-
-    /// Side of the cover in a detail page's hero (`KimaDetailHero`) on a phone.
-    static let heroCover: CGFloat = 140
-    /// Side of a detail page's hero cover or artist photo on regular width.
-    static let heroCoverRegular: CGFloat = 200
 
     /// Size of a floating glass disc that is its own touch target (a pushed page's back button, the vibe map's bar),
     /// the same size as the system back-button disc.

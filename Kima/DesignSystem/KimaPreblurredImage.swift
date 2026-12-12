@@ -51,44 +51,6 @@ struct KimaPreblurredImage: View {
     }
 }
 
-/// A cover loaded by id and shown through `KimaPreblurredImage`. A cached cover shows on the first frame; while one
-/// loads, or if it fails, it is the cover placeholder's colour.
-struct KimaPreblurredCover: View {
-    let coverId: String?
-    let size: Int
-    let radius: CGFloat
-    var zoom: CGFloat = 1
-
-    @Environment(AppEnvironment.self) private var env
-    /// The loaded cover and the URL it came from; a cover for an earlier URL is never shown.
-    @State private var image: (url: URL, image: UIImage)?
-
-    private var url: URL? {
-        guard let id = coverId, !id.isEmpty else { return nil }
-        return CoverArtURL.url(base: env.server, coverId: id, size: size)
-    }
-
-    private var current: UIImage? {
-        guard let url else { return nil }
-        if let image, image.url == url { return image.image }
-        return ImageCache.shared.cachedImage(for: url)
-    }
-
-    var body: some View {
-        Group {
-            if let shown = current {
-                KimaPreblurredImage(image: shown, radius: radius, zoom: zoom)
-            } else {
-                KimaColor.surface
-            }
-        }
-        .task(id: url) {
-            guard let url else { image = nil; return }
-            image = (try? await ImageCache.shared.fetch(url: url)).map { (url, $0) }
-        }
-    }
-}
-
 enum KimaBlurRenderer {
     private static let context = CIContext(options: [.cacheIntermediates: false])
 

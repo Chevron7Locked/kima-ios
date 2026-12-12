@@ -2,7 +2,7 @@ import SwiftUI
 
 // MARK: - BrowsePlaylistDetailView
 
-/// Deezer browse playlist detail (GET /api/browse/playlists/:id): blurred hero, an action row (import the
+/// Deezer browse playlist detail (GET /api/browse/playlists/:id): full-bleed cover hero, an action row (import the
 /// playlist into your library; stop the preview while one plays), then the tracks, each tapping to a
 /// 30-second preview. Pushed via LibraryRoute.browsePlaylistDetail(id:).
 @MainActor
@@ -16,7 +16,6 @@ struct BrowsePlaylistDetailView: View {
     @State private var vm = BrowsePlaylistDetailViewModel()
     @State private var previewer = ClipPreviewPlayer()
     @State private var showImport = false
-    @State private var heroHeight: CGFloat = 0
 
     var body: some View {
         KimaPhaseScreen(phase: vm.phase, retry: { Task { await vm.load(id: playlistId, using: env.client) } }) { playlist in
@@ -32,7 +31,6 @@ struct BrowsePlaylistDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     heroSection(playlist: playlist, topSafeInset: topInset)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heroHeight = $0 }
                     actionRow(playlist: playlist)
                     trackList(playlist: playlist)
                 }
@@ -42,10 +40,8 @@ struct BrowsePlaylistDetailView: View {
             .kimaMiniPlayerClearance()
             .scrollBounceBehavior(.basedOnSize)
             .ignoresSafeArea(.container, edges: .top)
-            .kimaHeroGround(heroHeight: heroHeight) {
-                KimaHeroArtBackdrop(imageURL: playlist.imageUrl.flatMap { $0.isEmpty ? nil : URL(string: $0) },
-                                    authenticated: false)
-            }
+            // The colours come through the server's cover proxy, like any external cover.
+            .kimaCoverRoom(coverId: playlist.imageUrl.flatMap { $0.isEmpty ? nil : $0 })
         }
         .onDisappear { previewer.stop() }
         .sheet(isPresented: $showImport) {
@@ -56,15 +52,15 @@ struct BrowsePlaylistDetailView: View {
     // MARK: - Hero
 
     private func heroSection(playlist: BrowsePlaylistDetail, topSafeInset: CGFloat) -> some View {
-        KimaDetailHero(topInset: topSafeInset) {
+        KimaBleedHero(topInset: topSafeInset) {
             coverArt(playlist: playlist)
         } info: {
-            KimaKicker(title: "Deezer playlist")
-            KimaDetailHeroTitle(text: playlist.title)
+            KimaBleedHeroTitle(text: playlist.title)
             if let creator = playlist.creator, !creator.isEmpty {
-                KimaDetailHeroByline(text: creator)
+                KimaBleedHeroByline(text: creator)
             }
-            KimaDetailHeroMeta(parts: ["\(playlist.trackCount) \(playlist.trackCount == 1 ? "track" : "tracks")"])
+            KimaBleedHeroMeta(parts: ["Deezer playlist",
+                                      "\(playlist.trackCount) \(playlist.trackCount == 1 ? "track" : "tracks")"])
         }
     }
 

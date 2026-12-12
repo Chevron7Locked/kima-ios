@@ -12,8 +12,6 @@ struct PodcastDetailView: View {
     @Environment(ToastCenter.self) private var toastCenter
     @Environment(\.dismiss) private var dismiss
     @State var vm: PodcastDetailViewModel  // internal: +EpisodeList extension file
-    @State private var palette: CoverArtPalette?
-    @State private var heroHeight: CGFloat = 0
     @State private var similarDetailId: String?
     /// A category pill's chart (Apple category id).
     @State private var chartCategoryId: Int?
@@ -35,7 +33,6 @@ struct PodcastDetailView: View {
                 PodcastPreviewView(
                     preview: preview,
                     itunesId: id,
-                    palette: palette,
                     isSubscribing: vm.isSubscribing,
                     similar: vm.similar,
                     onSubscribe: {
@@ -49,9 +46,6 @@ struct PodcastDetailView: View {
                     onOpenCategory: { chartCategoryId = $0 },
                     onOpenShow: { similarDetailId = $0 }
                 )
-                .task(id: preview.coverUrl) {
-                    palette = await CoverArtColor.palette(coverId: preview.coverUrl, server: env.server)
-                }
             }
         }
         .task { await vm.loadIfNeeded(client: env.client) }
@@ -90,7 +84,6 @@ struct PodcastDetailView: View {
                         episodeCount: podcast.episodeCount,
                         topSafeInset: topInset
                     )
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heroHeight = $0 }
 
                     PodcastCategoryPills(categories: podcast.categories ?? []) { chartCategoryId = $0 }
 
@@ -134,18 +127,13 @@ struct PodcastDetailView: View {
                 .frame(maxWidth: .infinity)
             }
             .kimaMiniPlayerClearance()
-            // Let the hero backdrop reach the true top edge (under the notch); only .top so the
+            // Let the cover reach the true top edge (under the notch); only .top so the
             // bottom mini-player / tab-bar insets stay intact.
             .ignoresSafeArea(.container, edges: .top)
-            .kimaHeroGround(heroHeight: heroHeight) {
-                PodcastHeroBackdrop(coverUrl: podcast.coverUrl, palette: palette)
-            }
+            .kimaCoverRoom(coverId: podcast.coverUrl)
             // Pull-to-refresh checks the feed for new episodes and re-seeds the episode list.
             // Failures toast — never silent.
             .refreshable { await vm.refresh(client: env.client, toast: toastCenter) }
-            .task(id: podcast.coverUrl) {
-                palette = await CoverArtColor.palette(coverId: podcast.coverUrl, server: env.server)
-            }
         }
     }
 

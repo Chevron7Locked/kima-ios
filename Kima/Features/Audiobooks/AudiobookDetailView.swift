@@ -3,28 +3,24 @@ import SwiftUI
 // MARK: - AudiobookDetailView
 
 /// Audiobook detail: cover hero, action bar, chapters, about, series. Loads
-/// `GET /api/audiobooks/:id` on appear; the palette falls back to a violet gradient until ready.
+/// `GET /api/audiobooks/:id` on appear. The page takes the cover's colours (violet until they land).
 struct AudiobookDetailView: View {
     let id: String
 
     @Environment(AppEnvironment.self) private var env
     @State private var vm = AudiobookDetailViewModel()
-    @State private var heroHeight: CGFloat = 0
 
     var body: some View {
         KimaPhaseScreen(phase: vm.phase, retry: { Task { await vm.load(id: id, client: env.client) } }) { book in
             bookScroll(book)
         }
-        .task {
-            await vm.load(id: id, client: env.client)
-            await vm.fetchPalette(server: env.server)
-        }
+        .task { await vm.load(id: id, client: env.client) }
     }
 
     // MARK: - Book scroll
 
     private func bookScroll(_ book: Audiobook) -> some View {
-        // The hero pads its content clear of the status bar; the page draws the cover backdrop behind it to the top edge.
+        // The cover runs to the top edge; the hero's name clears the bars by `topInset`.
         KimaTopInsetReader { topInset in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -70,63 +66,35 @@ struct AudiobookDetailView: View {
             }
             .scrollIndicators(.hidden)
             .kimaMiniPlayerClearance()
-            // Let the hero backdrop reach the true top edge (under the notch); only .top so the
+            // Let the cover reach the true top edge (under the notch); only .top so the
             // bottom mini-player / tab-bar insets stay intact.
             .ignoresSafeArea(.container, edges: .top)
-            .kimaHeroGround(heroHeight: heroHeight) { heroBackdrop(book) }
+            .kimaCoverRoom(coverId: book.coverUrl)
         }
     }
 
     // MARK: - Hero
 
     private func hero(_ book: Audiobook, topSafeInset: CGFloat) -> some View {
-        KimaDetailHero(topInset: topSafeInset) {
-            CoverArtImage(coverId: book.coverUrl, size: 512, cornerRadius: KimaRadius.hero, placeholderSymbol: "book")
+        KimaBleedHero(topInset: topSafeInset) {
+            CoverArtImage(coverId: book.coverUrl, size: 1024, cornerRadius: 0, fillsContainer: true,
+                          placeholderSymbol: "book")
         } info: {
-            KimaDetailHeroTitle(text: book.title)
-            KimaDetailHeroByline(text: book.author)
+            KimaBleedHeroTitle(text: book.title)
+            KimaBleedHeroByline(text: book.author)
             if let narrator = book.narrator, !narrator.isEmpty {
                 Text("narrated by \(narrator.lowercased())")
                     .font(KimaType.caption)
-                    .foregroundStyle(KimaColor.textMuted)
+                    .foregroundStyle(KimaColor.textSecondary)
                     .lineLimit(2)
             }
             heroMetaLine(book)
-        }
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heroHeight = $0 }
-    }
-
-    /// The cover blurred over the page colour with the palette gradient on top; pinned behind the hero.
-    private func heroBackdrop(_ book: Audiobook) -> some View {
-        ZStack {
-            KimaColor.base
-            KimaPreblurredCover(coverId: book.coverUrl, size: 512, radius: 28, zoom: 1.1)
-            heroGradient
-        }
-    }
-
-    @ViewBuilder
-    private var heroGradient: some View {
-        if let p = vm.palette {
-            LinearGradient(stops: [
-                .init(color: p.vibrant.opacity(0.35),     location: 0),
-                .init(color: p.darkVibrant.opacity(0.62), location: 0.45),
-                .init(color: p.darkMuted.opacity(0.92),   location: 0.75),
-                .init(color: KimaColor.base,               location: 1),
-            ], startPoint: .top, endPoint: .bottom)
-        } else {
-            // Neutral brand fallback until palette resolves
-            LinearGradient(stops: [
-                .init(color: KimaColor.ambient.opacity(0.14), location: 0),
-                .init(color: KimaColor.base.opacity(0.85),  location: 0.68),
-                .init(color: KimaColor.base,                location: 1),
-            ], startPoint: .top, endPoint: .bottom)
         }
     }
 
     /// Length first so it never truncates, then year and genre.
     private func heroMetaLine(_ book: Audiobook) -> some View {
-        KimaDetailHeroMeta(parts: [
+        KimaBleedHeroMeta(parts: [
             book.duration > 0 ? book.duration.lengthLabel : nil,
             book.publishedYear,
             book.genres?.first?.lowercased(),

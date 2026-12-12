@@ -69,132 +69,17 @@ struct KimaHeroScrim: View {
     }
 }
 
-/// A hero's art, heavily blurred over the page colour and fading through `wash` to it (playlists). Opaque at the top,
-/// so the art's colour, not the screen ground, reaches the top edge. While the art loads, or if it fails, the cover
-/// placeholder's colour stands in; with no art it is the page colour. `authenticated`: the URL is on the user's
-/// server, so the request carries the login.
-struct KimaHeroArtBackdrop: View {
-    let imageURL: URL?
-    var authenticated = true
-    var wash: Color? = nil
-
-    @State private var image: UIImage?
-
-    var body: some View {
-        ZStack {
-            KimaColor.base
-            if imageURL != nil {
-                Group {
-                    if let shown = image ?? imageURL.flatMap({ ImageCache.shared.cachedImage(for: $0) }) {
-                        KimaPreblurredImage(image: shown, radius: 40)
-                    } else {
-                        KimaColor.surface
-                    }
-                }
-                .opacity(0.5)
-                .overlay(LinearGradient(colors: [.clear] + (wash.map { [$0] } ?? []) + [KimaColor.base],
-                                        startPoint: .top, endPoint: .bottom))
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .clipped()
-        .task(id: imageURL) {
-            guard let url = imageURL else { image = nil; return }
-            image = try? await ImageCache.shared.fetch(url: url, authenticated: authenticated)
-        }
-    }
-}
-
 extension View {
-    /// Detail-page hero content: pads it clear of the status bar and the back button.
-    func kimaHeroPadding(topInset: CGFloat) -> some View {
-        padding(.horizontal, KimaSpacing.lg)
-            .padding(.top, topInset + KimaSpacing.xl)
-            .padding(.bottom, KimaSpacing.lg)
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    /// For a detail page's scroll view (ignoring the top safe area): `backdrop` runs from the top of the screen down to
-    /// `heroHeight`, fading into the ground over its lower half, scrolls away with the hero and stretches on pull-down.
-    /// The system top scroll-edge effect is off (it would dim the colour); a light dark wash keeps the status bar and
-    /// back button legible on pale covers. `columnBleed` widens the backdrop past the readable column.
-    func kimaHeroGround<Backdrop: View>(heroHeight: CGFloat, columnBleed: Bool = false,
-                                        @ViewBuilder backdrop: () -> Backdrop) -> some View {
-        modifier(KimaHeroGround(heroHeight: heroHeight, columnBleed: columnBleed, backdrop: backdrop()))
-    }
-
-    /// Widens a hero backdrop past the page's readable-width column (`kimaReadableWidth`) out to the screen
+    /// Widens a hero's art past the page's readable-width column (`kimaReadableWidth`) out to the screen
     /// edges, so on iPad the art runs full width with no hard sides while the content stays in the column.
     /// No change when the screen is no wider than the column (iPhone).
     func kimaColumnBleed() -> some View {
         modifier(KimaColumnBleed())
     }
-}
 
-private struct KimaHeroGround<Backdrop: View>: ViewModifier {
-    let heroHeight: CGFloat
-    let columnBleed: Bool
-    let backdrop: Backdrop
-
-    /// The scroll position, written by the scroll view and read only by `HeroGroundLayer`, so scrolling updates that
-    /// layer alone: this modifier, the page and the backdrop's own content are not rebuilt per frame.
-    @State private var scroll = HeroScroll()
-
-    func body(content: Content) -> some View {
-        content
-            .modifier(HiddenTopScrollEdge())
-            .onScrollGeometryChange(for: CGFloat.self) { geo in
-                min(geo.contentOffset.y + geo.contentInsets.top, heroHeight)
-            } action: { [scroll] _, value in
-                scroll.scrolled = value
-            }
-            .kimaScrollTopGround()
-            .background(alignment: .top) {
-                Group {
-                    if columnBleed {
-                        HeroGroundLayer(scroll: scroll, heroHeight: heroHeight, backdrop: backdrop).kimaColumnBleed()
-                    } else {
-                        HeroGroundLayer(scroll: scroll, heroHeight: heroHeight, backdrop: backdrop)
-                    }
-                }
-                .ignoresSafeArea(edges: .top)
-            }
-    }
-}
-
-/// Points a hero page has scrolled from rest (negative while pulled down), held at the hero's height once the
-/// backdrop is off screen.
-@MainActor
-@Observable
-private final class HeroScroll {
-    var scrolled: CGFloat = 0
-}
-
-/// The hero backdrop, moved up with the page and stretched on a pull-down.
-private struct HeroGroundLayer<Backdrop: View>: View {
-    let scroll: HeroScroll
-    let heroHeight: CGFloat
-    let backdrop: Backdrop
-
-    @Environment(\.kimaChromeExtent) private var extent
-
-    var body: some View {
-        let scrolled = scroll.scrolled
-        backdrop
-            .frame(height: max(0, heroHeight + max(0, -scrolled)))
-            .overlay(alignment: .top) {
-                LinearGradient(colors: [KimaColor.base.opacity(0.35), .clear], startPoint: .top, endPoint: .bottom)
-                    .frame(height: extent.top + KimaLayout.topChromeHeight)
-            }
-            .frame(maxWidth: .infinity)
-            .clipped()
-            .mask {
-                LinearGradient(stops: [.init(color: .black, location: 0.5), .init(color: .clear, location: 1)],
-                               startPoint: .top, endPoint: .bottom)
-            }
-            .offset(y: -max(0, scrolled))
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+    /// Turns off the system's top scroll-edge effect (iOS 26), which would dim a hero's colour under the bars.
+    func kimaHiddenTopScrollEdge() -> some View {
+        modifier(HiddenTopScrollEdge())
     }
 }
 

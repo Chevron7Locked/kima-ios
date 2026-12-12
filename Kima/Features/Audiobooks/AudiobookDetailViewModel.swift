@@ -12,7 +12,6 @@ final class AudiobookDetailViewModel {
     private let page = PageLoad<Audiobook>(noun: "audiobook")
     var phase: LoadPhase<Audiobook> { page.phase }
     var audiobook: Audiobook? { page.value }
-    var palette: CoverArtPalette? = nil
     var isResettingProgress = false
     var isMarkingComplete   = false
 
@@ -20,11 +19,6 @@ final class AudiobookDetailViewModel {
 
     func load(id: String, client: KimaAPIClient) async {
         await page.load { try await client.getAudiobook(id: id) }
-    }
-
-    func fetchPalette(server: KimaServer) async {
-        guard let coverId = audiobook?.coverUrl else { return }
-        palette = await CoverArtColor.palette(coverId: coverId, server: server)
     }
 
     // MARK: - Actions

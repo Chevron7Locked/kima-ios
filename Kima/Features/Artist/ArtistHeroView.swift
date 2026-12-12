@@ -1,8 +1,6 @@
 import SwiftUI
 
-/// Artist hero: rounded photo, metadata and action bar; the page pins `ArtistHeroBackdrop` behind it.
-/// The backdrop's gradient stops: vibrant 0.30/0.40,
-/// darkVibrant 0.60, darkMuted 0.90, then `KimaColor.base`).
+/// Artist hero: the photo edge to edge, the name and facts over its fade, the action bar under it.
 struct ArtistHeroView: View {
     let artist: Artist
     let source: ArtistSource
@@ -14,14 +12,12 @@ struct ArtistHeroView: View {
     let onDownloadAll: () -> Void
     /// Opens the metadata editor from the action row's menu; nil for artists not in the library.
     var onEdit: (() -> Void)? = nil
-    /// Top safe-area inset — pads the hero CONTENT below the notch/nav bar while the detail
-    /// ScrollView bleeds the backdrop under the status bar (the backdrop fills behind this pad).
+    /// Top safe-area inset: the photo runs under the status bar; the name never does.
     var topSafeInset: CGFloat = 0
 
     @Environment(AppEnvironment.self) private var env
     @Environment(PlaybackController.self) private var player
     @Environment(ToastCenter.self) private var toast
-    @Environment(\.horizontalSizeClass) private var sizeClass
 
     @State private var showCoverViewer = false
     @State private var confirmingDownload = false
@@ -38,18 +34,22 @@ struct ArtistHeroView: View {
     }
 
     private var hero: some View {
-        // The page draws the cover-colour backdrop (ArtistHeroBackdrop) behind the hero at its height.
-        VStack(alignment: .leading, spacing: 0) {
-            heroContent
-                .padding(.horizontal, KimaSpacing.lg)
-                .padding(.top, KimaSpacing.xl + topSafeInset)
-                .padding(.bottom, KimaSpacing.lg)
-
+        // The photo edge to edge, the name over its fade; the page lays the photo's colours behind it (kimaCoverRoom).
+        KimaBleedHero(topInset: topSafeInset, onArtTap: { showCoverViewer = true }) {
+            CoverArtImage(coverId: coverId, size: 1024, cornerRadius: 0, fillsContainer: true, heroPlaceholder: true)
+        } info: {
+            // The name is the screen's one hero name.
+            HStack(alignment: .firstTextBaseline, spacing: KimaSpacing.sm) {
+                KimaBleedHeroTitle(text: artist.effectiveName)
+                if artist.hasUserOverrides == true {
+                    KimaTag(text: "edited", tone: .strong)
+                }
+            }
+            KimaBleedHeroMeta(parts: metadataParts)
+        } actions: {
             actionBar
-                .padding(.horizontal, KimaSpacing.lg)
-                .padding(.bottom, KimaSpacing.xl)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.bottom, KimaSpacing.md)
         // Tap the photo → open it full-screen (owned bool; presenter dismisses via onClose).
         .fullScreenCover(isPresented: $showCoverViewer) {
             CoverImageViewer(
@@ -63,86 +63,15 @@ struct ArtistHeroView: View {
         }
     }
 
-    // MARK: - Hero content
-
-    /// Side of the artist photo: bigger on regular width.
-    private var photoSide: CGFloat { sizeClass == .regular ? KimaLayout.heroCoverRegular : 120 }
-
-    private var heroContent: some View {
-        HStack(alignment: .bottom, spacing: KimaSpacing.xl) {
-            // Artist photo
-            CoverArtImage(
-                coverId: coverId,
-                size: 512,
-                cornerRadius: KimaRadius.hero
-            )
-            .frame(width: photoSide, height: photoSide)
-            .clipShape(Circle())
-            .shadow(color: .black.opacity(0.45), radius: 20, x: 0, y: 8)
-            .overlay(Circle().strokeBorder(KimaColor.hairline, lineWidth: 1))
-            .contentShape(Rectangle())
-            .onTapGesture { showCoverViewer = true }
-            .accessibilityAddTraits(.isButton)
-            .accessibilityHint("opens the photo full screen")
-
-              // Name + metadata column
-              VStack(alignment: .leading, spacing: KimaSpacing.sm) {
-                  KimaKicker(title: "artist")
-
-                // Name + Edited badge. The name is the screen's one hero name: two lines at most, shrinking to fit.
-                HStack(alignment: .firstTextBaseline, spacing: KimaSpacing.sm) {
-                    Text(artist.effectiveName.lowercased())
-                        .font(KimaType.pageTitle)
-                        .foregroundStyle(KimaColor.textPrimary)
-                        .tracking(-0.4)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.6)
-
-                    if artist.hasUserOverrides == true {
-                        KimaTag(text: "edited", tone: .strong).padding(.top, KimaSpacing.xs)
-                    }
-                }
-
-                // Listeners · album count · owned count — quiet mono meta line, NOT a
-                // boxed stat card. "Owned" reads in the adaptive accent as the one
-                // meaningful highlight.
-                metadataLine
-            }
-        }
-    }
-
-    private var metadataLine: some View {
-        let parts = metadataParts
-        return Group {
-            if !parts.isEmpty {
-                HStack(spacing: KimaSpacing.xs) {
-                    ForEach(Array(parts.enumerated()), id: \.offset) { idx, part in
-                        if idx > 0 {
-                            Text("•")
-                                .font(KimaType.meta)
-                                .foregroundStyle(KimaColor.textMuted)
-                        }
-                        Text(part.value)
-                            .font(KimaType.meta)
-                            .foregroundStyle(part.accent ? KimaColor.textPrimary : KimaColor.textSecondary)
-                    }
-                }
-            }
-        }
-    }
-
-    private struct MetaPart { let value: String; let accent: Bool }
-
-    private var metadataParts: [MetaPart] {
-        var parts: [MetaPart] = []
+    /// Listeners · album count · owned count.
+    private var metadataParts: [String] {
+        var parts: [String] = []
         if let listeners = artist.listeners, listeners > 0 {
-            parts.append(MetaPart(value: listeners.abbreviatedCount + " listeners", accent: false))
+            parts.append(listeners.abbreviatedCount + " listeners")
         }
         if !albums.isEmpty {
-            parts.append(MetaPart(value: "\(albums.count) album\(albums.count == 1 ? "" : "s")", accent: false))
-            if !ownedAlbums.isEmpty {
-                parts.append(MetaPart(value: "\(ownedAlbums.count) owned", accent: true))
-            }
+            parts.append("\(albums.count) album\(albums.count == 1 ? "" : "s")")
+            if !ownedAlbums.isEmpty { parts.append("\(ownedAlbums.count) owned") }
         }
         return parts
     }
@@ -227,47 +156,4 @@ struct ArtistHeroView: View {
 
     /// Whether this artist's sound is what plays — the light (ADR 0001).
     private var artistIsAudible: Bool { player.isAudible(where: isThisArtist) }
-}
-
-// MARK: - Backdrop
-
-/// The artist page's colour: the photo blurred over the page colour, the palette gradient (violet ambient until the
-/// cover colours arrive) and the scrim that keeps the bars legible. The page sets it behind the top of the hero and it scrolls away with it (`kimaHeroGround`).
-struct ArtistHeroBackdrop: View {
-    let coverId: String?
-    let palette: CoverArtPalette?
-
-    @Environment(AppEnvironment.self) private var env
-    @State private var backdropImage: UIImage? = nil
-
-    var body: some View {
-        ZStack {
-            KimaColor.base
-            if let img = backdropImage {
-                KimaPreblurredImage(image: img, radius: 28, zoom: 1.15)
-                    .opacity(0.50)
-            }
-            // Richer tones when a photo already provides atmosphere; a stronger gradient when there is none.
-            PaletteBackdropGradient(
-                palette: palette,
-                fallbackTop: KimaColor.ambient.opacity(0.35),
-                fallbackMid: KimaColor.ambient.opacity(0.18),
-                fallbackLow: KimaColor.base,
-                topOpacity:  coverId != nil ? 0.30 : 0.40,
-                midOpacity:  coverId != nil ? 0.60 : 0.80,
-                lowerOpacity: 0.90,
-                stop1: 0.40,
-                stop2: 0.70
-            )
-            KimaHeroScrim()
-        }
-        .clipped()
-        .task(id: coverId) {
-            guard let id = coverId,
-                  let url = CoverArtURL.url(base: env.server, coverId: id, size: 512) else {
-                backdropImage = nil; return
-            }
-            backdropImage = try? await ImageCache.shared.fetch(url: url)
-        }
-    }
 }

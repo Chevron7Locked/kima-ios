@@ -16,13 +16,12 @@ struct PlaylistDetailView: View {
     /// The share link's web address while the share sheet is open.
     @State private var shareURL: URL?
     @State private var confirmingDelete = false
-    @State private var heroHeight: CGFloat = 0
 
     var body: some View {
         KimaPhaseScreen(phase: vm.phase, retry: { Task { await vm.load(id: playlistId, using: env.client) } }) { playlist in
             content(playlist: playlist)
                 .kimaReadableWidth()
-                // The list keeps to the column; its hero backdrop draws past it to the screen edges.
+                // The list keeps to the column; its hero art draws past it to the screen edges.
                 .scrollClipDisabled(KimaLayout.columnBleed(viewport: env.viewportWidth) > 0)
                 .frame(maxWidth: .infinity)
         }
@@ -63,16 +62,11 @@ struct PlaylistDetailView: View {
             ) {
                 VStack(spacing: 0) {
                     heroSection(playlist: playlist, topSafeInset: topInset)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heroHeight = $0 }
                     actionBar(playlist: playlist)
                 }
             }
-            // A faint violet wash in the fade, subtle enough not to fight the mosaic.
-            .kimaHeroGround(heroHeight: heroHeight, columnBleed: true) {
-                KimaHeroArtBackdrop(
-                    imageURL: vm.coverIds.first.flatMap { CoverArtURL.url(base: env.server, coverId: $0, size: 512) },
-                    wash: KimaColor.ambient.opacity(0.16))
-            }
+            // The page takes the colours of its most frequent cover.
+            .kimaCoverRoom(coverId: vm.coverIds.first)
         }
     }
 
@@ -108,28 +102,29 @@ struct PlaylistDetailView: View {
     // MARK: - Hero section
 
     private func heroSection(playlist: PlaylistDetail, topSafeInset: CGFloat) -> some View {
-        KimaDetailHero(topInset: topSafeInset) {
-            PlaylistMosaicView(coverIds: vm.coverIds, cellSize: 100)
+        KimaBleedHero(topInset: topSafeInset) {
+            PlaylistMosaicView(coverIds: vm.coverIds, cellSize: 512)
         } info: {
-            // Who can see it: another user's playlist reaches you only when public.
-            KimaKicker(title: playlist.isOwner != true || playlist.isPublic == true ? "public playlist" : "private playlist")
-
             // Name — tap to rename (owner only)
             if playlist.isOwner == true {
-                KimaDetailHeroTitle(text: playlist.name)
+                KimaBleedHeroTitle(text: playlist.name)
                     .contentShape(Rectangle())
                     .onTapGesture { vm.beginRename() }
                     .accessibilityAddTraits(.isButton)
                     .accessibilityHint("renames the playlist")
             } else {
-                KimaDetailHeroTitle(text: playlist.name)
+                KimaBleedHeroTitle(text: playlist.name)
             }
 
             if let user = playlist.user, playlist.isOwner != true {
-                KimaDetailHeroByline(text: user.username)
+                KimaBleedHeroByline(text: user.username)
             }
             let songCount = playlist.trackCount ?? playlist.items?.count ?? 0
-            KimaDetailHeroMeta(parts: ["\(songCount) \(songCount == 1 ? "song" : "songs")"])
+            // Who can see it: another user's playlist reaches you only when public.
+            KimaBleedHeroMeta(parts: [
+                playlist.isOwner != true || playlist.isPublic == true ? "public" : "private",
+                "\(songCount) \(songCount == 1 ? "song" : "songs")",
+            ])
         }
     }
 

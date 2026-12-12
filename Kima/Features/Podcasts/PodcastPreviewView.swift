@@ -8,7 +8,6 @@ struct PodcastPreviewView: View {
     let preview: PodcastPreview
     /// The Apple id the page was opened with; the sample stream is keyed on it.
     let itunesId: String
-    let palette: CoverArtPalette?
     let isSubscribing: Bool
     let similar: [DiscoveryPodcast]
     let onSubscribe: () async throws -> Void
@@ -18,7 +17,6 @@ struct PodcastPreviewView: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(PlaybackController.self) private var player
     @Environment(ToastCenter.self) private var toastCenter
-    @State private var heroHeight: CGFloat = 0
 
     var body: some View {
         KimaTopInsetReader { topInset in
@@ -33,7 +31,6 @@ struct PodcastPreviewView: View {
                         episodeCount: preview.episodeCount,
                         topSafeInset: topInset
                     )
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heroHeight = $0 }
 
                     PodcastCategoryPills(categories: preview.categories ?? [], onTap: onOpenCategory)
 
@@ -69,9 +66,7 @@ struct PodcastPreviewView: View {
             }
             .kimaMiniPlayerClearance()
             .ignoresSafeArea(.container, edges: .top)
-            .kimaHeroGround(heroHeight: heroHeight) {
-                PodcastHeroBackdrop(coverUrl: preview.coverUrl, palette: palette)
-            }
+            .kimaCoverRoom(coverId: preview.coverUrl)
         }
     }
 

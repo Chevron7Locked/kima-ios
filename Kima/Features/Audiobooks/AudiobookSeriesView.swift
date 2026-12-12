@@ -13,8 +13,6 @@ struct AudiobookSeriesView: View {
     @State private var books:        [Audiobook]      = []
     @State private var isLoading  = false
     @State private var errorMessage: String?           = nil
-    @State private var palette:      CoverArtPalette? = nil
-    @State private var heroHeight:   CGFloat          = 0
 
     // MARK: Derived
 
@@ -37,12 +35,7 @@ struct AudiobookSeriesView: View {
         }
         // System back button in a transparent bar, like the other hero detail screens.
         .navigationBarTitleDisplayMode(.inline)
-        .task {
-            await loadBooks()
-            if let coverId = firstBook?.coverUrl {
-                palette = await CoverArtColor.palette(coverId: coverId, server: env.server)
-            }
-        }
+        .task { await loadBooks() }
     }
 
     // MARK: - Content branch
@@ -68,7 +61,7 @@ struct AudiobookSeriesView: View {
                 .scrollIndicators(.hidden)
                 .kimaMiniPlayerClearance()
                 .ignoresSafeArea(.container, edges: .top)
-                .kimaHeroGround(heroHeight: heroHeight) { heroBackdrop }
+                .kimaCoverRoom(coverId: firstBook?.coverUrl)
             }
         }
     }
@@ -76,48 +69,21 @@ struct AudiobookSeriesView: View {
     // MARK: - Hero
 
     private func seriesHero(topSafeInset: CGFloat) -> some View {
-        KimaDetailHero(topInset: topSafeInset) {
-            CoverArtImage(coverId: firstBook?.coverUrl, size: 512, cornerRadius: KimaRadius.hero, placeholderSymbol: "books.vertical")
+        KimaBleedHero(topInset: topSafeInset) {
+            CoverArtImage(coverId: firstBook?.coverUrl, size: 1024, cornerRadius: 0, fillsContainer: true,
+                          placeholderSymbol: "books.vertical")
         } info: {
-            KimaDetailHeroTitle(text: name)
+            KimaBleedHeroTitle(text: name)
 
             if !sharedAuthor.isEmpty {
-                KimaDetailHeroByline(text: sharedAuthor)
+                KimaBleedHeroByline(text: sharedAuthor)
             }
 
-            KimaDetailHeroMeta(parts: [
+            KimaBleedHeroMeta(parts: [
                 "\(books.count) book\(books.count == 1 ? "" : "s")",
                 totalDuration > 0 ? totalDuration.lengthLabel : nil,
                 sharedGenres.isEmpty ? nil : sharedGenres.joined(separator: ", ").lowercased(),
             ].compactMap { $0 })
-        }
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heroHeight = $0 }
-    }
-
-    /// The first book's cover blurred over the page colour with the palette gradient on top; pinned behind the hero.
-    private var heroBackdrop: some View {
-        ZStack {
-            KimaColor.base
-            if let first = firstBook {
-                KimaPreblurredCover(coverId: first.coverUrl, size: 512, radius: 28, zoom: 1.1)
-            }
-            heroGradient
-        }
-    }
-
-    @ViewBuilder
-    private var heroGradient: some View {
-        if let p = palette {
-            LinearGradient(stops: [
-                .init(color: p.vibrant.opacity(0.30),     location: 0),
-                .init(color: p.darkVibrant.opacity(0.60), location: 0.5),
-                .init(color: KimaColor.base,               location: 1),
-            ], startPoint: .top, endPoint: .bottom)
-        } else {
-            LinearGradient(stops: [
-                .init(color: KimaColor.ambient.opacity(0.15), location: 0),
-                .init(color: KimaColor.base,                location: 1),
-            ], startPoint: .top, endPoint: .bottom)
         }
     }
 

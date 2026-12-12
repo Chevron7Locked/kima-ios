@@ -93,9 +93,8 @@ struct PlaylistDetailTrackList<Header: View>: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .scrollBounceBehavior(.basedOnSize)
-        // Let the hero backdrop (first row) reach the true top edge (under the notch). Only .top —
-        // the bottom mini-player / tab-bar insets stay intact. The header's backdrop is extended by
-        // the measured top inset (see PlaylistDetailView.heroSection) so it fills the exposed strip.
+        // Let the hero's cover (first row) reach the true top edge (under the notch). Only .top —
+        // the bottom mini-player / tab-bar insets stay intact.
         .ignoresSafeArea(.container, edges: .top)
         .environment(\.editMode, $editMode)
     }

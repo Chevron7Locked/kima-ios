@@ -143,6 +143,15 @@ struct HomeView: View {
                 )
                 .kimaEntrance(0)
 
+                // Today's pick: the first made-for-you mix, large and in its cover's colour.
+                if let pick = vm.mixes.first {
+                    TodaysPickCard(mix: pick, isStarting: vm.startingIds.contains(pick.id)) {
+                        Task { await vm.playMix(pick, using: env.client, player: player, toast: toast) }
+                    }
+                    .transition(.opacity)
+                    .kimaEntrance(1)
+                }
+
                 // 1. Library Radio — always shown
                 LibraryRadioSection(onSeeAll: { showRadio = true })
                     .id("kimaHomeRadio")

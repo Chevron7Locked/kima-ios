@@ -35,7 +35,7 @@ final class AIFFStreamTests: FLACClockTestCase {
     func testADsdStreamFailsThroughTheErrorPath() async throws {
         try serve(Self.dsf(), as: "audio/x-dsf")
         var failures = 0
-        engine.onFailed = { _ in failures += 1 }
+        engine.onFailed = { failures += 1 }
 
         engine.load(url: server.url, autoplay: true)
 

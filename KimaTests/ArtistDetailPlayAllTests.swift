@@ -32,7 +32,7 @@ final class ArtistDetailPlayAllTests: XCTestCase {
     private var requests: [URLRequest] { StubURLProtocol.requests.filter { $0.url?.host == Self.host.host } }
 
     private func makePlayback() -> PlaybackController {
-        PlaybackController(server: KimaServer(baseURL: URL(string: "https://stub.test")!))
+        PlaybackController(server: KimaServer(baseURL: URL(string: "https://stub.test")!), engine: PlaybackEngine())
     }
 
     func testPlayAllAsksTheServerForTheQueueInOneRequest() async throws {

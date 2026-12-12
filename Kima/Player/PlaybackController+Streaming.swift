@@ -24,16 +24,17 @@ extension PlaybackController {
             } else {
                 answer = .noTicket
             }
-            guard self.engine.isCurrentLoad(claim) else { return }  // superseded — a newer intent owns the player
+            guard self.engine.snapshot.isCurrent(claim) else { return }  // superseded — a newer intent owns the player
             switch answer {
             case .url(let url):
-                self.engine.load(url: url, autoplay: autoplay, seekTo: seekTo())
+                // The wanted speed is read now, with the position: a saved-speed change during the fetch wins.
+                self.engine.load(url: url, autoplay: autoplay, seekTo: seekTo(), speed: self.wantedSpeed)
                 // The playhead moved to the new stream's start (or its seek): a jump, so the lock screen is
                 // told even when item and display state are what they were (a book's next file, a rebuild).
                 self.playheadJumps += 1
             case .noTicket:
                 let expired = await self.sessionHasExpired(self.apiClient)
-                guard self.engine.isCurrentLoad(claim) else { return }
+                guard self.engine.snapshot.isCurrent(claim) else { return }
                 self.engine.signalExternalError(expired
                     ? "session expired. please sign in again."
                     : "can't reach your server. tap play to try again.")

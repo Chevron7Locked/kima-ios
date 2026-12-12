@@ -70,7 +70,7 @@ class LongFormSessionTestCase: XCTestCase {
             c.playPodcastSample(snippet, of: preview, itunesId: "100", client: client)
         }
         // The ticket is minted and the load has reached the engine: what ends or saves next belongs to this item.
-        await waitUntil(message: "the load reached the engine") { !c.engine.isLoadPending }
+        await waitUntil(message: "the load reached the engine") { !c.engine.snapshot.isLoadPending }
     }
 
     /// The answer to "what plays after e1": e2, which left off at `progress` seconds.

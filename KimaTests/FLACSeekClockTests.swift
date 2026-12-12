@@ -184,7 +184,7 @@ final class FLACSeekClockTests: FLACClockTestCase {
         engine.seek(to: 40)
         await waitUntil(5) { self.engine.flacSeek.loader != nil }
         slow = true                     // the new stream's reads take a moment
-        engine.player.rate = 2          // what the speed control does while the engine buffers
+        engine.player.rate = 2          // the speed control, as a direct rate write while the engine buffers
         await waitUntil(10) { self.engine.status == .playing && self.engine.player.currentItem?.status == .readyToPlay }
         try await Task.sleep(for: .seconds(1))
         XCTAssertEqual(engine.player.rate, 2)

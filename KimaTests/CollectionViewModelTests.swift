@@ -76,7 +76,7 @@ final class CollectionViewModelTests: XCTestCase {
     // MARK: - Playing from a card (badge busy state, tap guard, failure toast)
 
     private func makePlayback() -> PlaybackController {
-        PlaybackController(server: KimaServer(baseURL: URL(string: "https://stub.test")!))
+        PlaybackController(server: KimaServer(baseURL: URL(string: "https://stub.test")!), engine: PlaybackEngine())
     }
 
     /// What the play-tracks route answers for one artist: the play queue, in the order the server

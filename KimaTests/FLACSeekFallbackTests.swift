@@ -36,7 +36,7 @@ final class FLACSeekFallbackTests: FLACClockTestCase {
         onceRestarted: () async -> Void = {}, file: StaticString = #filePath, line: UInt = #line
     ) async throws {
         var handedToTheLadder = 0
-        engine.onFailed = { _ in handedToTheLadder += 1 }
+        engine.onFailed = { handedToTheLadder += 1 }
         engine.onStalled = { handedToTheLadder += 1 }
         let stateChanges = countStateChanges()
         engine.seek(to: 60)
@@ -139,12 +139,11 @@ final class FLACSeekFallbackTests: FLACClockTestCase {
         try await assertPlaysOnPastTheTop()
     }
 
-    /// Long-form speed survives the fallback: it reaches playing the way a resume does, which is
-    /// where the controller puts the speed back (`play()` resets the rate to 1×).
+    /// Long-form speed survives the fallback: the engine holds the wanted speed (`setSpeed`), so the
+    /// stream it swaps in, and any play after it, runs at it.
     func testAFallBackKeepsThePlaybackSpeed() async throws {
         try await playingWithTheRestartAt60(.refuse)
-        engine.onPlaying = { [unowned self] in self.engine.player.rate = 1.5 }   // the controller's re-assert
-        engine.player.rate = 1.5
+        engine.setSpeed(1.5)
         try await Task.sleep(for: Self.settle)
         try await assertTheSkipFallsBackToTheWholeTrack()
         try await Task.sleep(for: .seconds(1))

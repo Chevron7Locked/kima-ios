@@ -11,7 +11,7 @@ import MediaPlayer
 final class NowPlayingPublishTests: XCTestCase {
 
     private func controller() -> PlaybackController {
-        PlaybackController(server: KimaServer(baseURL: URL(string: "http://test.local")!))
+        PlaybackController(server: KimaServer(baseURL: URL(string: "http://test.local")!), engine: PlaybackEngine())
     }
 
     /// The music track every state test stages, so the publish path has a session to speak for.

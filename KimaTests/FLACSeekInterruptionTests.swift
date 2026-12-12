@@ -100,7 +100,7 @@ final class FLACSeekInterruptionTests: FLACClockTestCase {
     /// A failed track isn't restarted by a skip: the skip is where recovery picks it up from.
     func testASkipOnAFailedTrackDoesNotRestartIt() async throws {
         await playing()
-        engine.onFailed = { _ in }
+        engine.onFailed = { }
         engine.debugSimulateStreamDrop()
         XCTAssertEqual(engine.status, .error)
         engine.seek(to: 40)

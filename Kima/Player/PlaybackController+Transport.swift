@@ -8,7 +8,8 @@ extension PlaybackController {
     func togglePlayPause() {
         cancelStationResume()
         // While loading or buffering toward playback the button means "stop", like while playing.
-        if engine.isPlaying || engine.isWaitingForAudio {
+        let engineNow = engine.snapshot
+        if engineNow.isPlaying || engineNow.isWaitingForAudio {
             // Snapshot position so a background stream-drop can rebuild exactly here (a load in
             // flight has no position yet; its resume seek still lands).
             if engineStatus != .loading { notePlayhead() }

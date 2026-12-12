@@ -30,9 +30,10 @@ extension PlaybackController {
 
     /// What the session reads of the player.
     private var longFormReading: LongFormReading {
-        LongFormReading(playbackType: playbackType, itemId: currentItem?.id, status: engine.status,
-                        isPlaying: engine.isPlaying, isLoadPending: engine.isLoadPending,
-                        currentTime: engine.currentTime, loadEpoch: engine.loadEpoch)
+        let engineNow = engine.snapshot
+        return LongFormReading(playbackType: playbackType, itemId: currentItem?.id, status: engineNow.status,
+                        isPlaying: engineNow.isPlaying, isLoadPending: engineNow.isLoadPending,
+                        currentTime: engine.currentTime, loadEpoch: engineNow.loadEpoch)
     }
 
     /// Make `type` the playing item and load it at `resumeAt`: the part of the setup a continuing session (the next

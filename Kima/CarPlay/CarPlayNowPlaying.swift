@@ -123,7 +123,7 @@ final class CarPlayNowPlaying: NSObject, CPNowPlayingTemplateObserver {
         let current = env.player.audiobookSpeed
         let next = Self.nextRate(after: current)
 
-        // THE live-speed call: applies engine.rate while playing AND re-pushes now-playing
+        // THE live-speed call: applies the speed to the engine while it runs AND re-pushes now-playing
         // internally (setLongFormSpeed → the lock-screen feed), so the CarPlay rate button / lock screen
         // refresh without a second hook call here (that would double-rebuild the info dict).
         env.player.setLongFormSpeed(next)

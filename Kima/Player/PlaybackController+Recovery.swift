@@ -25,8 +25,8 @@ extension PlaybackController {
         case .audiobook(let session):   content = .book(fileOffset: session.loadedFile?.startOffset ?? 0)
         }
         return PlaybackRecovery.Situation(
-            content: content, itemId: currentItem?.id, neverReachedReady: !engine.currentLoadReachedReady,
-            wasPlaying: engine.wasPlayingBeforeFailure, pendingSeek: engine.pendingSeek,
+            content: content, itemId: currentItem?.id, neverReachedReady: !engine.snapshot.currentLoadReachedReady,
+            wasPlaying: engine.snapshot.wasPlayingBeforeFailure, pendingSeek: engine.snapshot.pendingSeek,
             currentTime: engine.currentTime, queueCount: queue.count, skipStep: order.step(.skip))
     }
 
@@ -101,10 +101,10 @@ extension PlaybackController {
         let client = apiClient
         // Observe (don't mint) the play-intent epoch: a newer intent — user next, a new queue, a
         // tap on play — bumps it, and this answer is dropped as stale.
-        let epoch = engine.loadEpoch
+        let epoch = engine.snapshot.loadEpoch
         Task { @MainActor [weak self] in
             let status = await client?.streamStatus(trackId: id)
-            guard let self, self.engine.isCurrentLoad(epoch), self.currentTrack?.id == id else { return }
+            guard let self, self.engine.snapshot.isCurrent(epoch), self.currentTrack?.id == id else { return }
             #if DEBUG
             recoveryLog.error("KIMA_AUDIO gone-check track=\(id, privacy: .public) status=\(status.map { "\($0)" } ?? "nil", privacy: .public)")
             #endif

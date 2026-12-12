@@ -142,7 +142,7 @@ final class AppEnvironment {
         self.server = server
         let apiClient = KimaAPIClient(server: server, credential: KimaCredential.fromKeychain(for: server),
                                       sessions: sessions)
-        let playbackController = PlaybackController(server: server)
+        let playbackController = PlaybackController(server: server, engine: PlaybackEngine())
         let coordinator = PlaybackSyncCoordinator(controller: playbackController, client: apiClient)
         let sseManager = SSEManager(sessions: sessions)
         let streamSource = StreamSource(server: server, client: apiClient)

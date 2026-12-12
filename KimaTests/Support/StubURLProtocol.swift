@@ -115,7 +115,7 @@ extension PlaybackController {
     /// `orderSeed` seeds the shuffle (nil: the system's generator).
     @MainActor
     static func stubbed(baseURL: String = "https://stub.test", orderSeed: UInt64? = nil) -> PlaybackController {
-        let c = PlaybackController(server: KimaServer(baseURL: URL(string: baseURL)!),
+        let c = PlaybackController(server: KimaServer(baseURL: URL(string: baseURL)!), engine: PlaybackEngine(),
                                    orderGenerator: SeededGenerator.forOrder(seed: orderSeed))
         c.engine.activateSession = { _ in }
         c.syncHook = nil

@@ -15,7 +15,7 @@ extension PlaybackController {
     /// there is no next item or the session is gone. A warm-up that finishes after the player moved on
     /// (a new load, a stop, a sign-out) is dropped, so it can't bring back a cleared stream URL.
     func prefetchNextStream() {
-        let epoch = engine.loadEpoch
+        let epoch = engine.snapshot.loadEpoch
         switch playbackType {
 
         case .track:
@@ -40,7 +40,7 @@ extension PlaybackController {
             let lookup = session.nextEpisodeLookup(podcastId: podcastId, episodeId: episode.id)
             Task { @MainActor [weak self] in
                 let answer = await lookup.value
-                guard let self, self.engine.isCurrentLoad(epoch) else { return }
+                guard let self, self.engine.snapshot.isCurrent(epoch) else { return }
                 let nextEpisode: Episode
                 switch answer {
                 case .next(let next):
@@ -65,7 +65,7 @@ extension PlaybackController {
                                 ask: @escaping @MainActor (StreamSource) async -> StreamSource.Answer) {
         Task { @MainActor [weak self] in
             guard let self, let source = self.streamSource else { return }
-            guard case .url(let url) = await ask(source), self.engine.isCurrentLoad(epoch)
+            guard case .url(let url) = await ask(source), self.engine.snapshot.isCurrent(epoch)
             else { return }   // no answer, or a URL the login can't be blamed for — prefetching is opportunistic
             #if DEBUG
             prefetchLog.info("KIMA_AUDIO prefetch \(logLabel, privacy: .public)")

@@ -66,7 +66,7 @@ final class PlaybackEngineTests: XCTestCase {
 
     /// Play then pause before the player reports anything: no time-control KVO follows to take
     /// the engine out of the buffering the play set, so the pause does. Left buffering, the engine
-    /// would look like it wants audio: the stall watchdog and a long-form speed write read that.
+    /// would look like it wants audio: the stall watchdog and the speed change read that.
     func testAPauseBeforeThePlayIsReportedLeavesItPaused() {
         for stopped in [EngineStatus.paused, .blocked] {
             let e = engine()
@@ -238,13 +238,13 @@ final class PlaybackEngineTests: XCTestCase {
 
     func testLoadPendingOnlyBetweenAClaimAndItsLanding() {
         let e = engine()
-        XCTAssertFalse(e.isLoadPending)
+        XCTAssertFalse(e.snapshot.isLoadPending)
         _ = e.claimLoad()
-        XCTAssertTrue(e.isLoadPending)
+        XCTAssertTrue(e.snapshot.isLoadPending)
         e.signalExternalError("x")
-        XCTAssertFalse(e.isLoadPending, "a teardown settles the claim")
+        XCTAssertFalse(e.snapshot.isLoadPending, "a teardown settles the claim")
         _ = e.claimLoad()
         e.clear()
-        XCTAssertFalse(e.isLoadPending)
+        XCTAssertFalse(e.snapshot.isLoadPending)
     }
 }

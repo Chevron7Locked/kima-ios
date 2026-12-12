@@ -53,7 +53,7 @@ extension PlaybackEngine {
         case .playing:
             // A paused or blocked engine plays only when the user runs it (`runPlayer`): playing
             // reported while it's stopped is AVPlayer re-reporting an earlier play (ticket 27). Taking
-            // it would fire `onPlaying`, whose long-form speed write really starts the player.
+            // it would fire `onPlaying` and move the status out of paused without the user's play.
             if status.isPausedOrBlocked { break }
             // The swap is over once the new item plays; before it's ready the player can report a
             // moment of playing on the way to waiting. The item's own status, not its KVO, which
@@ -197,10 +197,10 @@ extension PlaybackEngine {
             status = .error
             isPlaying = false
             audioError = Self.humanize(item.error)
-            // Hand the raw error to the controller: it rebuilds the item in place at the saved
+            // Tell the controller (the message is already on `audioError`): it rebuilds the item in place at the saved
             // position within the retry budget, then applies the failure policy (a music track
             // that never played is first checked for being gone from the server).
-            onFailed?(item.error)
+            onFailed?()
 
         case .unknown:
             break
@@ -251,8 +251,8 @@ extension PlaybackEngine {
         updateStallWatchdog()
     }
 
-    /// Plays a stopped player. A running one is left alone: `play()` resets the rate to 1×, and a
-    /// swapped-in FLAC stream keeps the running rate (a long-form speed). A load stops the player first.
+    /// Plays a stopped player. A running one is left alone, so a swapped-in FLAC stream keeps its running rate (a
+    /// long-form speed). A load stops the player first.
     func startIfStopped() {
         if player.rate == 0 { player.play() }
     }
@@ -281,7 +281,7 @@ extension PlaybackEngine {
         status = .error
         isPlaying = false
         audioError = synthetic.localizedDescription
-        onFailed?(synthetic)
+        onFailed?()
     }
     #endif
 

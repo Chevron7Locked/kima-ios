@@ -8,7 +8,7 @@ import XCTest
 final class PlaybackAudibleTests: XCTestCase {
 
     private func controller() -> PlaybackController {
-        PlaybackController(server: KimaServer(baseURL: URL(string: "http://test.local")!))
+        PlaybackController(server: KimaServer(baseURL: URL(string: "http://test.local")!), engine: PlaybackEngine())
     }
 
     // MARK: - displayState(of:): the row-glyph triad

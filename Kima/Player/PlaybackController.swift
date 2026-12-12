@@ -70,12 +70,12 @@ final class PlaybackController {
     /// Minimal metadata for the lock screen when `currentTrack == nil` (long-form).
     var longFormNowPlayingMeta: LongFormNowPlayingMeta?
 
-    /// Audiobook playback speed (0.75–2.0). Loaded from UserDefaults in init.
+    /// Audiobook playback speed (0.75–2.0). Loaded from UserDefaults in init. A change reaches the engine while an audiobook plays.
     /// Internal (set from PlaybackController+LongForm.swift) — views read it for the speed picker.
-    var audiobookSpeed: Float = 1.0
+    var audiobookSpeed: Float = 1.0 { didSet { applyWantedSpeed() } }
 
-    /// Podcast playback speed (0.75–2.0). Loaded from UserDefaults in init.
-    var podcastSpeed: Float = 1.0
+    /// Podcast playback speed (0.75–2.0). Loaded from UserDefaults in init. A change reaches the engine while a podcast plays.
+    var podcastSpeed: Float = 1.0 { didSet { applyWantedSpeed() } }
 
     /// The long-form session: its progress saving and what plays after an episode (ADR 0002's policy lives on it).
     /// Made by `beginLongForm`, ended by `stopLongForm`; nil while music plays. Not observed: no view reads it (the
@@ -229,10 +229,12 @@ final class PlaybackController {
 
     // MARK: - Init
 
-    init(server: KimaServer, orderGenerator: any RandomNumberGenerator = SystemRandomNumberGenerator()) {
+    /// `engine` is the player this controller drives; production passes `PlaybackEngine()`.
+    init(server: KimaServer, engine: PlaybackEngine,
+         orderGenerator: any RandomNumberGenerator = SystemRandomNumberGenerator()) {
         self.server = server
         self.order = PlayOrder(generator: orderGenerator)
-        self.engine = PlaybackEngine()
+        self.engine = engine
         // `nowPlaying` must exist before the engine callbacks are wired (the tick reads it).
         self.nowPlaying = NowPlayingController(controller: self, server: server)
         wireEngineCallbacks()
@@ -254,19 +256,11 @@ final class PlaybackController {
 
     private func wireEngineCallbacks() {
         engine.onEnded   = { [weak self] in    self?.handleEnded() }
-        engine.onFailed  = { [weak self] _ in self?.handleFailed() }
+        engine.onFailed  = { [weak self] in self?.handleFailed() }
         engine.onStalled = { [weak self] in self?.handleStalled() }
         engine.onPlaying = { [weak self] in
             guard let self else { return }
             self.recovery.clearStrikes()
-            // Re-assert the playback speed on every resume: `player.play()` resets `AVPlayer.rate`
-            // to 1.0, so a long-form item would drop to 1.0x after any pause or interruption.
-            // Music has no custom rate.
-            switch self.playbackType {
-            case .audiobook:      self.engine.player.rate = self.audiobookSpeed
-            case .podcastEpisode: self.engine.player.rate = self.podcastSpeed
-            case .track:          break
-            }
         }
         // A successful (re)load — clear the recovery budget so a later idle-drop can
         // recover afresh. A genuinely-unplayable track never reaches readyToPlay, so its budget
@@ -282,7 +276,7 @@ final class PlaybackController {
         // saves long-form progress so the position is persisted immediately.
         engine.onPlaybackStateChanged = { [weak self] in
             guard let self else { return }
-            if !self.engine.isPlaying {
+            if !self.engine.snapshot.isPlaying {
                 self.longFormSession?.saveProgress()
             }
         }

@@ -68,6 +68,21 @@ extension PlaybackController {
 
     // MARK: - Speed control (§4.3)
 
+    /// The speed the engine should run what is loaded at: the saved speed of its kind (music has none).
+    var wantedSpeed: Float {
+        switch playbackType {
+        case .audiobook:      return audiobookSpeed
+        case .podcastEpisode: return podcastSpeed
+        case .track:          return 1
+        }
+    }
+
+    /// Tell the engine the wanted speed after a change of the saved one. The engine applies it when it runs the
+    /// player: now if it is playing or buffering, at its next play if not (ADR 0003). A load carries it itself.
+    func applyWantedSpeed() {
+        if engine.speed != wantedSpeed { engine.setSpeed(wantedSpeed) }
+    }
+
     /// Set the playback rate for the current long-form type and persist in UserDefaults.
     /// Applies immediately when the engine is playing or buffering.
     func setLongFormSpeed(_ rate: Float) {
@@ -80,10 +95,6 @@ extension PlaybackController {
             UserDefaults.standard.set(rate, forKey: "kima.speed.podcast")
         case .track:
             return
-        }
-        // Apply immediately if the engine is running (rate > 0 starts/continues play).
-        if engine.isPlaying || engine.status == .buffering {
-            engine.player.rate = rate
         }
         // The speed is one of the lock screen's inputs (LockScreenFeed): CarPlay's rate button and the lock screen
         // reflect a speed change from the phone or from CarPlay without a push from here.
@@ -117,7 +128,8 @@ extension PlaybackController {
                 movePlayhead(to: target.fileTime)
             } else {
                 // Cross-file seek — reload the new file at its time.
-                let shouldAutoplay = engine.isPlaying || engine.status == .buffering
+                let engineNow = engine.snapshot
+                let shouldAutoplay = engineNow.isPlaying || engineNow.status == .buffering
                 loadBookFile(target.file, of: session, autoplay: shouldAutoplay, seekTo: { target.fileTime })
             }
         case .podcastEpisode:

@@ -7,7 +7,7 @@ final class VibeCancellationTests: XCTestCase {
     override func tearDown() { StubURLProtocol.reset() }
 
     private func controller() -> PlaybackController {
-        PlaybackController(server: KimaServer(baseURL: URL(string: "http://test.local")!))
+        PlaybackController(server: KimaServer(baseURL: URL(string: "http://test.local")!), engine: PlaybackEngine())
     }
 
     // MARK: replace question

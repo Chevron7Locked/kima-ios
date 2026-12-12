@@ -5,7 +5,7 @@ import XCTest
 @MainActor
 final class AudiobookLoadedTests: XCTestCase {
     private func makeController() -> PlaybackController {
-        PlaybackController(server: KimaServer(baseURL: URL(string: "https://stub.test")!))
+        PlaybackController(server: KimaServer(baseURL: URL(string: "https://stub.test")!), engine: PlaybackEngine())
     }
 
     func testNothingLoaded() {

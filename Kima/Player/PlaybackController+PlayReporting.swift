@@ -23,7 +23,7 @@ extension PlaybackController {
             meterTrackId = trackId
             playMeter.reset(durationSeconds: duration > 0 ? duration : nil)
         }
-        if engine.duration > 0 { playMeter.setDuration(engine.duration) }
+        if engine.snapshot.duration > 0 { playMeter.setDuration(engine.snapshot.duration) }
         reportIfNeeded(meter: playMeter, trackId: trackId)
     }
 
@@ -36,7 +36,7 @@ extension PlaybackController {
     }
 
     private var playMeterTicking: Bool {
-        engine.isPlaying && !playbackType.isLongForm && meterTrackId != nil
+        engine.snapshot.isPlaying && !playbackType.isLongForm && meterTrackId != nil
     }
 
     private func reportIfNeeded(meter: ListenMeter, trackId: String) {

@@ -95,8 +95,7 @@ final class LongFormSessionTests: LongFormSessionTestCase {
             c.audiobookSpeed = 1.5
             c.podcastSpeed = 1.25
             try await start(entry, on: c)
-            c.engine.onPlaying?()
-            XCTAssertEqual(c.engine.player.rate, expected[entry], "\(entry)")
+            await waitUntil(message: "the load carries the speed: \(entry)") { c.engine.speed == expected[entry] }
         }
     }
 
@@ -215,7 +214,7 @@ final class LongFormSessionTests: LongFormSessionTestCase {
         try await start(.sample, on: c)
         let epoch = c.engine.loadEpoch
         c.loadCurrentItem(from: .at(10), autoplay: true)
-        await waitUntil(message: "the rebuild loaded") { c.engine.loadEpoch > epoch && !c.engine.isLoadPending }
+        await waitUntil(message: "the rebuild loaded") { c.engine.snapshot.loadEpoch > epoch && !c.engine.snapshot.isLoadPending }
         XCTAssertEqual(loadedPath(c), "/api/podcasts/preview/100/snippet")
     }
 

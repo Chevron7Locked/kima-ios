@@ -5,7 +5,7 @@ import XCTest
 final class QueueEditingTests: XCTestCase {
 
     private func controller() -> PlaybackController {
-        PlaybackController(server: KimaServer(baseURL: URL(string: "http://test.local")!))
+        PlaybackController(server: KimaServer(baseURL: URL(string: "http://test.local")!), engine: PlaybackEngine())
     }
 
     private func shuffled() throws -> PlaybackController {

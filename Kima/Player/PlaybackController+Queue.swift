@@ -24,7 +24,7 @@ extension PlaybackController {
 
         switch order.advance(.previous) {
         case .go:
-            loadCurrentTrackAndPublish(autoplay: engine.isPlaying)  // currentIndex changed
+            loadCurrentTrackAndPublish(autoplay: engine.snapshot.isPlaying)  // currentIndex changed
         case .again, .stop:
             // At the beginning — restart current.
             restartCurrent()
@@ -144,7 +144,7 @@ extension PlaybackController {
     /// Play the current track again from the start, playing if paused.
     func restartCurrent() {
         movePlayhead(to: 0)
-        if !engine.isPlaying { engine.play() }
+        if !engine.snapshot.isPlaying { engine.play() }
     }
 
     /// The queue index natural end would play next, with no side effects: the stream advance prefetch warms

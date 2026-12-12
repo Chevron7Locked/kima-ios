@@ -9,7 +9,7 @@ final class PlaybackSyncCoordinatorTests: XCTestCase {
     override func tearDown() { StubURLProtocol.reset() }
 
     private func controller(queued ids: [String]) throws -> PlaybackController {
-        let c = PlaybackController(server: KimaServer(baseURL: URL(string: "https://stub.test")!))
+        let c = PlaybackController(server: KimaServer(baseURL: URL(string: "https://stub.test")!), engine: PlaybackEngine())
         c.seedQueue(try ids.map(Track.fixture))
         return c
     }

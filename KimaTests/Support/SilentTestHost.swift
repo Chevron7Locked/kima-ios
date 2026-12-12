@@ -14,7 +14,7 @@ extension PlaybackController {
     /// attached (per PlaybackEngineTests' activateSession stub — no audio side effects).
     /// `orderSeed` seeds the shuffle, so a test's shuffled order has one exact answer (nil: the system's generator).
     static func silent(orderSeed: UInt64? = nil) -> PlaybackController {
-        let c = PlaybackController(server: KimaServer(baseURL: URL(string: "http://test.local")!),
+        let c = PlaybackController(server: KimaServer(baseURL: URL(string: "http://test.local")!), engine: PlaybackEngine(),
                                    orderGenerator: SeededGenerator.forOrder(seed: orderSeed))
         c.engine.detachHostObservers()
         return c

@@ -19,12 +19,12 @@ extension PlaybackController {
 
     // MARK: - Forwarding computed properties
 
-    /// Mirrors `engine.isPlaying`. SwiftUI observation tracks through to the engine.
-    var isPlaying: Bool        { engine.isPlaying }
-    var engineStatus: EngineStatus { engine.status }
-    var audioError: String?    { engine.audioError }
+    /// Mirror the engine's snapshot. SwiftUI observation tracks through it to the engine's observed state.
+    var isPlaying: Bool        { engine.snapshot.isPlaying }
+    var engineStatus: EngineStatus { engine.snapshot.status }
+    var audioError: String?    { engine.snapshot.audioError }
     /// Play was asked for and no audio has come yet (loading or buffering); a tap now pauses.
-    var isWaitingForAudio: Bool { engine.isWaitingForAudio }
+    var isWaitingForAudio: Bool { engine.snapshot.isWaitingForAudio }
 
     /// Current playback position in display units.
     /// Music / podcasts: engine time (file-relative seconds).
@@ -48,7 +48,8 @@ extension PlaybackController {
         case .podcastEpisode(_, let episode, _):
             return episode.duration
         case .track:
-            return engine.duration > 0 ? engine.duration : (currentTrack?.duration ?? 0)
+            let loaded = engine.snapshot.duration
+            return loaded > 0 ? loaded : (currentTrack?.duration ?? 0)
         }
     }
 

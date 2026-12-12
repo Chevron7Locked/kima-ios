@@ -35,7 +35,7 @@ final class PlaybackEngine {
     var onEnded: (() -> Void)?
 
     /// Set by `PlaybackController` to handle terminal item failures.
-    var onFailed: ((Error?) -> Void)?
+    var onFailed: (() -> Void)?
 
     /// Set by `PlaybackController`: the stall watchdog gave up on the current item (see +Stall).
     var onStalled: (() -> Void)?
@@ -85,14 +85,6 @@ final class PlaybackEngine {
         cancelStallWatchdog()
         return loadEpoch
     }
-
-    /// True when `claim` is still the active play-intent (no newer claim and no
-    /// teardown since it was minted). Checked after the async hop; the check→load
-    /// stretch is sync on the MainActor, so nothing can interleave a claim there.
-    func isCurrentLoad(_ claim: Int) -> Bool { loadEpoch == claim }
-
-    /// A load was claimed and hasn't landed: the player still holds the previous item.
-    var isLoadPending: Bool { loadEpoch != landedEpoch }
 
     /// Saved position applied at `.readyToPlay` before `play()`: the resume. A skip before ready replaces
     /// it; after ready, whichever seek lands next (the resume's own or a skip) finishes it and clears it,
@@ -191,8 +183,8 @@ final class PlaybackEngine {
 
     /// Replace the current item and stage or begin playback. `url` is the authenticated stream URL. `autoplay`
     /// calls `play()` after any pending seek lands. `seekTo` (seconds, ignored when <= 0) is applied at
-    /// `.readyToPlay` before play to prevent a flash of position 0.
-    func load(url: URL, autoplay: Bool, seekTo: Double? = nil) {
+    /// `.readyToPlay` before play to prevent a flash of position 0. `speed` is the wanted rate (see `setSpeed`); omitting it resets the rate to 1.
+    func load(url: URL, autoplay: Bool, seekTo: Double? = nil, speed: Float = 1) {
         let myGen = retireItem()
         loadEpoch += 1  // a landed load retires every in-flight play-intent claim
         landedEpoch = loadEpoch
@@ -214,6 +206,7 @@ final class PlaybackEngine {
         // left at rate 1.0 would play the new item from 0 the moment it's ready, before the resume-seek lands (an
         // audible flash of the start). Pausing here is inert under `.loading`.
         player.pause()
+        player.defaultRate = speed
 
         isPlaying = false
         currentTime = 0

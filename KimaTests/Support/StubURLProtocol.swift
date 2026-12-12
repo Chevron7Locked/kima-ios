@@ -47,19 +47,31 @@ final class StubURLProtocol: URLProtocol {
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
-        let sent = Self.body(of: request)
-        Self.recordLock.withLock {
-            Self.record.requests.append(request)
-            Self.record.bodies.append(sent)
-        }
-        let (status, body) = Self.handler?(request) ?? (404, Data())
-        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1",
-                                       headerFields: ["Content-Type": "application/json"])!
-        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: body)
-        client?.urlProtocolDidFinishLoading(self)
+        Self.recordRequest(request)
+        Self.reply(to: self)
     }
     override func stopLoading() {}
+
+    /// Writes `request` (and its body) to the record, before any handler runs.
+    static func recordRequest(_ request: URLRequest) {
+        let sent = body(of: request)
+        recordLock.withLock {
+            record.requests.append(request)
+            record.bodies.append(sent)
+        }
+    }
+
+    /// Answers `proto`'s request from `handler` (404 when none is set). Another transport that answers like this
+    /// one (`HeldURLProtocol`) calls it, so the response is built in one place.
+    static func reply(to proto: URLProtocol) {
+        let request = proto.request
+        let (status, body) = handler?(request) ?? (404, Data())
+        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1",
+                                       headerFields: ["Content-Type": "application/json"])!
+        proto.client?.urlProtocol(proto, didReceive: response, cacheStoragePolicy: .notAllowed)
+        proto.client?.urlProtocol(proto, didLoad: body)
+        proto.client?.urlProtocolDidFinishLoading(proto)
+    }
 
     /// URLSession hands a protocol its upload body as a stream.
     private static func body(of request: URLRequest) -> Data {

@@ -208,7 +208,7 @@ final class PodcastDetailViewModelTests: StubHostTestCase {
         let toast = ToastCenter()
         await vm.refresh(client: client, toast: toast)
         XCTAssertEqual(vm.subscribedPodcast?.id, "k1", "the page stays on its content")
-        XCTAssertEqual(toast.current?.message, "couldn't refresh podcast")
+        XCTAssertEqual(toast.current?.message, "couldn't refresh this podcast")
         XCTAssertEqual(toast.current?.style, .error)
     }
 
@@ -269,7 +269,7 @@ final class PodcastDetailViewModelTests: StubHostTestCase {
         XCTAssertTrue(refreshed)
         XCTAssertEqual(vm.allEpisodes.map(\.id), ["e1"], "the lists are seeded only after both fetches land")
         XCTAssertEqual(vm.subscribedPodcast?.id, "k1")
-        XCTAssertEqual(toast.current?.message, "couldn't refresh podcast")
+        XCTAssertEqual(toast.current?.message, "couldn't refresh this podcast")
         XCTAssertEqual(toast.current?.style, .error)
     }
 

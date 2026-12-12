@@ -63,7 +63,8 @@ final class PodcastDetailViewModel {
         #endif
             return nil
         }()
-        page = PageLoad(noun: "podcast",
+        // The noun is web's: "couldn't refresh this podcast" (features/podcast/hooks/usePodcastActions.ts:111).
+        page = PageLoad(noun: "this podcast",
                         failureMessage: { _ in "couldn't load podcast. check your connection." },
                         loaded: seeded.map { .subscribed($0) })
         if let seeded { seed(from: seeded) }
@@ -76,21 +77,45 @@ final class PodcastDetailViewModel {
     /// Try subscribed first (GET /podcasts/:id). Falls back to preview on any error.
     /// If the preview reports `isSubscribed`, transparently redirects to the subscribed view.
     func load(client: KimaAPIClient) async {
-        var loadedSubscribed = false
+        // What the fetch steps found, for the landing below. Local to this call, so a superseded load's answer
+        // cannot reach a newer load's; the steps return values and write no page state (see `PageLoad`).
+        var landed: Landing?
         let outcome = await page.load({ [self] in
             let podcast = try await client.getPodcast(id: id)
-            seed(from: podcast)
-            fetchSimilar(podcastId: id, client: client)
-            loadedSubscribed = true
+            landed = .subscribed(podcast, id: id)
             return .subscribed(podcast)
         }, fallbacks: [{ [self] _ in { [self] in
             // A preview that redirects to the followed show lands subscribed, like a direct load.
-            let content = try await previewContent(itunesId: id, client: client)
-            if case .subscribed = content { loadedSubscribed = true }
+            let (content, step) = try await previewContent(itunesId: id, client: client)
+            landed = step
             return content
         } }])
-        // A subscribed page, direct or by redirect, pages the oldest-first list; a preview does not.
-        if outcome == .loaded, loadedSubscribed { await sortChanged(client: client) }
+        // Only the load that lands seeds the lists and starts the similar shows; a superseded one answers
+        // `.superseded` and a failed one `.failed`. A subscribed page, direct or by redirect, then pages the
+        // oldest-first list; a preview does not.
+        guard outcome == .loaded, let landed else { return }
+        switch landed {
+        case .subscribed(let podcast, let podcastId):
+            land(podcast, id: podcastId, client: client)
+            await sortChanged(client: client)
+        case .preview(let similarFor):
+            if let similarFor { fetchPreviewSimilar(itunesId: similarFor, client: client) }
+        }
+    }
+
+    /// What a load's fetch found, to write once the load lands: a subscribed show under its Kima id, or a preview
+    /// (with the iTunes id whose similar shows to fetch; nil for a preview shown because its redirect failed).
+    private enum Landing {
+        case subscribed(Podcast, id: String)
+        case preview(similarFor: String?)
+    }
+
+    /// The write half of a subscribed load, run right after the page shows it (no suspension in between, so the
+    /// view never draws the page without its lists): the paging id, the seeded lists and the similar shows.
+    private func land(_ podcast: Podcast, id: String, client: KimaAPIClient) {
+        activeId = id
+        seed(from: podcast)
+        fetchSimilar(podcastId: id, client: client)
     }
 
     /// First load, or a retry after an error. A re-appearing screen keeps what it shows.
@@ -175,23 +200,21 @@ final class PodcastDetailViewModel {
     }
 
     /// The preview step: a show already followed under a Kima id redirects to its subscribed detail (a failed
-    /// redirect shows the preview with the subscribe button). A failed preview fetch fails the page.
-    private func previewContent(itunesId: String, client: KimaAPIClient) async throws -> PodcastDetailContent {
+    /// redirect shows the preview with the subscribe button). A failed preview fetch fails the page. Returns the
+    /// content and what to write once it lands; it writes no page state.
+    private func previewContent(itunesId: String, client: KimaAPIClient) async throws
+        -> (PodcastDetailContent, Landing) {
         let preview = try await client.getPodcastPreview(itunesId: itunesId)
         guard preview.isSubscribed, let pid = preview.subscribedPodcastId else {
-            fetchPreviewSimilar(itunesId: itunesId, client: client)
-            return .preview(preview)
+            return (.preview(preview), .preview(similarFor: itunesId))
         }
         // Transparent redirect: podcast was already subscribed under a Kima ID.
         do {
             let podcast = try await client.getPodcast(id: pid)
-            activeId = pid
-            seed(from: podcast)
-            fetchSimilar(podcastId: pid, client: client)
-            return .subscribed(podcast)
+            return (.subscribed(podcast), .subscribed(podcast, id: pid))
         } catch {
             // Redirect failed; show preview with subscribe CTA.
-            return .preview(preview)
+            return (.preview(preview), .preview(similarFor: nil))
         }
     }
 
@@ -214,17 +237,21 @@ final class PodcastDetailViewModel {
     /// GET /api/podcasts/:id/refresh (the server checks the feed for new episodes), then re-fetches detail and
     /// re-seeds the paging accumulators. `seed` resets allEpisodes, episodeTotal, reachedEnd and the oldest-first
     /// pages together, so accumulated pages are REPLACED — never appended to a stale list. A failed refresh keeps
-    /// the page as it is and toasts "couldn't refresh podcast". Preview mode is a no-op.
+    /// the page as it is and toasts "couldn't refresh this podcast" (web's copy). Preview mode is a no-op. The lists
+    /// are replaced only by the refresh that lands: a load or refresh that superseded this one keeps its own.
     func refresh(client: KimaAPIClient, toast: ToastCenter) async {
         guard subscribedPodcast != nil else { return }
         let podcastId = activeId
-        let outcome = await page.load({ [self] in
+        var refreshed: Podcast?
+        let outcome = await page.load({
             _ = try await client.refreshPodcast(id: podcastId)
             let updated = try await client.getPodcast(id: podcastId)
-            seed(from: updated)
+            refreshed = updated
             return .subscribed(updated)
         }, toast: toast)
-        if outcome == .loaded { await sortChanged(client: client) }
+        guard outcome == .loaded, let refreshed else { return }
+        seed(from: refreshed)
+        await sortChanged(client: client)
     }
 
     // MARK: - Unsubscribe

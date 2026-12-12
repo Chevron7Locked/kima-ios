@@ -40,16 +40,27 @@ final class RadioViewModel {
     }
 
     /// Fetches mood stations, genres and decades together. Lists already shown stay up until the new ones
-    /// arrive, and stay if the fetch fails. Returns false when any fetch failed.
+    /// arrive, and stay if the fetch fails.
     @discardableResult
-    func refresh(using client: KimaAPIClient) async -> Bool {
+    func refresh(using client: KimaAPIClient) async -> RefreshResult {
         loadStarted = true
         previewGeneration += 1   // the tiles ask again, so they follow the library
         async let m = loadMoods(using: client)
         async let g = loadGenres(using: client)
         async let d = loadDecades(using: client)
         let (moodsOK, genresOK, decadesOK) = await (m, g, d)
-        return moodsOK && genresOK && decadesOK
+        if moodsOK && genresOK && decadesOK { return .loaded }
+        // A cancelled pull fails its fetches too, and nothing failed: only the screen's report cares.
+        return Task.isCancelled ? .cancelled : .failed
+    }
+
+    /// How a `refresh` ended. The screen toasts a failure only: a cancellation is not one (as in `PageLoad`).
+    enum RefreshResult: Equatable {
+        case loaded
+        /// A fetch failed and the task was not cancelled.
+        case failed
+        /// The task was cancelled, so its fetches failed with it.
+        case cancelled
     }
 
     func retryMoods(using client: KimaAPIClient) async {

@@ -152,7 +152,7 @@ struct RadioView: View {
         .kimaMiniPlayerClearance()
         // New genres and decades from an import show up without relaunching the app.
         .refreshable {
-            if await !env.radioViewModel.refresh(using: env.client) {
+            if await env.radioViewModel.refresh(using: env.client) == .failed {
                 toastCenter.show("couldn't refresh radio stations", style: .error)
             }
         }

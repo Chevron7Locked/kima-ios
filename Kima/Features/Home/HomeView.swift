@@ -113,9 +113,9 @@ struct HomeView: View {
             await vm.loadAll(using: env.client, isRefresh: vm.hasLoadedOnce && !vm.isServerUnreachable)
         }
         // A finished scan or enrichment step: refresh the rails in place (recently added etc.).
-        .onChange(of: env.events.libraryTick) { _, _ in
+        .reloadsOnTick(env.events.libraryTick) {
             guard vm.hasLoadedOnce else { return }
-            Task { await vm.loadAll(using: env.client, isRefresh: true) }
+            await vm.loadAll(using: env.client, isRefresh: true)
         }
         // The what's-new panel cleared the saved mood mix (rebuild/remove) — drop its card
         // from the rail. Posted by MoodMixChoiceView (WhatsNewComponents.swift).

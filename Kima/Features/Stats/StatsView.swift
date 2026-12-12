@@ -18,12 +18,13 @@ struct StatsView: View {
 
     var body: some View {
         Group {
-            if vm.data == nil && !vm.failed {
+            switch vm.phase {
+            case .loading:
                 KimaLoadingState(onRetry: vm.retry)
                     .frame(maxWidth: .infinity)
-            } else if vm.data == nil {
-                KimaErrorState(message: "couldn't load stats", onRetry: vm.retry)
-            } else {
+            case .failed(let message):
+                KimaErrorState(message: message, onRetry: vm.retry)
+            case .loaded:
                 content
             }
         }

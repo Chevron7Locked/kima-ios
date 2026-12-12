@@ -11,51 +11,16 @@ private let activeStatuses: Set<String> = [
 struct ImportsSection: View {
     @Environment(AppEnvironment.self) private var env
 
-    @State private var isLoading = false
     @State private var cancellingIds: Set<String> = []
 
     var body: some View {
-        ZStack {
-            if isLoading && imports.isEmpty {
-                loadingState
-            } else if env.activity.importsFailed && imports.isEmpty {
-                KimaErrorState(message: "couldn't load imports") { Task { await fetchImports() } }
-            } else if imports.isEmpty {
-                emptyState
-            } else {
-                importList
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // Runs on appear and on every import SSE tick; a newer tick cancels the older fetch.
-        .task(id: env.events.importTick) { await fetchImports() }
-    }
-
-    // MARK: - Fetch
-
-    /// Kept on `env.activity` so the list survives the sheet closing.
-    private var imports: [ImportJob] {
-        get { env.activity.imports }
-        nonmutating set { env.activity.imports = newValue }
-    }
-
-    private func fetchImports() async {
-        if imports.isEmpty { isLoading = true }
-        defer { isLoading = false }
-        do {
-            imports = try await env.client.getUserImports()
-            env.activity.importsFailed = false
-        } catch {
-            guard !Task.isCancelled else { return }
-            env.activity.importsFailed = true
-        }
+        ActivityPhaseList(page: env.activity.importsPage, tick: env.events.importTick,
+                          loadingText: "loading imports…",
+                          load: { await env.activity.loadImports(client: env.client) },
+                          empty: { emptyState }, rows: { importList($0) })
     }
 
     // MARK: - States
-
-    private var loadingState: some View {
-        KimaLoadingState(text: "loading imports…") { Task { await fetchImports() } }
-    }
 
     private var emptyState: some View {
         KimaEmptyState(icon: "list.bullet", title: "no imports yet", message: "imported playlists show up here")
@@ -63,7 +28,7 @@ struct ImportsSection: View {
 
     // MARK: - List
 
-    private var importList: some View {
+    private func importList(_ imports: [ImportJob]) -> some View {
         let active = imports.filter { activeStatuses.contains($0.status) }
         let past   = imports.filter { !activeStatuses.contains($0.status) }
         return ScrollView {
@@ -120,8 +85,7 @@ struct ImportsSection: View {
         guard !cancellingIds.contains(id) else { return }
         cancellingIds.insert(id)
         defer { cancellingIds.remove(id) }
-        _ = try? await env.client.cancelImport(id: id)
-        await fetchImports()
+        await env.activity.cancelImport(id: id, client: env.client)
     }
 }
 

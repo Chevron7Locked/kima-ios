@@ -8,7 +8,6 @@ struct HistorySection: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(ToastCenter.self) private var toast
 
-    @State private var isLoading = false
     @State private var retryingIds: Set<String> = []
 
     var body: some View {
@@ -17,47 +16,13 @@ struct HistorySection: View {
     }
 
     private var content: some View {
-        ZStack {
-            if isLoading && history.isEmpty {
-                loadingState
-            } else if env.activity.historyFailed && history.isEmpty {
-                KimaErrorState(message: "couldn't load download history") { Task { await fetchHistory() } }
-            } else if history.isEmpty {
-                emptyState
-            } else {
-                historyList
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // Runs on appear and on every download SSE tick; a newer tick cancels the older fetch.
-        .task(id: env.events.downloadTick) { await fetchHistory() }
-    }
-
-    // MARK: - Fetch
-
-    /// Kept on `env.activity` so the list survives the sheet closing.
-    private var history: [DownloadHistoryItem] {
-        get { env.activity.history }
-        nonmutating set { env.activity.history = newValue }
-    }
-
-    private func fetchHistory() async {
-        if history.isEmpty { isLoading = true }
-        defer { isLoading = false }
-        do {
-            history = try await env.client.getDownloadHistory()
-            env.activity.historyFailed = false
-        } catch {
-            guard !Task.isCancelled else { return }
-            env.activity.historyFailed = true
-        }
+        ActivityPhaseList(page: env.activity.historyPage, tick: env.events.downloadTick,
+                          loadingText: "loading history…",
+                          load: { await env.activity.loadHistory(client: env.client) },
+                          empty: { emptyState }, rows: { historyList($0) })
     }
 
     // MARK: - States
-
-    private var loadingState: some View {
-        KimaLoadingState(text: "loading history…") { Task { await fetchHistory() } }
-    }
 
     private var emptyState: some View {
         KimaEmptyState(icon: "clock", title: "no download history", message: "completed downloads show up here")
@@ -65,7 +30,7 @@ struct HistorySection: View {
 
     // MARK: - List
 
-    private var historyList: some View {
+    private func historyList(_ history: [DownloadHistoryItem]) -> some View {
         let failed    = history.filter { $0.status == "failed" || $0.status == "exhausted" }
         let completed = history.filter { $0.status == "completed" }
         return VStack(spacing: 0) {
@@ -151,23 +116,11 @@ struct HistorySection: View {
     // MARK: - Actions
 
     private func clearItem(id: String) async {
-        guard let idx = history.firstIndex(where: { $0.id == id }) else { return }
-        let removed = history.remove(at: idx)
-        let ok = (try? await env.client.clearDownloadHistoryItem(id: id)) ?? false
-        if !ok {
-            history.insert(removed, at: min(idx, history.count))
-            toast.show("couldn't remove it. try again.", style: .error)
-        }
+        await env.activity.clearHistoryItem(id: id, client: env.client, toast: toast)
     }
 
     private func clearAll() async {
-        let previous = history
-        history = []
-        let ok = (try? await env.client.clearAllDownloadHistory()) ?? false
-        if !ok {
-            history = previous
-            toast.show("couldn't clear history. try again.", style: .error)
-        }
+        await env.activity.clearAllHistory(client: env.client, toast: toast)
     }
 
     private func retry(id: String) async {

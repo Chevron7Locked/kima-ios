@@ -12,7 +12,7 @@ import Observation
 ///   not apply. A step that throws moves on to the next fallback; when none is left the last error is the failure.
 ///   Fallbacks run for a load and a reload alike; a page that must not fall back on a reload passes none then.
 ///
-/// Observation: `phase` is the one observed property, so every write (a load, a failure, an `edit`) re-fires every
+/// Observation: `phase` is the one observed property, so every write (a load, a failure, an `edit`, a `show`) re-fires every
 /// reader of `phase` and of what a page derives from it (`value`). Those readers are the page's own view body and
 /// `KimaPhaseScreen`, which re-render with the page anyway; none sits on a hot path.
 @MainActor
@@ -58,6 +58,12 @@ final class PageLoad<Value: Sendable> {
         guard var current = value else { return }
         change(&current)
         phase = .loaded(current)
+    }
+
+    /// Shows `value` as the loaded content, whatever the phase was: a local write for a page whose own action
+    /// fetched the content (a retry's fresh list) or a fixture. A fetch the page runs goes through `load`.
+    func show(_ value: Value) {
+        phase = .loaded(value)
     }
 
     /// Loads or reloads. `toast` receives the "couldn't refresh" notice when a reload fails with content shown;

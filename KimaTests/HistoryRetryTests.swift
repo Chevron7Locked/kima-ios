@@ -22,8 +22,7 @@ final class HistoryRetryTests: XCTestCase {
         StubURLProtocol.handler = { req in
             req.url?.path.hasSuffix("/retry") == true ? (status, Data(body.utf8)) : (200, Data(history.utf8))
         }
-        let store = ActivityStore()
-        store.history = [try row("job-1")]
+        let store = ActivityStore(history: [try row("job-1")])
         let toast = ToastCenter()
         await store.retry(id: "job-1", client: .stubbed(), toast: toast)
         return (store, toast)

@@ -11,12 +11,12 @@ extension ActivityStore {
             let answer = try await client.retryDownload(id: id)
             if answer.started, let notice = answer.nothingFetched {
                 // Only "queued by another user" keeps the row: that download may still fail (web HistoryTab).
-                if notice != .alreadyQueued { history.removeAll { $0.id == id } }
+                if notice != .alreadyQueued { historyPage.edit { $0.removeAll { $0.id == id } } }
                 toast.show(notice.message, style: .info)
                 return
             }
             guard !answer.started else {
-                history.removeAll { $0.id == id }
+                historyPage.edit { $0.removeAll { $0.id == id } }
                 toast.show("download restarted", style: .success)
                 return
             }
@@ -28,7 +28,7 @@ extension ActivityStore {
         }
         toast.show(message, style: .error)
         if reply?.newJobId != nil, let fresh = try? await client.getDownloadHistory() {
-            history = fresh
+            historyPage.show(fresh)
         }
     }
 

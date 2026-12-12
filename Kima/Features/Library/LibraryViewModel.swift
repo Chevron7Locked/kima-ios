@@ -255,6 +255,13 @@ final class CollectionViewModel {
         kickLoad(using: client)
     }
 
+    /// Refetches the active tab and returns when it has settled: the reload a live-update tick runs. It goes through
+    /// `kickLoad`, so a tab switch or a search still cancels it.
+    func reloadActiveTab(using client: KimaAPIClient) async {
+        kickLoad(using: client)
+        await loadTask?.value
+    }
+
     // MARK: Shuffle library
 
     func shuffleLibrary(using client: KimaAPIClient, player: PlaybackController) async {

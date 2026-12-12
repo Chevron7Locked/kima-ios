@@ -3,17 +3,6 @@ import SwiftUI
 // MARK: - MoodType UI config (view-layer extensions)
 
 private extension MoodType {
-    /// Same names as the server's mix names ("Upbeat Mix", "Calm Mix").
-    var label: String {
-        switch self {
-        case .happy:      "upbeat"
-        case .party:      "energetic"
-        case .chill:      "calm"
-        case .sad:        "melancholic"
-        case .aggressive: "intense"
-        }
-    }
-
     /// Gradient stop colors sourced from `VibeMoodPalette` so each tile matches the
     /// Vibe Map and Filament accent exactly.
     var gradientColors: (Color, Color) {
@@ -53,9 +42,7 @@ struct MoodMixerView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @State private var presets: [MoodBucketPreset] = []
-    @State private var loadingPresets = true
-    @State private var generatingMood: MoodType? = nil
+    @State private var model = MoodMixerViewModel()
 
     var body: some View {
         VStack(spacing: 0) {
@@ -66,7 +53,7 @@ struct MoodMixerView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(KimaColor.base.ignoresSafeArea())
-        .task { await loadPresets() }
+        .task { await model.loadPresets(client: env.client, toast: toast) }
     }
 
     // MARK: - Header
@@ -95,7 +82,7 @@ struct MoodMixerView: View {
 
     @ViewBuilder
     private var sheetContent: some View {
-        if loadingPresets {
+        if model.isLoading {
             KimaLoadingState()
         } else {
             ScrollView {
@@ -115,7 +102,7 @@ struct MoodMixerView: View {
     /// While analysis is still running, say how many tracks are not sorted into moods yet
     /// (web shows the same count); otherwise the standing note.
     private var footerText: String {
-        let pending = presets.first?.pendingTracks ?? 0
+        let pending = model.pendingTracks
         return pending > 0
             ? "\(pending) tracks not analysed yet"
             : "moods are based on audio analysis of your library"
@@ -140,13 +127,13 @@ struct MoodMixerView: View {
 
     @ViewBuilder
     private func moodCell(mood: MoodType) -> some View {
-        let count = presets.first(where: { $0.id == mood.rawValue })?.trackCount ?? 0
+        let count = model.trackCount(for: mood)
         let isDisabled = count < minTracksPerMood
-        let isGenerating = generatingMood == mood
+        let isGenerating = model.generating == mood
         let (colorA, colorB) = mood.gradientColors
 
         Button {
-            guard generatingMood == nil, !isDisabled else { return }
+            guard model.generating == nil, !isDisabled else { return }
             Task { await generateMix(mood: mood) }
         } label: {
             // A dark tile lit by its mood colour from one corner, with a faint edge in the same colour; the
@@ -184,7 +171,7 @@ struct MoodMixerView: View {
             )
         }
         .buttonStyle(.plain)
-        .disabled(generatingMood != nil || isDisabled)
+        .disabled(model.generating != nil || isDisabled)
         .opacity(isDisabled ? 0.38 : 1)
         .scaleEffect(isGenerating && !reduceMotion ? 0.95 : 1)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.12), value: isGenerating)
@@ -193,39 +180,9 @@ struct MoodMixerView: View {
 
     // MARK: - Async actions
 
-    private func loadPresets() async {
-        loadingPresets = true
-        defer { loadingPresets = false }
-        do {
-            presets = try await env.client.getMoodBucketPresets()
-        } catch {
-            toast.show("couldn't load moods", style: .error)
-        }
-    }
-
     private func generateMix(mood: MoodType) async {
-        generatingMood = mood
-        defer { generatingMood = nil }
-        do {
-            let mix = try await env.client.getMoodBucketMix(mood: mood)
-            let tracks = (mix.tracks ?? []).map { $0.asTrack() }
-            guard !tracks.isEmpty else {
-                toast.show("not enough tracks for this mood", style: .error)
-                return
-            }
-
-            player.play(tracks: tracks, startAt: 0)
-
-            // Save what is playing as the user's mood mix. Best-effort: playback already runs.
-            try? await env.client.saveMoodBucketMix(mood: mood, trackIds: tracks.map(\.id))
-
-            toast.show("playing \(mood.label) mix (\(tracks.count) \(tracks.count == 1 ? "track" : "tracks"))", style: .success)
-            await onMixesReload()
-            dismiss()
-        } catch {
-            let msg = (error as? LocalizedError)?.errorDescription
-                ?? error.localizedDescription
-            toast.show(msg, style: .error)
-        }
+        let closes = await model.generateMix(mood, client: env.client, player: player, toast: toast,
+                                             onMixesReload: onMixesReload)
+        if closes { dismiss() }
     }
 }

@@ -76,8 +76,8 @@ final class C2ShareRenderTests: XCTestCase {
     /// After-only: the imports tab with one running import (its "N active" header), as no import runs on the server.
     func testRenderImportsActive() throws {
         let env = AppEnvironment(server: KimaServer(baseURL: URL(string: "https://kima.example.com")!))
-        env.activity.imports = try JSONDecoder().decode([ImportJob].self, from: Data(
-            #"[{"id":"j1","playlistName":"Late Night","status":"downloading","albumsTotal":12,"albumsCompleted":5,"error":null,"createdAt":"2026-10-09T20:00:00Z"},{"id":"j2","playlistName":"Morning Run","status":"completed","albumsTotal":4,"albumsCompleted":4,"error":null,"createdAt":"2026-10-01T20:00:00Z"}]"#.utf8))
+        env.activity.importsPage.show(try JSONDecoder().decode([ImportJob].self, from: Data(
+            #"[{"id":"j1","playlistName":"Late Night","status":"downloading","albumsTotal":12,"albumsCompleted":5,"error":null,"createdAt":"2026-10-09T20:00:00Z"},{"id":"j2","playlistName":"Morning Run","status":"completed","albumsTotal":4,"albumsCompleted":4,"error":null,"createdAt":"2026-10-01T20:00:00Z"}]"#.utf8)))
         try render("imports-active", ImportsSection().padding(.top, 60), env: env)
     }
 }

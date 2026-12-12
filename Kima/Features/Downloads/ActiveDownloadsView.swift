@@ -6,9 +6,6 @@ import SwiftUI
 
 struct ActiveDownloadsView: View {
     @State private var vm = ActiveDownloadsViewModel()
-    // Debounces the SSE-tick-driven refresh below — a burst of ticks would otherwise fire
-    // a concurrent initialLoad (getActiveDownloads + getFailedDownloads) per tick.
-    @State private var downloadTickTask: Task<Void, Never>?
 
     @Environment(AppEnvironment.self) private var env
     @Environment(ToastCenter.self) private var toast
@@ -25,21 +22,10 @@ struct ActiveDownloadsView: View {
             await vm.initialLoad(client: env.client)
             vm.startPolling(client: env.client)
         }
-        .onDisappear {
-            vm.stopPolling()
-            downloadTickTask?.cancel()
-        }
+        .onDisappear { vm.stopPolling() }
         .refreshable { await vm.initialLoad(client: env.client) }
-        // Debounced: cancels the prior pending refresh and waits 400ms, so a burst of ticks
-        // collapses into a single refresh instead of one per tick.
-        .onChange(of: env.events.downloadTick) { _, _ in
-            downloadTickTask?.cancel()
-            downloadTickTask = Task {
-                try? await Task.sleep(for: .milliseconds(400))
-                guard !Task.isCancelled else { return }
-                await vm.initialLoad(client: env.client)
-            }
-        }
+        // A burst of ticks is one refresh (the reload rule's debounce); leaving the screen drops a pending one.
+        .reloadsOnTick(env.events.downloadTick, stopsWhenHidden: true) { await vm.initialLoad(client: env.client) }
     }
 
     // MARK: - Backdrop

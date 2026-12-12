@@ -49,6 +49,23 @@ final class CollectionViewModelTests: XCTestCase {
         XCTAssertTrue(vm.albumsPhase.isLoaded)
     }
 
+    /// The reload a live-update tick runs: it returns once the active tab's page has landed, and the
+    /// shown results stay up while it runs.
+    func testReloadActiveTabReturnsWhenTheTabHasSettled() async throws {
+        defer { StubURLProtocol.reset() }
+        var served = 0
+        StubURLProtocol.handler = { _ in
+            served += 1
+            return (200, Data(#"{"albums":[{"id":"a\#(served)","title":"t"}],"total":1}"#.utf8))
+        }
+        let vm = CollectionViewModel()
+        vm.activeTab = .albums
+        await vm.reloadActiveTab(using: KimaAPIClient.stubbed())
+        XCTAssertEqual(vm.albumsPhase.loadedValue?.map(\.id), ["a1"])
+        await vm.reloadActiveTab(using: KimaAPIClient.stubbed())
+        XCTAssertEqual(vm.albumsPhase.loadedValue?.map(\.id), ["a2"])
+    }
+
     func testPhoneArtistOrderIgnoresLeadingThe() throws {
         let artists = try ["The Beatles", "Abba", "Cream"].enumerated().map { i, name in
             try JSONDecoder().decode(Artist.self, from: Data(#"{"id":"\#(i)","name":"\#(name)"}"#.utf8))

@@ -96,7 +96,7 @@ struct LibraryView: View {
         .task { vm.kickLoad(using: env.client) }
         .task { await summary.load(using: env.client) }
         // A finished scan or enrichment step: refetch the shown page in place.
-        .onChange(of: env.events.libraryTick) { _, _ in vm.refetchActiveTab(using: env.client) }
+        .reloadsOnTick(env.events.libraryTick) { await vm.reloadActiveTab(using: env.client) }
         #if DEBUG
         // Screenshot hooks: -kima-library-tab <artists|albums|tracks>, then -kima-library-search <text>.
         .task(id: "kima-library-hooks") {

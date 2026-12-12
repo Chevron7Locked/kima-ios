@@ -29,9 +29,7 @@ struct DiscoverView: View {
         .task { await vm.load(using: env.client) }
         .onDisappear { vm.stopPolling() }
         .refreshable { await vm.load(using: env.client) }
-        .onChange(of: env.events.discoverTick) { _, _ in
-            Task { await vm.load(using: env.client) }
-        }
+        .reloadsOnTick(env.events.discoverTick) { await vm.load(using: env.client) }
         .onChange(of: vm.stoppedWatchingBuild) { _, stopped in
             guard stopped else { return }
             toast.show("still building. pull down to check again.", style: .info)

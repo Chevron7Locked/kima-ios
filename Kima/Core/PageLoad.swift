@@ -12,6 +12,13 @@ import Observation
 ///   not apply. A step that throws moves on to the next fallback; when none is left the last error is the failure.
 ///   Fallbacks run for a load and a reload alike; a page that must not fall back on a reload passes none then.
 ///
+/// - The latest load wins. Each `load` takes a generation when it starts and only the latest may write `phase`
+///   or toast; an older load that lands (or fails) after a newer one began is dropped and answers `.superseded`,
+///   and a superseded load asks no further fallback. A fetch step must not write page state itself: the guard
+///   runs after the step returns, so a step's own side effects run for a superseded load too. `show` supersedes a
+///   load in flight (a local write is the newest truth, deliberately, even a retry's list); `edit` does not (it
+///   patches the content a read will replace anyway, as it always has).
+///
 /// Observation: `phase` is the one observed property, so every write (a load, a failure, an `edit`, a `show`) re-fires every
 /// reader of `phase` and of what a page derives from it (`value`). Those readers are the page's own view body and
 /// `KimaPhaseScreen`, which re-render with the page anyway; none sits on a hot path.
@@ -30,10 +37,18 @@ final class PageLoad<Value: Sendable> {
         case failed
         /// The task was cancelled mid-load: `phase` is untouched.
         case cancelled
+        /// A newer `load` (or a `show`) began before this one finished: its result was dropped and `phase` is
+        /// untouched. A case of its own, not `.cancelled`: a caller can tell "my task was cancelled" from "a newer
+        /// load answers for this page", and a superseded task is usually not cancelled at all (it is the one a view
+        /// is awaiting). When both hold, `.superseded` wins. A caller that must not read a dropped result as a
+        /// failure returns on it, as StatsViewModel does; one that acts on `.loaded` alone does nothing for it.
+        case superseded
     }
 
     private(set) var phase: LoadPhase<Value> = .loading
 
+    /// Bumped by every `load` and `show`; a load holding an older value has been superseded.
+    @ObservationIgnored private var generation = 0
     @ObservationIgnored private let noun: String
     @ObservationIgnored private let failureMessage: (Error) -> String
 
@@ -63,6 +78,7 @@ final class PageLoad<Value: Sendable> {
     /// Shows `value` as the loaded content, whatever the phase was: a local write for a page whose own action
     /// fetched the content (a retry's fresh list) or a fixture. A fetch the page runs goes through `load`.
     func show(_ value: Value) {
+        generation += 1
         phase = .loaded(value)
     }
 
@@ -70,27 +86,40 @@ final class PageLoad<Value: Sendable> {
     /// leave it nil when the caller reports the failure itself.
     @discardableResult
     func load(_ fetch: Fetch, fallbacks: [Fallback] = [], toast: ToastCenter? = nil) async -> Outcome {
+        generation += 1
+        let ticket = generation
         let hadContent = phase.isLoaded
         if !hadContent { phase = .loading }
 
+        // The two ways a step's answer reaches `phase`, for the first fetch and every fallback alike. Superseded is
+        // checked before cancelled: a view restart cancels the older load and starts the newer, and the older then
+        // answers `.superseded`.
+        func land(_ value: Value) -> Outcome {
+            guard ticket == generation else { return .superseded }
+            phase = .loaded(value)
+            return .loaded
+        }
+        func interrupted() -> Outcome? {
+            if ticket != generation { return .superseded }
+            return Task.isCancelled ? .cancelled : nil
+        }
+
         let firstError: Error
         do {
-            phase = .loaded(try await fetch())
-            return .loaded
+            return land(try await fetch())
         } catch {
             firstError = error
         }
-        if Task.isCancelled { return .cancelled }
+        if let stop = interrupted() { return stop }
 
         var lastError = firstError
         for fallback in fallbacks {
             guard let step = fallback(firstError) else { continue }
             do {
-                phase = .loaded(try await step())
-                return .loaded
+                return land(try await step())
             } catch {
                 lastError = error
-                if Task.isCancelled { return .cancelled }
+                if let stop = interrupted() { return stop }
             }
         }
 

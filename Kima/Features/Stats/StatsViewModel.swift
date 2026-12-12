@@ -60,7 +60,7 @@ final class StatsViewModel {
         switch outcome {
         case .loaded: failed = false
         case .keptStale, .failed: failed = true
-        case .cancelled: return
+        case .cancelled, .superseded: return
         }
         reloading = false
     }

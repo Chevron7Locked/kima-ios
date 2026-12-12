@@ -215,4 +215,61 @@ final class ActivityStoreLoadTests: StubHostTestCase {
         await store.cancelImport(id: "j1", client: client)
         XCTAssertEqual(paths, ["/api/spotify/import/j1/cancel", "/api/spotify/imports"])
     }
+
+    // MARK: - Overlapping loads
+
+    /// Numbers the reads as they reach the stub, so a test can make the first one wait.
+    private final class Reads: @unchecked Sendable {
+        private let lock = NSLock()
+        private var count = 0
+        var seen: Int { lock.withLock { count } }
+        func next() -> Int { lock.withLock { count += 1; return count } }
+    }
+
+    /// The first read to this test's host is held until `release` is signalled; every later read answers `later` at
+    /// once. Each read goes through a client of its own, so they run side by side. Only this host's requests are
+    /// numbered: a stray request from an earlier test's cancelled task must not shift which read is "first". The
+    /// hold has a 5 s ceiling only so a failed test cannot leave the stub's URLSession thread blocked.
+    private func holdFirstRead(_ reads: Reads, until release: DispatchSemaphore, first: Data, later: Data,
+                               skipping skipped: String? = nil) {
+        let ownHost = host.host
+        StubURLProtocol.handler = { req in
+            if let skipped, req.url?.path.hasSuffix(skipped) == true { return (200, Self.ok) }
+            guard req.url?.host == ownHost else { return (200, later) }
+            if reads.next() == 1 {
+                _ = release.wait(timeout: .now() + 5)
+                return (200, first)
+            }
+            return (200, later)
+        }
+    }
+
+    func testAFirstLoadThatLandsAfterATickReloadDoesNotReplaceTheNewerList() async {
+        let reads = Reads()
+        let release = DispatchSemaphore(value: 0)
+        holdFirstRead(reads, until: release, first: Self.historyJSON(["old"]), later: Self.historyJSON(["new"]))
+        let store = ActivityStore()
+        let first = Task { await store.loadHistory(client: client) }
+        await waitUntil(message: "the first read began") { reads.seen >= 1 }
+        await store.loadHistory(client: client)   // the tick's reload, started later, lands first
+        XCTAssertEqual(store.history.map(\.id), ["new"], "the later read did not land while the first was held")
+        release.signal()
+        await first.value
+        XCTAssertEqual(store.history.map(\.id), ["new"], "the first read replaced the newer list when it landed")
+    }
+
+    func testAnImportsReadThatLandsLateDoesNotReplaceTheCancelsFollowUp() async {
+        let reads = Reads()
+        let release = DispatchSemaphore(value: 0)
+        holdFirstRead(reads, until: release, first: Self.importJSON(["running"]), later: Self.importJSON(["cancelled"]),
+                      skipping: "/cancel")
+        let store = ActivityStore()
+        let tick = Task { await store.loadImports(client: client) }
+        await waitUntil(message: "the tick's read began") { reads.seen >= 1 }
+        await store.cancelImport(id: "j1", client: client)
+        XCTAssertEqual(store.imports.map(\.id), ["cancelled"], "the follow-up read did not land while the first was held")
+        release.signal()
+        await tick.value
+        XCTAssertEqual(store.imports.map(\.id), ["cancelled"], "the older read showed a job as running after it was cancelled")
+    }
 }

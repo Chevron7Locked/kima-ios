@@ -1,14 +1,6 @@
 import XCTest
 @testable import Kima
 
-private struct StepError: LocalizedError {
-    let name: String
-    var errorDescription: String? { name }
-}
-
-private func step(_ value: String) -> PageLoad<String>.Fetch { { value } }
-private func failing(_ name: String) -> PageLoad<String>.Fetch { { throw StepError(name: name) } }
-
 /// The page-load module with stub fetch steps: first source, fallback sources, stale content and the failure message.
 @MainActor
 final class PageLoadTests: XCTestCase {

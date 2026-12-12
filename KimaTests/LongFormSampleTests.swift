@@ -25,7 +25,7 @@ final class LongFormSampleTests: LongFormSessionTestCase {
         let c = try controller()
         try await start(.sample, on: c)
         pause(at: 600, c)
-        c.saveProgress()
+        c.longFormSession?.saveProgress()
         await waitUntil(absenceWindow, message: "a progress save went out", expectTimeout: true) { !progressRequests().isEmpty }
     }
 
@@ -33,7 +33,7 @@ final class LongFormSampleTests: LongFormSessionTestCase {
         let c = try controller(nextBody: Self.nextIsE2(progress: 0))
         try await start(.sample, on: c)
         c.handlePodcastEpisodeEnded(autoplay: false)
-        XCTAssertNil(c.finishedLongFormId)
+        XCTAssertNil(c.longFormSession?.finishedItemId)
         await waitUntil(absenceWindow, message: "a progress save went out", expectTimeout: true) { !progressRequests().isEmpty }
     }
 
@@ -61,10 +61,10 @@ final class LongFormSampleTests: LongFormSessionTestCase {
         let c = try controller()
         try await start(.sample, on: c)
         try await start(.episode, on: c)
-        XCTAssertEqual(c.longFormPolicy, .standard)
+        XCTAssertEqual(c.longFormSession?.policy, .standard)
         XCTAssertFalse(c.ownsSampleSession(of: "100"))
         pause(at: 600, c)
-        c.saveProgress()
+        c.longFormSession?.saveProgress()
         await waitUntil(message: "the episode's position was saved") { !progressRequests().isEmpty }
     }
 
@@ -73,7 +73,7 @@ final class LongFormSampleTests: LongFormSessionTestCase {
         try await start(.sample, on: c)
         try await start(.episode, on: c)
         c.handlePodcastEpisodeEnded(autoplay: false)
-        XCTAssertEqual(c.finishedLongFormId, "e1")
+        XCTAssertEqual(c.longFormSession?.finishedItemId, "e1")
         await waitUntil(message: "the next episode plays") { playingId(c) == "e2" }
         await waitUntil(message: "the finished save went out") {
             StubURLProtocol.bodies.contains { String(decoding: $0, as: UTF8.self).contains(#""isFinished":true"#) }
@@ -89,11 +89,12 @@ final class LongFormSampleTests: LongFormSessionTestCase {
     }
 
     func testARealEpisodeAfterASampleRunsTheProgressTimer() async throws {
+        let time = ManualClock()
         let c = try controller()
+        c.longFormSettings = .init(clock: time.clock, notifications: NotificationCenter())
         try await start(.sample, on: c)
         try await start(.episode, on: c)
-        XCTAssertNotNil(c.progressTimerTask)
-        XCTAssertNotNil(c.progressResignToken)
+        await waitUntil(message: "the timer is asleep") { time.sleepers(for: .seconds(15)) == 1 }
     }
 
     // MARK: The next episode continues the session
@@ -102,17 +103,17 @@ final class LongFormSampleTests: LongFormSessionTestCase {
         let c = try controller(nextBody: Self.nextIsE2(progress: 77))
         let client = KimaAPIClient.stubbed()
         try await start(.episode, on: c, client: client)
-        let timer = c.progressTimerTask
+        let session = c.longFormSession
         c.handlePodcastEpisodeEnded(autoplay: false)
         await waitUntil(message: "the next episode plays") { playingId(c) == "e2" }
-        XCTAssertEqual(c.lastSavedProgressTime, 77)
+        XCTAssertEqual(c.longFormSession?.lastSavedTime, 77)
         await waitUntil(message: "the load carries the start position") { c.engine.pendingSeek == 77 }
         XCTAssertEqual(c.longFormNowPlayingMeta?.title, "e2")
         XCTAssertEqual(c.longFormNowPlayingMeta?.artist, "show", "the show's name carries over")
-        XCTAssertEqual(c.finishedLongFormId, "e1", "the finished episode's mark is kept so its save is not undone")
-        XCTAssertTrue(c.longFormAPIClient === client)
-        XCTAssertEqual(c.longFormPolicy, .standard)
-        XCTAssertEqual(c.progressTimerTask, timer, "the timer is the session's, not restarted")
+        XCTAssertEqual(c.longFormSession?.finishedItemId, "e1", "the finished episode's mark is kept so its save is not undone")
+        XCTAssertTrue(c.longFormSession === session, "the session continues, with its client, policy and timer")
+        XCTAssertTrue(c.longFormSession?.client === client)
+        XCTAssertEqual(c.longFormSession?.policy, .standard)
         guard case .podcastEpisode(_, _, let queue) = c.playbackType else { return XCTFail("not an episode") }
         XCTAssertEqual(queue.map(\.id), ["e1", "e2"], "the list playback started from carries over")
     }

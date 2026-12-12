@@ -1,17 +1,30 @@
 import XCTest
 @testable import Kima
 
-/// At an episode's end the player asks the server what comes next, and falls back to its list only when that fails.
+/// At an episode's end the controller carries out what the session decides (ticket 50): play the server's next
+/// episode, fall back to the list, stop. The decision itself (the deadline, the epoch rule, the lookup's freshness) is
+/// LongFormSessionNextTests'; these prove the controller does what the intent says, and that a slow answer holds
+/// up nothing. Time is a manual clock and the slow answer a gate: nothing here waits out a real delay.
 @MainActor
 final class PodcastNextEpisodeTests: XCTestCase {
-    override func tearDown() { StubURLProtocol.reset() }
+    private let time = ManualClock()
+    private var gate: ServerGate?
 
-    private func settle() async throws { try await Task.sleep(for: .milliseconds(400)) }
+    override func tearDown() {
+        gate?.open()   // a handler still blocked on the gate would hold its connection thread
+        gate = nil
+        StubURLProtocol.reset()
+    }
 
-    /// Playing e2 from a newest-first list [e3, e2, e1]: the list's next row is the OLDER e1.
-    private func controller(next: (status: Int, body: String)) throws -> PlaybackController {
+    /// Playing e2 from a newest-first list [e3, e2, e1]: the list's next row is the OLDER e1. The server answers
+    /// "/next" with `next`, once `gate` (when given) lets it.
+    private func controller(next: (status: Int, body: String), gate: ServerGate? = nil) throws -> PlaybackController {
+        self.gate = gate
         StubURLProtocol.handler = { req in
-            if req.url?.path.hasSuffix("/episodes/e2/next") == true { return (next.status, Data(next.body.utf8)) }
+            if req.url?.path.hasSuffix("/episodes/e2/next") == true {
+                gate?.wait()
+                return (next.status, Data(next.body.utf8))
+            }
             return (200, Data("{}".utf8))
         }
         let c = PlaybackController.stubbed()
@@ -21,7 +34,8 @@ final class PodcastNextEpisodeTests: XCTestCase {
         // ticket mint share one session, so a slow /next holds the mint behind it — which is what
         // keeps that row still loading (its load claim alive) when a late answer lands.
         let client = KimaAPIClient.stubbed()
-        c.longFormAPIClient = client
+        c.longFormSettings = .init(clock: time.clock, notifications: NotificationCenter())
+        c.longFormSession = c.makeLongFormSession(client: client, policy: .standard)
         c.streamSource = StreamSource(server: c.server, client: client)
         c.engine.status = .paused
         return c
@@ -32,86 +46,85 @@ final class PodcastNextEpisodeTests: XCTestCase {
         return nil
     }
 
+    private static let nextIsE3 = NextAnswers.episode("e3")
+
     func testPlaysTheServersNextEpisode() async throws {
-        let c = try controller(next: (200, #"""
-        {"podcast":{"id":"p","title":"Show","coverUrl":null},
-         "episode":{"id":"e3","title":"Three","duration":900,"publishedAt":"2026-01-03T00:00:00Z","coverUrl":null,"progress":null}}
-        """#))
+        let c = try controller(next: (200, Self.nextIsE3))
         c.handlePodcastEpisodeEnded(autoplay: false)
-        try await settle()
-        XCTAssertEqual(playing(c), "e3")
+        await waitUntil(message: "the server's episode plays") { playing(c) == "e3" }
     }
 
     func testStopsAtTheEndOfTheShow() async throws {
         let c = try controller(next: (200, #"{"episode":null}"#))
         c.handlePodcastEpisodeEnded(autoplay: false)
-        try await settle()
-        XCTAssertEqual(playing(c), "e2")
+        await waitUntil(message: "the lookup was asked") {
+            StubURLProtocol.requests.contains { $0.url?.path.hasSuffix("/next") == true }
+        }
+        await c.longFormSession?.flushed()
+        await waitUntil(0.3, message: "something else started", expectTimeout: true) { playing(c) != "e2" }
     }
 
     func testFallsBackToTheListWhenTheServerFails() async throws {
         let c = try controller(next: (500, "{}"))
         c.handlePodcastEpisodeEnded(autoplay: false)
-        try await settle()
-        XCTAssertEqual(playing(c), "e1")
+        await waitUntil(message: "the list's next row plays") { playing(c) == "e1" }
     }
-
-    private static let nextIsE3 = #"""
-    {"podcast":{"id":"p","title":"Show","coverUrl":null},
-     "episode":{"id":"e3","title":"Three","duration":900,"publishedAt":"2026-01-03T00:00:00Z","coverUrl":null,"progress":null}}
-    """#
 
     func testDoesNotWaitForTheFinishedEpisodesSave() async throws {
         let c = try controller(next: (200, Self.nextIsE3))
-        c.enqueueProgressSave { try? await Task.sleep(for: .seconds(2)) }   // a save still on its way
+        let hold = AsyncGate()
+        c.longFormSession?.enqueue { await hold.wait() }   // a save still on its way
         c.handlePodcastEpisodeEnded(autoplay: false)
-        try await settle()
-        XCTAssertEqual(playing(c), "e3", "the next episode waited on the finished episode's save")
+        await waitUntil(message: "the next episode waited on the finished episode's save") { playing(c) == "e3" }
+        hold.open()
     }
 
-    func testASlowAnswerPlaysTheListsNextRow() async throws {
-        let c = try controller(next: (200, Self.nextIsE3))
-        StubURLProtocol.handler = { req in
-            if req.url?.path.hasSuffix("/episodes/e2/next") == true {
-                Thread.sleep(forTimeInterval: 0.6)
-                return (200, Data(Self.nextIsE3.utf8))
-            }
-            return (200, Data("{}".utf8))
-        }
-        c.podcastNextDeadline = .milliseconds(100)
+    func testASlowAnswerPlaysTheListsNextRowAndALateOneMovesOn() async throws {
+        let gate = ServerGate()
+        let c = try controller(next: (200, Self.nextIsE3), gate: gate)
         c.handlePodcastEpisodeEnded(autoplay: false)
-        try await settle()
-        XCTAssertEqual(playing(c), "e1", "a slow answer must not hold up the next episode")
-        try await Task.sleep(for: .milliseconds(500))   // the slow answer lands
-        XCTAssertEqual(playing(c), "e3", "an answer landing just after moves to the server's episode")
-    }
-
-    func testAnEarlyAskStillOnItsWayIsNotAskedTwice() async throws {
-        let c = try controller(next: (200, Self.nextIsE3))
-        StubURLProtocol.handler = { req in
-            if req.url?.path.hasSuffix("/episodes/e2/next") == true {
-                Thread.sleep(forTimeInterval: 0.6)
-                return (200, Data(Self.nextIsE3.utf8))
-            }
-            return (200, Data("{}".utf8))
-        }
-        c.podcastNextDeadline = .milliseconds(100)
-        _ = c.nextEpisodeLookup(podcastId: "p", episodeId: "e2")
-        c.handlePodcastEpisodeEnded(autoplay: false)
-        try await Task.sleep(for: .milliseconds(900))
-        let asks = StubURLProtocol.requests.filter { $0.url?.path.hasSuffix("/next") == true }
-        XCTAssertEqual(asks.count, 1, "waited for a second ask after the first was too slow")
-        XCTAssertEqual(playing(c), "e3")
+        await waitUntil(message: "the end is waiting on the answer") { time.sleepers(for: .seconds(3)) == 1 }
+        XCTAssertEqual(playing(c), "e2")
+        time.advance(by: .seconds(3))
+        await waitUntil(message: "a slow answer must not hold up the next episode") { playing(c) == "e1" }
+        gate.open()
+        await waitUntil(message: "an answer landing just after moves to the server's episode") { playing(c) == "e3" }
     }
 
     func testTheEndUsesTheAnswerAskedWhenTheEpisodeWasReady() async throws {
         let c = try controller(next: (200, Self.nextIsE3))
-        _ = c.nextEpisodeLookup(podcastId: "p", episodeId: "e2")
-        try await settle()
+        _ = await c.longFormSession?.nextEpisodeLookup(podcastId: "p", episodeId: "e2").value
         StubURLProtocol.handler = { _ in (500, Data()) }   // offline by the time the episode ends
         c.handlePodcastEpisodeEnded(autoplay: false)
-        try await settle()
-        XCTAssertEqual(playing(c), "e3")
+        await waitUntil(message: "the early answer plays") { playing(c) == "e3" }
+    }
+
+    func testWithNoSessionTheEndPausesWhereItIs() async throws {
+        let c = try controller(next: (200, Self.nextIsE3))
+        c.longFormSession = nil   // a debug-seeded item: nothing to decide what follows
+        c.engine.wantsPlayback = true
+        c.handlePodcastEpisodeEnded(autoplay: false)
+        XCTAssertFalse(c.engine.wantsPlayback, "the end did not pause")
+        await waitUntil(0.3, message: "something started", expectTimeout: true) { playing(c) != "e2" }
+    }
+
+    /// The end's own autoplay (a paused listener's end stays paused; a playing one's carries on) reaches the engine's load.
+    func testTheNextEpisodeLoadsWithTheAutoplayTheEndWasGiven() async throws {
+        for autoplay in [false, true] {
+            let c = try controller(next: (200, Self.nextIsE3))
+            StubURLProtocol.handler = { req in
+                let path = req.url?.path ?? ""
+                if path.hasSuffix("/auth/stream-ticket") { return (200, Data(#"{"ticket":"t","expiresIn":3600}"#.utf8)) }
+                if path.hasSuffix("/episodes/e2/next") { return (200, Data(Self.nextIsE3.utf8)) }
+                return (200, Data("{}".utf8))
+            }
+            let epoch = c.engine.loadEpoch
+            c.handlePodcastEpisodeEnded(autoplay: autoplay)
+            await waitUntil(message: "the next episode's load reached the engine: \(autoplay)") {
+                playing(c) == "e3" && c.engine.loadEpoch != epoch
+            }
+            XCTAssertEqual(c.engine.wantsPlayback, autoplay, "autoplay \(autoplay)")
+        }
     }
 
     func testWarmsTheEpisodeTheServerWillPlayNext() async throws {
@@ -123,8 +136,8 @@ final class PodcastNextEpisodeTests: XCTestCase {
             return (200, Data("{}".utf8))
         }
         c.prefetchNextStream()
-        try await settle()
-        XCTAssertEqual(c.engine.prefetchedAsset?.url.path, "/api/podcasts/p/episodes/e3/stream",
-                       "warmed the list's next row instead of the server's next episode")
+        await waitUntil(message: "warmed the list's next row instead of the server's next episode") {
+            c.engine.prefetchedAsset?.url.path == "/api/podcasts/p/episodes/e3/stream"
+        }
     }
 }

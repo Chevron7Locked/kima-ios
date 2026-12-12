@@ -17,7 +17,7 @@ extension PlaybackController {
             publishedAt: snippet.publishedAt, episodeNumber: nil, season: nil, progress: nil,
             imageUrl: nil, isDownloaded: nil, audioUrl: nil
         )
-        beginLongForm(LongFormSession(
+        beginLongForm(LongFormStart(
             playbackType: .podcastEpisode(podcastId: itunesId, episode: episode, queue: [episode]),
             meta: LongFormNowPlayingMeta(title: snippet.title, artist: preview.title,
                                          coverURL: longFormCoverURL(preview.coverUrl)),

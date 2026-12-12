@@ -313,7 +313,7 @@ final class PlaybackAudibleTests: XCTestCase {
         XCTAssertTrue(c.isAudibleSample(of: "sh1"))         // sound out: pause glyph, tap pauses
         c.engine.isPlaying = false
 
-        c.longFormPolicy = .sample(itunesId: "sh1")         // the policy a real play may leave behind
+        c.longFormSession = c.makeLongFormSession(client: .stubbed(), policy: .sample(itunesId: "sh1"))   // the policy a real play may leave behind
         let real = try Episode.fixture("ep9")
         c.playbackType = .podcastEpisode(podcastId: "sh1", episode: real, queue: [real])
         XCTAssertFalse(c.isAudibleSample(of: "sh1"))        // a real episode is not the sample…

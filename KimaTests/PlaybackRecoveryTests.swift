@@ -66,7 +66,7 @@ final class PlaybackRecoveryTests: XCTestCase {
     func testAudiobookStallRebuildsTheRightFileAtTheBookPosition() async throws {
         let c = controller()
         c.playbackType = .audiobook(book(loaded: 2))
-        c.longFormAPIClient = .stubbed()
+        c.longFormSession = c.makeLongFormSession(client: .stubbed(), policy: .standard)
         playingAndStuck(c, at: 30)
         var lockScreen = 0
         c.nowPlayingHook = { lockScreen += 1 }
@@ -84,7 +84,7 @@ final class PlaybackRecoveryTests: XCTestCase {
         let c = controller()
         let ep = try Episode.fixture("e1")
         c.playbackType = .podcastEpisode(podcastId: "p", episode: ep, queue: [ep])
-        c.longFormAPIClient = .stubbed()
+        c.longFormSession = c.makeLongFormSession(client: .stubbed(), policy: .standard)
         c.engine.status = .paused
         c.engine.wantsPlayback = false
         c.engine.currentTime = 600
@@ -99,7 +99,7 @@ final class PlaybackRecoveryTests: XCTestCase {
     func testAnAudiobookFailingAtTheEndOfAFileRestartsAtTheTopOfTheNext() async throws {
         let c = controller()
         c.playbackType = .audiobook(book(loaded: 1))
-        c.longFormAPIClient = .stubbed()
+        c.longFormSession = c.makeLongFormSession(client: .stubbed(), policy: .standard)
         playingAndStuck(c, at: 100)  // the end of file 1: book time 100 is file 2's top
         c.engine.giveUpOnStalledItem()
         let url = try await landed(c)
@@ -164,7 +164,7 @@ final class PlaybackRecoveryTests: XCTestCase {
     func testLongFormPastTheBudgetStopsInsteadOfLooping() throws {
         let c = controller()
         c.playbackType = .audiobook(book(loaded: 1))
-        c.longFormAPIClient = .stubbed()
+        c.longFormSession = c.makeLongFormSession(client: .stubbed(), policy: .standard)
         for _ in 0..<c.maxRecoveryAttempts { XCTAssertTrue(c.consumeRecoveryBudget(at: 20)) }
         c.engine.currentTime = 20
         c.engine.currentLoadReachedReady = true
@@ -185,14 +185,14 @@ final class PlaybackRecoveryTests: XCTestCase {
     private func podcastAt600(_ c: PlaybackController) throws {
         let ep = try Episode.fixture("e1")
         c.playbackType = .podcastEpisode(podcastId: "p", episode: ep, queue: [ep])
-        c.longFormAPIClient = .stubbed()
+        c.longFormSession = c.makeLongFormSession(client: .stubbed(), policy: .standard)
         playingAndStuck(c, at: 600)
     }
 
     /// The book's second file (book time 100–200) playing at 30 into the file.
     private func bookFile2At30(_ c: PlaybackController) throws {
         c.playbackType = .audiobook(book(loaded: 2))
-        c.longFormAPIClient = .stubbed()
+        c.longFormSession = c.makeLongFormSession(client: .stubbed(), policy: .standard)
         playingAndStuck(c, at: 30)
     }
 

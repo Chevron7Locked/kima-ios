@@ -15,19 +15,19 @@ final class PlaybackLongFormTests: XCTestCase {
             files: [AudiobookTrack(index: 1, startOffset: 0, duration: 100),
                     AudiobookTrack(index: 2, startOffset: 100, duration: 100)],
             loadedFileIndex: 1))
-        c.longFormAPIClient = .stubbed()
-        c.lastSavedProgressTime = 50
+        c.longFormSession = c.makeLongFormSession(client: .stubbed(), policy: .standard)
+        c.longFormSession?.enteredItem(at: 50)
         StubURLProtocol.handler = { _ in (200, Data("{}".utf8)) }
 
         c.engine.status = .loading
-        c.saveProgress()
-        try await Task.sleep(for: .milliseconds(300))
+        c.longFormSession?.saveProgress()
+        await c.longFormSession?.flushed()
         XCTAssertTrue(StubURLProtocol.requests.isEmpty)
 
         c.engine.status = .paused
         c.engine.currentTime = 60
-        c.saveProgress()
-        try await Task.sleep(for: .milliseconds(300))
+        c.longFormSession?.saveProgress()
+        await c.longFormSession?.flushed()
         XCTAssertEqual(StubURLProtocol.requests.count, 1)
     }
 

@@ -97,17 +97,15 @@ final class PlaybackController {
     /// Podcast playback speed (0.75–2.0). Loaded from UserDefaults in init.
     var podcastSpeed: Float = 1.0
 
-    /// Book-absolute (or episode-absolute) seconds of the last successful progress save.
-    /// Initialized to -1 so the very first save always fires (dedup threshold: 0.5 s).
-    var lastSavedProgressTime: Double = -1
-
-    /// The audiobook or episode that just finished: its progress saves stop, so the pause at the end
-    /// can't save it as unfinished. Cleared by a seek and by a new session.
-    @ObservationIgnored var finishedLongFormId: String?
-
-    /// What the session may do: a sample saves nothing, marks nothing finished and plays nothing after it (ADR 0002,
-    /// held by `LongFormPolicy`). Observed, as the sample id it replaces was; set by `beginLongForm`, `.standard` per session.
-    var longFormPolicy: LongFormPolicy = .standard
+    /// The long-form session: its progress saving and what plays after an episode (ADR 0002's policy lives on it).
+    /// Made by `beginLongForm`, ended by `stopLongForm`; nil while music plays. Not observed: no view reads it (the
+    /// readers are the player's own extensions), so a start or an end re-fires nothing.
+    @ObservationIgnored var longFormSession: LongFormSession?
+    /// The last progress save of the session that ended, which the next session's saves wait behind: one order
+    /// across sessions, as when the controller held the chain.
+    @ObservationIgnored var longFormSaveTail: Task<Void, Never>?
+    /// What the session is made with: tests swap the clock, the next-episode deadline and the notification center.
+    @ObservationIgnored var longFormSettings = LongFormSession.Settings.live
 
     /// The station playing (library or artist radio), which refills the queue as it nears its end; nil otherwise.
     /// Observed, so the shuffle button can show that an in-order station has it off. Ended with `endStation()`.
@@ -115,18 +113,6 @@ final class PlaybackController {
 
     /// True while the queue plays in order (a vibe queue, an in-order station): shuffle is off and unavailable.
     var queuePlaysInOrder: Bool { isVibeQueue || stationSession?.inOrder == true }
-
-    /// The server's answer for what plays after the podcast episode playing, asked when it becomes ready.
-    @ObservationIgnored var podcastNextLookup: PodcastNextLookup?
-    /// How long an episode's end waits for that answer before playing the list's next row.
-    @ObservationIgnored var podcastNextDeadline: Duration = .seconds(3)
-
-    /// The latest progress save. Each save waits for the one before, so they reach the server in order.
-    @ObservationIgnored var progressSaveChain: Task<Void, Never>?
-
-    /// Reference to the API client for in-flight progress saves. Set at session start;
-    /// cleared in `stopLongForm()` to prevent phantom saves after teardown.
-    var longFormAPIClient: KimaAPIClient?
 
     /// Reference to the API client for the expired-session probe (`sessionHasExpired`) after a
     /// refused mint. Set by AppEnvironment after init; kept non-nil for the duration of the
@@ -137,12 +123,6 @@ final class PlaybackController {
     /// URL and never sees a ticket. Set by AppEnvironment alongside `apiClient`; nil until then
     /// (previews, silent test hosts), which answers like a refused mint.
     var streamSource: StreamSource?
-
-    /// Cancellable 15-second progress-save timer task. Internal — managed by the long-form extensions.
-    var progressTimerTask: Task<Void, Never>?
-
-    /// NotificationCenter token for `UIApplication.willResignActiveNotification`.
-    var progressResignToken: NSObjectProtocol?
 
     // MARK: - Vibe state
     // Internal (no access modifier) so PlaybackController+Vibe.swift can mutate these —
@@ -325,7 +305,7 @@ final class PlaybackController {
             guard let self else { return }
             self.nowPlayingHook?()
             if !self.engine.isPlaying {
-                self.saveProgress()
+                self.longFormSession?.saveProgress()
             }
         }
         // 1 Hz tick — sync displayTime (book-absolute for long-form) + push lock-screen position.

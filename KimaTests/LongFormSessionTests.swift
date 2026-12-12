@@ -1,5 +1,4 @@
 import XCTest
-import UIKit
 @testable import Kima
 
 /// How a long-form session starts (ticket 49): each entry point's own setup, and what every one of them clears of
@@ -12,48 +11,48 @@ final class LongFormSessionTests: LongFormSessionTestCase {
     func testAnAudiobookStartsWhereItsProgressLeftOff() async throws {
         let c = try controller()
         try await start(.audiobook, on: c, progress: 123)
-        XCTAssertEqual(c.lastSavedProgressTime, 123)
+        XCTAssertEqual(c.longFormSession?.lastSavedTime, 123)
         await waitUntil(message: "the load carries the start position") { c.engine.pendingSeek == 123 }
         guard case .audiobook(let book) = c.playbackType else { return XCTFail("not an audiobook: \(c.playbackType)") }
         XCTAssertEqual(book.bookId, "b1")
         XCTAssertEqual(c.longFormNowPlayingMeta?.title, "book")
         XCTAssertEqual(c.longFormNowPlayingMeta?.artist, "a")
         XCTAssertEqual(c.longFormNowPlayingMeta?.coverURL, c.longFormCoverURL("cv"))
-        XCTAssertEqual(c.longFormPolicy, .standard)
+        XCTAssertEqual(c.longFormSession?.policy, .standard)
         XCTAssertEqual(loadedPath(c), "/api/audiobooks/b1/stream")
     }
 
     func testAnAudiobookStartsAtTheCallersPositionOverItsProgress() async throws {
         let c = try controller()
         try await start(.audiobook, on: c, progress: nil, resumeAt: 200)
-        XCTAssertEqual(c.lastSavedProgressTime, 200)
+        XCTAssertEqual(c.longFormSession?.lastSavedTime, 200)
         await waitUntil(message: "the load carries the start position") { c.engine.pendingSeek == 200 }
     }
 
     func testAnEpisodeStartsWhereItLeftOff() async throws {
         let c = try controller()
         try await start(.episode, on: c, progress: 456)
-        XCTAssertEqual(c.lastSavedProgressTime, 456)
+        XCTAssertEqual(c.longFormSession?.lastSavedTime, 456)
         await waitUntil(message: "the load carries the start position") { c.engine.pendingSeek == 456 }
         XCTAssertEqual(playingId(c), "e1")
         XCTAssertEqual(c.longFormNowPlayingMeta?.title, "e1")
         XCTAssertEqual(c.longFormNowPlayingMeta?.artist, "show")
         XCTAssertEqual(c.longFormNowPlayingMeta?.coverURL, c.longFormCoverURL("cv"), "the show's cover, the episode having none")
-        XCTAssertEqual(c.longFormPolicy, .standard)
+        XCTAssertEqual(c.longFormSession?.policy, .standard)
         XCTAssertEqual(loadedPath(c), "/api/podcasts/p/episodes/e1/stream")
     }
 
     func testASampleStartsAtTheBeginningAsTheSamplePolicy() async throws {
         let c = try controller()
         try await start(.sample, on: c, progress: 456)
-        XCTAssertEqual(c.lastSavedProgressTime, 0)
+        XCTAssertEqual(c.longFormSession?.lastSavedTime, 0)
         await waitUntil(message: "the load is under way") { c.engine.status == .loading }
         XCTAssertNil(c.engine.pendingSeek)
         XCTAssertEqual(playingId(c), "sample-100")
         XCTAssertEqual(c.longFormNowPlayingMeta?.title, "First")
         XCTAssertEqual(c.longFormNowPlayingMeta?.artist, "Show")
         XCTAssertEqual(c.longFormNowPlayingMeta?.coverURL, c.longFormCoverURL("cv"))
-        XCTAssertEqual(c.longFormPolicy, .sample(itunesId: "100"))
+        XCTAssertEqual(c.longFormSession?.policy, .sample(itunesId: "100"))
         XCTAssertEqual(loadedPath(c), "/api/podcasts/preview/100/snippet", "the snippet stream, not an episode's")
         guard case .podcastEpisode(let showId, _, let list) = c.playbackType else { return XCTFail("not an episode") }
         XCTAssertEqual(showId, "100", "the Apple id: go to show opens the preview page")
@@ -72,20 +71,20 @@ final class LongFormSessionTests: LongFormSessionTestCase {
         }
     }
 
-    func testARealItemSavesItsProgressOnATimerAndWhenTheAppResigns() async throws {
-        for entry in [Entry.audiobook, .episode] {
+    func testARealItemRunsTheProgressTimerAndASampleDoesNot() async throws {
+        for entry in Entry.allCases {
+            let time = ManualClock()
             let c = try controller()
+            c.longFormSettings = .init(clock: time.clock, notifications: NotificationCenter())
             try await start(entry, on: c)
-            XCTAssertNotNil(c.progressTimerTask, "\(entry)")
-            XCTAssertNotNil(c.progressResignToken, "\(entry)")
+            if entry == .sample {
+                await waitUntil(absenceWindow, message: "a sample's timer went to sleep", expectTimeout: true) {
+                    time.sleepers(for: .seconds(15)) > 0
+                }
+            } else {
+                await waitUntil(message: "the timer is asleep: \(entry)") { time.sleepers(for: .seconds(15)) == 1 }
+            }
         }
-    }
-
-    func testASampleRunsNoProgressTimerOrResignObserver() async throws {
-        let c = try controller()
-        try await start(.sample, on: c)
-        XCTAssertNil(c.progressTimerTask)
-        XCTAssertNil(c.progressResignToken)
     }
 
     func testEachKindPlaysAtItsOwnSpeed() async throws {
@@ -149,44 +148,72 @@ final class LongFormSessionTests: LongFormSessionTestCase {
             let c = try controller()
             try await start(entry, on: c, client: .stubbed())
             c.play(tracks: [try Track.fixture("a")])
-            XCTAssertNil(c.longFormAPIClient, "\(entry)")
-            XCTAssertEqual(c.longFormPolicy, .standard, "\(entry)")
-            XCTAssertNil(c.finishedLongFormId, "\(entry)")
+            XCTAssertNil(c.longFormSession, "\(entry)")
         }
     }
 
     func testEachKindDropsTheLongFormStateOfTheSessionBefore() async throws {
         for entry in Entry.allCases {
+            let time = ManualClock()
             let c = try controller()
+            c.longFormSettings = .init(clock: time.clock, notifications: NotificationCenter())
             let before = KimaAPIClient.stubbed()
             let after = KimaAPIClient.stubbed()
-            c.longFormAPIClient = before
-            c.longFormPolicy = .sample(itunesId: "old")
-            c.finishedLongFormId = "old-item"
+            let old = c.makeLongFormSession(client: before, policy: .standard)
+            old.begin()
+            old.finishedItemId = "old-item"
+            c.longFormSession = old
             c.recoveryAttempts = 2
             c.recoveryPosition = 40
-            let oldTimer = Task<Void, Never> { try? await Task.sleep(for: .seconds(60)) }
-            c.progressTimerTask = oldTimer
             let oldSkip = Task<Void, Never> { try? await Task.sleep(for: .seconds(60)) }
             c.skipTask = oldSkip
-            var oldObserverFired = 0
-            c.progressResignToken = NotificationCenter.default.addObserver(
-                forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { _ in oldObserverFired += 1 }
-            defer { oldTimer.cancel(); oldSkip.cancel() }
+            defer { oldSkip.cancel() }
+            await waitUntil(message: "the old timer is asleep") { time.sleepers(for: .seconds(15)) == 1 }
 
             try await start(entry, on: c, client: after)
 
-            XCTAssertTrue(c.longFormAPIClient === after, "\(entry)")
-            XCTAssertNotEqual(c.longFormPolicy, .sample(itunesId: "old"), "\(entry)")
-            XCTAssertNil(c.finishedLongFormId, "\(entry)")
+            XCTAssertFalse(c.longFormSession === old, "\(entry)")
+            XCTAssertTrue(c.longFormSession?.client === after, "\(entry)")
+            XCTAssertNotEqual(c.longFormSession?.policy, .sample(itunesId: "old"), "\(entry)")
+            XCTAssertNil(old.finishedItemId, "the old session was ended: \(entry)")
+            XCTAssertNil(c.longFormSession?.finishedItemId, "\(entry)")
             XCTAssertEqual(c.recoveryAttempts, 0, "\(entry)")
             XCTAssertEqual(c.recoveryPosition, -1, "\(entry)")
-            XCTAssertTrue(oldTimer.isCancelled, "the old progress timer keeps running: \(entry)")
             XCTAssertTrue(oldSkip.isCancelled, "\(entry)")
             XCTAssertNil(c.skipTask, "\(entry)")
-            NotificationCenter.default.post(name: UIApplication.willResignActiveNotification, object: nil)
-            await waitUntil(absenceWindow, message: "the old observer stays removed", expectTimeout: true) { oldObserverFired > 0 }
+            // Only the new session's timer is left (a sample runs none).
+            await waitUntil(message: "the old progress timer keeps running: \(entry)") {
+                time.sleepers(for: .seconds(15)) == (entry == .sample ? 0 : 1)
+            }
         }
+    }
+
+    /// Ticket 49 left open: an entry point whose setup cannot be built (the book's tracks cannot be fetched) must
+    /// not have stopped what was playing.
+    func testABookThatCannotBeOpenedLeavesTheSessionBeforeUntouched() async throws {
+        let c = try controller()
+        try await start(.episode, on: c)
+        let before = c.longFormSession
+        let epoch = c.engine.loadEpoch
+        let book = try JSONDecoder().decode(Audiobook.self, from: Data(
+            #"{"id":"b2","title":"book","author":"a","duration":600,"trackCount":3}"#.utf8))
+        StubURLProtocol.handler = { _ in (500, Data()) }   // the full detail, with its tracks, fails
+        await c.playAudiobook(book, client: .stubbed())
+        XCTAssertTrue(c.longFormSession === before, "the failed start replaced the session")
+        XCTAssertEqual(playingId(c), "e1")
+        XCTAssertEqual(c.engine.loadEpoch, epoch, "the failed start loaded something")
+        XCTAssertNotNil(c.playerNotice)
+        XCTAssertTrue(c.engine.wantsPlayback, "the failed start stopped what was playing")
+    }
+
+    /// Ticket 49 left open: a recovery rebuild of a sample loads its snippet again, not an episode's stream.
+    func testARebuildOfASampleStreamsTheSnippetAgain() async throws {
+        let c = try controller()
+        try await start(.sample, on: c)
+        let epoch = c.engine.loadEpoch
+        c.rebuildLongFormStream(at: { 10 }, autoplay: true)
+        await waitUntil(message: "the rebuild loaded") { c.engine.loadEpoch > epoch && !c.engine.isLoadPending }
+        XCTAssertEqual(loadedPath(c), "/api/podcasts/preview/100/snippet")
     }
 
     func testASampleAfterASampleIsTheNewSample() async throws {
@@ -195,7 +222,7 @@ final class LongFormSessionTests: LongFormSessionTestCase {
         let preview = try PodcastPreview.fixture(title: "Other", author: "B", coverUrl: nil)
         c.playPodcastSample(PodcastSnippet(title: "Second", publishedAt: "2021-01-01T00:00:00Z", duration: 60),
                             of: preview, itunesId: "200", client: .stubbed())
-        XCTAssertEqual(c.longFormPolicy, .sample(itunesId: "200"))
+        XCTAssertEqual(c.longFormSession?.policy, .sample(itunesId: "200"))
         XCTAssertFalse(c.ownsSampleSession(of: "100"))
         XCTAssertEqual(playingId(c), "sample-200")
     }

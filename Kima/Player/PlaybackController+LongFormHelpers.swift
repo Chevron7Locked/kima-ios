@@ -3,7 +3,7 @@ import UIKit
 
 // MARK: - Long-form helpers
 //
-// Session building, stream loaders, the progress timer and the resign observer for long-form playback.
+// Session building and stream loaders for long-form playback.
 
 extension PlaybackController {
 
@@ -96,7 +96,7 @@ extension PlaybackController {
         podcastId: String, episode: Episode, seekTo: @escaping @MainActor () -> Double?, autoplay: Bool,
         prepare: (@MainActor () async -> Void)? = nil
     ) {
-        let sampleItunesId = longFormPolicy.sampleItunesId  // read before the async hop: a sample streams its snippet
+        let sampleItunesId = longFormSession?.policy.sampleItunesId  // read before the async hop: a sample streams its snippet
         let epClaim = engine.claimLoad()  // staleness guard — see loadCurrentTrack
         loadStream(claim: epClaim, autoplay: autoplay,
                    seekTo: seekTo, prepare: prepare) { source in
@@ -107,21 +107,11 @@ extension PlaybackController {
         }
     }
 
-    /// The last file ended. The finished save goes after any save already on its way, and later
-    /// saves of this book stop, so the pause here can't save it as unfinished.
+    /// The last file ended: the session saves the book finished (after any save already on its way, and no later
+    /// save of it goes out), and the pause here can't save it as unfinished.
     func finishAudiobook(session: BookSession) {
-        finishedLongFormId = session.bookId
-        lastSavedProgressTime = session.totalDuration
+        longFormSession?.bookFinished(session)
         engine.pause()
-        let client = longFormAPIClient
-        enqueueProgressSave {
-            _ = try? await client?.saveAudiobookProgress(
-                bookId: session.bookId,
-                currentTime: session.totalDuration,
-                duration: session.totalDuration,
-                isFinished: true
-            )
-        }
         nowPlayingHook?()
     }
 
@@ -139,33 +129,6 @@ extension PlaybackController {
                                autoplay: autoplay, prepare: prepare)
         case .track:
             break
-        }
-    }
-
-    // MARK: - Timer + resign observer
-
-    func startProgressTimer() {
-        progressTimerTask?.cancel()
-        progressTimerTask = Task { @MainActor [weak self] in
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(15))
-                guard !Task.isCancelled, let self else { return }
-                guard self.engine.isPlaying else { continue }
-                self.saveProgress()
-            }
-        }
-    }
-
-    func startResignObserver() {
-        if let existing = progressResignToken {
-            NotificationCenter.default.removeObserver(existing)
-        }
-        progressResignToken = NotificationCenter.default.addObserver(
-            forName: UIApplication.willResignActiveNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor [weak self] in self?.saveProgress() }
         }
     }
 }

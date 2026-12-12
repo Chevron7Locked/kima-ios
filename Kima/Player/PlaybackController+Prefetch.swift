@@ -34,10 +34,10 @@ extension PlaybackController {
             }
 
         case .podcastEpisode(let podcastId, let episode, let episodeQueue):
-            // A sample plays nothing after it.
-            guard longFormPolicy.playsAfter else { return }
+            // A sample plays nothing after it, and no session (a debug-seeded item) has nothing to decide what follows.
+            guard let session = longFormSession, session.policy.playsAfter else { return }
             // Warm what the episode's end will play: the server's next episode, or with no answer the list's next row.
-            let lookup = nextEpisodeLookup(podcastId: podcastId, episodeId: episode.id)
+            let lookup = session.nextEpisodeLookup(podcastId: podcastId, episodeId: episode.id)
             Task { @MainActor [weak self] in
                 let answer = await lookup.value
                 guard let self, self.engine.isCurrentLoad(epoch) else { return }

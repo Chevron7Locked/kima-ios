@@ -3,8 +3,8 @@ import UIKit
 import os
 
 // MARK: - Long-form playback (audiobooks + podcasts)
-// Progress saves every 15 s while playing and on pause, background, interruption and end; skipped when
-// |currentTime − lastSavedProgressTime| ≤ 0.5 s. Failure recovery is the music rebuild-at-position path (+Recovery).
+// Progress saving (every 15 s while playing, and on pause, background and end) and what plays after an episode are
+// `LongFormSession`'s. Failure recovery is the music rebuild-at-position path (+Recovery).
 
 extension PlaybackController {
 
@@ -16,7 +16,7 @@ extension PlaybackController {
     /// (e.g. CarPlay's Continue list), so a fetched `progress` that comes back nil can't restart the book at 0.
     func playAudiobook(_ audiobook: Audiobook, client: KimaAPIClient, resumeAt: Double? = nil) async {
         guard let session = await makeBookSession(audiobook: audiobook, client: client) else { return }
-        beginLongForm(LongFormSession(
+        beginLongForm(LongFormStart(
             playbackType: .audiobook(session),
             meta: LongFormNowPlayingMeta(title: audiobook.title, artist: audiobook.author,
                                          coverURL: longFormCoverURL(audiobook.coverUrl)),
@@ -33,7 +33,7 @@ extension PlaybackController {
         queue episodeQueue: [Episode],
         client: KimaAPIClient
     ) {
-        beginLongForm(LongFormSession(
+        beginLongForm(LongFormStart(
             playbackType: .podcastEpisode(podcastId: podcast.id, episode: episode, queue: episodeQueue),
             meta: LongFormNowPlayingMeta(title: episode.title, artist: podcast.title,
                                          coverURL: longFormCoverURL(episode.imageUrl ?? podcast.coverUrl)),
@@ -53,22 +53,15 @@ extension PlaybackController {
         playbackType = .podcastEpisode(podcastId: pid, episode: current, queue: episodes)
     }
 
-    /// Cancel the progress timer, remove the resign observer, and reset long-form state.
-    /// Called from `beginLongForm` and `PlaybackController.play(tracks:)`.
+    /// End the long-form session (its timer, resign observer and client) and what hangs off playback: the station
+    /// and the recovery budget. Called from `beginLongForm` and `PlaybackController.play(tracks:)`.
     func stopLongForm() {
-        progressTimerTask?.cancel()
-        progressTimerTask = nil
-
-        if let token = progressResignToken {
-            NotificationCenter.default.removeObserver(token)
-            progressResignToken = nil
-        }
-
         // Don't reset playbackType here — caller sets it immediately after.
-        // We DO clear the API client reference to prevent phantom saves after teardown.
-        longFormAPIClient = nil
-        finishedLongFormId = nil
-        longFormPolicy = .standard
+        if let session = longFormSession {
+            session.stop()   // no phantom saves after teardown
+            longFormSaveTail = session.saveChain
+        }
+        longFormSession = nil
         endStation()
         resetRecoveryBudget()   // new content starts with a full recovery budget
     }
@@ -118,7 +111,7 @@ extension PlaybackController {
         // Play reporting: a seek breaks the chain of deltas rather than producing
         // one enormous one.
         playMeter.breakChain()
-        finishedLongFormId = nil   // seeking in a finished book or episode means listening again
+        longFormSession?.seeked()   // seeking in a finished book or episode means listening again
         switch playbackType {
         case .audiobook:
             guard let (target, session) = updateBook({ $0.markLoaded(at: seconds) }) else { return }
@@ -138,61 +131,4 @@ extension PlaybackController {
             lastKnownMusicPosition = seconds
         }
     }
-
-
-    // MARK: - Progress saving
-
-    /// Save the current playback position to the server.
-    /// Dedup guard: skipped when |currentTime − lastSavedProgressTime| ≤ 0.5 s.
-    /// Thread: @MainActor (inherited from PlaybackController).
-    func saveProgress() {
-        guard let client = longFormAPIClient, longFormPolicy.savesProgress else { return }
-        // Mid-load engine time is 0; saving it would overwrite the real position.
-        guard [.playing, .paused, .buffering, .blocked].contains(engine.status) else { return }
-        // A load is on its way: the engine's time still belongs to the previous file or episode.
-        guard !engine.isLoadPending else { return }
-        // A finished book or episode stays finished until the user seeks in it again.
-        guard finishedLongFormId == nil || finishedLongFormId != nowPlayingItemId else { return }
-
-        switch playbackType {
-        case .track:
-            return  // music progress goes through PlaybackSyncCoordinator
-
-        case .audiobook(let session):
-            guard session.loadedFile != nil else { return }
-            let bookTime = session.bookTime(engineTime: engine.currentTime)
-            guard abs(bookTime - lastSavedProgressTime) > 0.5 else { return }
-            lastSavedProgressTime = bookTime
-            enqueueProgressSave {
-                _ = try? await client.saveAudiobookProgress(
-                    bookId: session.bookId,
-                    currentTime: bookTime,
-                    duration: session.totalDuration,
-                    isFinished: false
-                )
-            }
-
-        case .podcastEpisode(let podcastId, let episode, _):
-            let t = engine.currentTime
-            guard abs(t - lastSavedProgressTime) > 0.5 else { return }
-            lastSavedProgressTime = t
-            enqueueProgressSave {
-                _ = try? await client.saveEpisodeProgress(
-                    podcastId: podcastId, episodeId: episode.id,
-                    currentTime: t, duration: episode.duration, isFinished: false
-                )
-            }
-        }
-    }
-
-    /// Send one progress save once every earlier one has finished, so an older position can't
-    /// reach the server after a newer one (or after "finished").
-    func enqueueProgressSave(_ send: @escaping @Sendable () async -> Void) {
-        let previous = progressSaveChain
-        progressSaveChain = Task {
-            await previous?.value
-            await send()
-        }
-    }
-
 }

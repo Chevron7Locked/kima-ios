@@ -21,12 +21,13 @@ final class PlaybackProgressTests: XCTestCase {
         StubURLProtocol.handler = { _ in (200, Data("{}".utf8)) }
         let c = controller()
         c.playbackType = .audiobook(oneFileBook)
-        c.longFormAPIClient = .stubbed()
+        c.longFormSession = c.makeLongFormSession(client: .stubbed(), policy: .standard)
         c.engine.status = .paused
         return c
     }
 
-    private func settle() async throws { try await Task.sleep(for: .milliseconds(400)) }
+    /// Every save sent so far has reached the server.
+    private func settle(_ c: PlaybackController) async { await c.longFormSession?.flushed() }
 
     // MARK: Finishing
 
@@ -36,12 +37,12 @@ final class PlaybackProgressTests: XCTestCase {
         for pauseFirst in [true, false] {
             StubURLProtocol.reset()
             let c = pausedBook()
-            c.lastSavedProgressTime = 90
+            c.longFormSession?.enteredItem(at: 90)
             c.engine.currentTime = 99.4
-            if pauseFirst { c.saveProgress() }
+            if pauseFirst { c.longFormSession?.saveProgress() }
             c.finishAudiobook(session: oneFileBook)
-            c.saveProgress()   // the pause, the resign observer, the 15 s timer: all after the finish
-            try await settle()
+            c.longFormSession?.saveProgress()   // the pause, the resign observer, the 15 s timer: all after the finish
+            await settle(c)
             let saves = StubURLProtocol.posts(to: "/audiobooks/b/progress")
             XCTAssertEqual(saves.last?["isFinished"] as? Bool, true, "pauseFirst=\(pauseFirst)")
             XCTAssertEqual(saves.count, pauseFirst ? 2 : 1, "pauseFirst=\(pauseFirst)")
@@ -53,13 +54,13 @@ final class PlaybackProgressTests: XCTestCase {
         let c = controller()
         let ep = try Episode.fixture("e1")
         c.playbackType = .podcastEpisode(podcastId: "p", episode: ep, queue: [ep])   // last episode
-        c.longFormAPIClient = .stubbed()
-        c.lastSavedProgressTime = 1700
+        c.longFormSession = c.makeLongFormSession(client: .stubbed(), policy: .standard)
+        c.longFormSession?.enteredItem(at: 1700)
         c.engine.status = .paused
         c.engine.currentTime = 1799.6
         c.handlePodcastEpisodeEnded()
-        c.saveProgress()
-        try await settle()
+        c.longFormSession?.saveProgress()
+        await settle(c)
         let saves = StubURLProtocol.posts(to: "/podcasts/p/episodes/e1/progress")
         XCTAssertEqual(saves.count, 1)
         XCTAssertEqual(saves.last?["isFinished"] as? Bool, true)
@@ -69,19 +70,51 @@ final class PlaybackProgressTests: XCTestCase {
         let c = pausedBook()
         c.finishAudiobook(session: oneFileBook)
         c.seek(to: 20)
-        c.saveProgress()
-        try await settle()
+        c.longFormSession?.saveProgress()
+        await settle(c)
         let saves = StubURLProtocol.posts(to: "/audiobooks/b/progress")
         XCTAssertEqual(saves.map { $0["isFinished"] as? Bool }, [true, false])
         XCTAssertEqual(saves.last?["currentTime"] as? Double, 20)
+    }
+
+    /// The engine says playback stopped (a pause, an interruption, a route change): the session saves where it is.
+    func testThePlayerStoppingSavesThePosition() async throws {
+        let c = pausedBook()
+        c.engine.currentTime = 40
+        c.engine.isPlaying = false
+        c.engine.onPlaybackStateChanged?()
+        await settle(c)
+        XCTAssertEqual(StubURLProtocol.posts(to: "/audiobooks/b/progress").map { $0["currentTime"] as? Double }, [40])
+
+        c.engine.currentTime = 70
+        c.engine.isPlaying = true
+        c.engine.onPlaybackStateChanged?()
+        await settle(c)
+        XCTAssertEqual(StubURLProtocol.posts(to: "/audiobooks/b/progress").count, 1, "starting to play saved")
+    }
+
+    /// A save of the session that ended is still on its way when the next session saves: the new one's goes behind it.
+    func testASessionsFirstSaveWaitsForTheLastSaveOfTheOneBefore() async throws {
+        let c = pausedBook()
+        let hold = AsyncGate()
+        var saved: [String] = []
+        c.longFormSession?.enqueue { await hold.wait(); await MainActor.run { saved.append("old") } }
+        c.stopLongForm()
+        let next = c.makeLongFormSession(client: .stubbed(), policy: .standard)
+        c.longFormSession = next
+        next.enqueue { await MainActor.run { saved.append("new") } }
+        await waitUntil(0.3, message: "the new session's save passed the old one's", expectTimeout: true) { !saved.isEmpty }
+        hold.open()
+        await next.flushed()
+        XCTAssertEqual(saved, ["old", "new"])
     }
 
     func testNoSaveWhileTheNextFileIsLoading() async throws {
         let c = pausedBook()
         c.engine.currentTime = 50
         _ = c.engine.claimLoad()   // the engine still holds the previous file
-        c.saveProgress()
-        try await settle()
+        c.longFormSession?.saveProgress()
+        await settle(c)
         XCTAssertTrue(StubURLProtocol.posts(to: "/progress").isEmpty)
     }
 }

@@ -21,7 +21,7 @@ final class AudiobookFileTests: XCTestCase {
         c.playbackType = .audiobook(BookSession(bookId: "b", totalDuration: 200, files: [
             AudiobookTrack(index: 1, startOffset: 0, duration: 100),
             AudiobookTrack(index: 2, startOffset: 100, duration: 100)], loadedFileIndex: 1))
-        c.longFormAPIClient = .stubbed()
+        c.longFormSession = c.makeLongFormSession(client: .stubbed(), policy: .standard)
         c.engine.status = .playing
         c.engine.currentTime = 40
         addTeardownBlock { @MainActor in c.engine.clear() }

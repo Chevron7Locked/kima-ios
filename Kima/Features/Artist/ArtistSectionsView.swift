@@ -70,7 +70,8 @@ private struct ArtistPopularTracksSection: View {
 
             VStack(spacing: 0) {
                 ForEach(Array(tracks.enumerated()), id: \.element.id) { idx, track in
-                    let isOwned = !isUnowned(track)
+                    let rule = RowTapRule.artist(album: track.album)
+                    let isOwned = !rule.previews
                     let nowPlaying = player.displayState(of: track.id)
                     let isPreviewing = vm.preview.previewingId == track.id
 
@@ -81,12 +82,10 @@ private struct ArtistPopularTracksSection: View {
                         nowPlaying: nowPlaying,
                         isPreviewing: isPreviewing,
                         onTap: {
-                            if isOwned {
+                            player.handleRowTap(rule, trackId: track.id, play: {
                                 let start = allTracks.firstIndex(where: { $0.id == track.id }) ?? idx
                                 player.play(tracks: allTracks, startAt: start, shuffle: false)
-                            } else {
-                                togglePreview(track)
-                            }
+                            }, preview: { togglePreview(track) })
                         }
                     )
                     .contextMenu {
@@ -111,12 +110,6 @@ private struct ArtistPopularTracksSection: View {
                 await vm.previewURL(track: track, artistName: artistName, stream: env.stream)
             }
         }
-    }
-
-    /// Web logic: unowned track has no valid album reference.
-    private func isUnowned(_ track: Track) -> Bool {
-        // NOTE: "Unknown Album" is the server-generated placeholder (title-case) — this is a DATA comparison, not display copy; do not lowercase it.
-        track.album?.id == nil || track.album?.title == nil || track.album?.title == "Unknown Album"
     }
 }
 

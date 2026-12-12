@@ -47,8 +47,10 @@ struct AlbumTrackListView: View {
     @ViewBuilder
     private func trackRow(track: Track, indexInSection: Int) -> some View {
         let isMissing = track.isMissing ?? false
-        // Preview applies to: missing tracks, OR all tracks when album is unowned
-        let needsPreview = isMissing || !isOwned
+        // Preview applies to missing tracks, or all tracks when the album is unowned (the rule
+        // lives in the row-tap dispatch, `RowTapRule.album`).
+        let rule = RowTapRule.album(isMissing: isMissing, albumIsOwned: isOwned)
+        let needsPreview = rule.previews
         let displayNo = track.displayTrackNo ?? track.trackNumber ?? track.trackNo ?? (indexInSection + 1)
         let nowPlaying: RowDisplayState = isMissing ? .none : player.displayState(of: track.id)
         let isPreviewing = vm.preview.previewingId == track.id
@@ -61,7 +63,12 @@ struct AlbumTrackListView: View {
             nowPlaying: nowPlaying,
             isPreviewing: isPreviewing
         ) {
-            if needsPreview {
+            player.handleRowTap(rule, trackId: track.id, play: {
+                let start = ownedQueue.firstIndex(where: { $0.id == track.id }) ?? 0
+                if !ownedQueue.isEmpty {
+                    player.play(tracks: ownedQueue, startAt: start, shuffle: false)
+                }
+            }, preview: {
                 Task {
                     await vm.preview.toggle(id: track.id, mainPlayer: player) {
                         // A missing/unowned row has no raw link to fall back on: no answer, no clip.
@@ -69,17 +76,12 @@ struct AlbumTrackListView: View {
                                                     trackTitle: track.effectiveTitle).url
                     }
                 }
-            } else {
-                let start = ownedQueue.firstIndex(where: { $0.id == track.id }) ?? 0
-                if !ownedQueue.isEmpty {
-                    player.play(tracks: ownedQueue, startAt: start, shuffle: false)
-                }
-            }
+            })
         }
         .contextMenu {
             // Owned, real (non-missing) tracks only — discovery/missing rows have no library
             // track id and cannot be queued or added to a playlist.
-            if !isMissing, isOwned {
+            if !needsPreview {
                 TrackQueueMenuItems(track: track, player: player, playlistPicker: env.playlistPicker, toast: toast)
             }
             if !isMissing, let onEditTrack {

@@ -47,7 +47,7 @@ struct DiscoverFeaturedPick: View {
     // MARK: Cover + glow
 
     private var cover: some View {
-        Button(action: row.handleTap) {
+        Button(action: row.onTap) {
             CoverArtImage(
                 coverId: row.track.coverUrl,
                 size: 512,
@@ -109,7 +109,7 @@ struct DiscoverFeaturedPick: View {
                 let audible = row.displayState == .playing
                 KimaPrimaryButton(title: audible ? "pause" : "play",
                                   systemImage: audible ? "pause.fill" : "play.fill",
-                                  size: .compact, action: row.handleTap)
+                                  size: .compact, action: row.onTap)
 
                 Button(action: row.onLike) {
                     Image(systemName: row.track.isLiked ? "heart.fill" : "heart").symbolEffect(.bounce, value: row.track.isLiked)

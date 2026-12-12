@@ -65,3 +65,84 @@ extension PlaybackController {
         }
     }
 }
+
+// MARK: - Row tap (ticket 57)
+//
+// The one place a track row's tap is decided, beside the hero dispatch and in its style: a page
+// hands over its ownership rule and its actions, never a branch. Identity decides what a tap
+// does (`ownsSession`); what the row shows stays the audible question (`displayState(of:)`,
+// ADR 0001). Row wrapping (drag, context menu, identifiers) stays per page.
+//
+// The rules differ because the data each page holds differs, so they are kept, named here, not
+// merged: an album row knows its album's ownership and whether the track is missing; an artist
+// row has only the track's album reference; a browse row has only a preview link.
+
+/// What a tap on a track row does.
+enum RowTapAction: Equatable {
+    /// Start the page's queue from this row.
+    case play
+    /// Play this row's 30-second clip outside main playback.
+    case preview
+    /// This row holds the session: pause or resume it (`togglePlayPause()`).
+    case toggleCurrent
+    /// Nothing: the row is not a control.
+    case inert
+}
+
+/// One page's answer to "what does a tap on this row do". The cases are the pages' ownership
+/// rules; `action(isCurrent:)` is the decision, `previews` is what a row shows for it.
+enum RowTapRule {
+    /// Album: a missing track, or any track of an album not in the library, previews (web
+    /// `app/album/[id]/page.tsx`). An owned track plays the album's queue, current or not.
+    case album(isMissing: Bool, albumIsOwned: Bool)
+    /// Artist (popular tracks): the server's placeholder is an album titled "Unknown Album";
+    /// a track with no album, no album id or no album title is unowned too (web's rule).
+    /// An owned track plays the artist's queue, current or not.
+    case artist(album: TrackAlbumRef?)
+    /// Browse playlist: a Deezer track is not in the library, so it can only preview, and only
+    /// when the payload carries a `previewUrl` (the row is otherwise not a control).
+    case browse(previewUrl: String?)
+    /// Discover: every pick is a library track; the current one toggles, any other plays.
+    case discover
+
+    /// "Unknown Album" is the server-generated placeholder (title-case): a DATA comparison,
+    /// not display copy; do not lowercase it.
+    static let unknownAlbumTitle = "Unknown Album"
+
+    func action(isCurrent: Bool) -> RowTapAction {
+        switch self {
+        case .album(let isMissing, let albumIsOwned):
+            return isMissing || !albumIsOwned ? .preview : .play
+        case .artist(let album):
+            return Self.isUnowned(album) ? .preview : .play
+        case .browse(let previewUrl):
+            return previewUrl == nil ? .inert : .preview
+        case .discover:
+            return isCurrent ? .toggleCurrent : .play
+        }
+    }
+
+    /// A tap on this row plays a clip: what the page's preview badge, subtitle, drag gate, button
+    /// look and context menu read. Ownership, never audibility (it takes no `isCurrent`).
+    var previews: Bool { action(isCurrent: false) == .preview }
+
+    private static func isUnowned(_ album: TrackAlbumRef?) -> Bool {
+        album?.id == nil || album?.title == nil || album?.title == unknownAlbumTitle
+    }
+}
+
+extension PlaybackController {
+
+    /// The row-tap dispatch: the page's rule plus the track's identity decide, the page keeps
+    /// the actions. A page passes only the actions its rule can reach (browse never plays, a
+    /// library page never previews). Current is evaluated at the tap, against session identity.
+    func handleRowTap(_ rule: RowTapRule, trackId: String,
+                      play: () -> Void = {}, preview: () -> Void = {}) {
+        switch rule.action(isCurrent: ownsSession(forTrackIds: [trackId])) {
+        case .play: play()
+        case .preview: preview()
+        case .toggleCurrent: togglePlayPause()
+        case .inert: break
+        }
+    }
+}

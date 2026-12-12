@@ -142,15 +142,17 @@ struct BrowsePlaylistDetailView: View {
                     .padding(.horizontal, KimaSpacing.lg)
                     .padding(.bottom, KimaSpacing.sm)
                 ForEach(Array(playlist.tracks.enumerated()), id: \.element.id) { index, track in
+                    let rule = RowTapRule.browse(previewUrl: track.previewUrl)
                     BrowseTrackRow(
                         index: index + 1,
                         track: track,
                         isPreviewing: previewer.previewingId == track.id,
+                        isControl: rule.previews,
                         // The payload's previewUrl is a signed Deezer CDN link that expires ~27 h after
                         // the server fetched the playlist — resolve fresh through the server's stream
                         // proxy per playback; the payload URL is only the no-ticket fallback.
-                        onTap: track.previewUrl.map { _ in
-                            {
+                        onTap: {
+                            player.handleRowTap(rule, trackId: track.id, preview: {
                                 Task {
                                     await previewer.toggle(id: track.id, mainPlayer: player) {
                                         await env.stream.previewURL(artistName: track.artist,
@@ -158,7 +160,7 @@ struct BrowsePlaylistDetailView: View {
                                             .url(orRawLink: track.previewUrl)
                                     }
                                 }
-                            }
+                            })
                         }
                     )
                     if index < playlist.tracks.count - 1 {
@@ -195,11 +197,13 @@ private struct BrowseTrackRow: View {
     let track: BrowsePlaylistTrack
     /// Whether this row's Deezer preview is currently playing.
     let isPreviewing: Bool
-    /// Tap action that toggles the preview. Nil when the track has no previewUrl.
-    let onTap: (() -> Void)?
+    /// Whether the row is a button (the rule says a tap does something: the track has a previewUrl).
+    let isControl: Bool
+    /// The row's tap, through the controller's row-tap dispatch.
+    let onTap: () -> Void
 
     var body: some View {
-        if let onTap {
+        if isControl {
             Button(action: onTap) { rowContent }
                 .buttonStyle(.plain)
         } else {

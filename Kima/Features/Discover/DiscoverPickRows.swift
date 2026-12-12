@@ -2,8 +2,9 @@ import SwiftUI
 
 // MARK: - DiscoverRowDispatch
 //
-// What every Discover track row shares: the inputs and the dispatch decision (ADR 0001).
-// The rows differ only in layout; this is the shape they all carry.
+// What every Discover track row shares: the inputs and the tap. The decision (current toggles,
+// otherwise play) is the controller's row-tap dispatch (`handleRowTap(.discover…)`, ADR 0001),
+// handed over once by the page. The rows differ only in layout; this is the shape they all carry.
 
 struct DiscoverRowDispatch {
     let track: DiscoverTrack
@@ -12,16 +13,13 @@ struct DiscoverRowDispatch {
     /// How this track's control reads (engine truth scoped by identity, ADR 0001) — the one
     /// derived value behind the glyph, the tint, and what a tap honors.
     let displayState: RowDisplayState
-    let onPlay: () -> Void
-    let onTogglePlay: () -> Void
+    /// The row's tap, built by `DiscoverView.pickRow` through the controller's row-tap dispatch.
+    let onTap: () -> Void
     let onLike: () -> Void
 
-    /// This track holds the playback session — the dispatch question (ADR 0001).
+    /// This track holds the playback session: appearance only (glyph, tint, background). The tap's
+    /// current-or-not question is asked at the tap by the controller's `handleRowTap` (ADR 0001).
     var isCurrent: Bool { displayState != .none }
-
-    func handleTap() {
-        if isCurrent { onTogglePlay() } else { onPlay() }
-    }
 }
 
 // MARK: - DiscoverFeaturedRow
@@ -84,7 +82,7 @@ struct DiscoverFeaturedRow: View {
         .padding(.vertical, KimaSpacing.sm)
         .padding(.horizontal, KimaSpacing.lg)
         .contentShape(Rectangle())
-        .onTapGesture { row.handleTap() }
+        .onTapGesture { row.onTap() }
     }
 }
 
@@ -100,7 +98,7 @@ struct DiscoverCrateRow: View {
 
     var body: some View {
         HStack(spacing: KimaSpacing.md) {
-            Button(action: row.handleTap) {
+            Button(action: row.onTap) {
                 ZStack {
                     if row.isCurrent {
                         DiscoverPlayGlyph(isPlaying: row.displayState == .playing)
@@ -150,7 +148,7 @@ struct DiscoverCrateRow: View {
         .padding(.horizontal, KimaSpacing.lg)
         .background(row.isCurrent ? KimaColor.surface : Color.clear)
         .contentShape(Rectangle())
-        .onTapGesture { row.handleTap() }
+        .onTapGesture { row.onTap() }
     }
 }
 

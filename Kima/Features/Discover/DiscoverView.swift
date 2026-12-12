@@ -102,31 +102,14 @@ struct DiscoverView: View {
 
         return VStack(alignment: .leading, spacing: 0) {
             if let pick {
-                DiscoverFeaturedPick(
-                    row: DiscoverRowDispatch(
-                        track: pick,
-                        index: 1,
-                        displayState: player.displayState(of: pick.id),
-                        onPlay: { handlePlayTrack(id: pick.id, in: playlist) },
-                        onTogglePlay: { player.togglePlayPause() },
-                        onLike: { Task { await vm.toggleLike(track: pick, using: env.client) } }
-                    )
-                )
-                .padding(.bottom, featured.isEmpty && tail.isEmpty ? 0 : KimaSpacing.lg)
+                DiscoverFeaturedPick(row: pickRow(pick, index: 1, in: playlist))
+                    .padding(.bottom, featured.isEmpty && tail.isEmpty ? 0 : KimaSpacing.lg)
             }
 
             if !featured.isEmpty {
                 VStack(alignment: .leading, spacing: KimaSpacing.xs) {
                     ForEach(Array(featured.enumerated()), id: \.element.id) { i, track in
-                        let row = DiscoverRowDispatch(
-                            track: track,
-                            index: i + 2,
-                            displayState: player.displayState(of: track.id),
-                            onPlay: { handlePlayTrack(id: track.id, in: playlist) },
-                            onTogglePlay: { player.togglePlayPause() },
-                            onLike: { Task { await vm.toggleLike(track: track, using: env.client) } }
-                        )
-                        DiscoverFeaturedRow(row: row)
+                        DiscoverFeaturedRow(row: pickRow(track, index: i + 2, in: playlist))
                     }
                 }
                 .padding(.bottom, tail.isEmpty ? 0 : KimaSpacing.sm)
@@ -136,18 +119,24 @@ struct DiscoverView: View {
                 KimaSectionHeader(title: "more from this week")
 
                 ForEach(Array(tail.enumerated()), id: \.element.id) { i, track in
-                    let row = DiscoverRowDispatch(
-                        track: track,
-                        index: i + 2 + featured.count,
-                        displayState: player.displayState(of: track.id),
-                        onPlay: { handlePlayTrack(id: track.id, in: playlist) },
-                        onTogglePlay: { player.togglePlayPause() },
-                        onLike: { Task { await vm.toggleLike(track: track, using: env.client) } }
-                    )
-                    DiscoverCrateRow(row: row)
+                    DiscoverCrateRow(row: pickRow(track, index: i + 2 + featured.count, in: playlist))
                 }
             }
         }
+    }
+
+    /// The one row every pick shares (hero, featured, crate): its tap is the controller's
+    /// row-tap dispatch, so the current pick toggles and any other plays the crate from it.
+    private func pickRow(_ track: DiscoverTrack, index: Int, in playlist: DiscoverPlaylist) -> DiscoverRowDispatch {
+        DiscoverRowDispatch(
+            track: track,
+            index: index,
+            displayState: player.displayState(of: track.id),
+            onTap: {
+                player.handleRowTap(.discover, trackId: track.id) { handlePlayTrack(id: track.id, in: playlist) }
+            },
+            onLike: { Task { await vm.toggleLike(track: track, using: env.client) } }
+        )
     }
 
     // MARK: - Unavailable albums section

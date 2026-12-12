@@ -22,7 +22,7 @@ class LongFormSessionTestCase: XCTestCase {
     override func tearDown() async throws {
         for c in controllers {
             c.stopLongForm()   // its progress timer and resign observer
-            c.engine.clear()
+            c.scriptedEngine.clear()
         }
         controllers = []
         host?.stop()
@@ -34,7 +34,7 @@ class LongFormSessionTestCase: XCTestCase {
     func controller(orderSeed: UInt64? = nil, nextBody: String? = nil) throws -> PlaybackController {
         let hanging = try host ?? HangingHost()
         host = hanging
-        let c = PlaybackController.silentLoading(baseURL: hanging.baseURL, orderSeed: orderSeed)
+        let c = PlaybackController.scriptedLoading(baseURL: hanging.baseURL, orderSeed: orderSeed)
         answer(nextBody: nextBody)
         controllers.append(c)
         return c
@@ -70,7 +70,7 @@ class LongFormSessionTestCase: XCTestCase {
             c.playPodcastSample(snippet, of: preview, itunesId: "100", client: client)
         }
         // The ticket is minted and the load has reached the engine: what ends or saves next belongs to this item.
-        await waitUntil(message: "the load reached the engine") { !c.engine.snapshot.isLoadPending }
+        await waitUntil(message: "the load reached the engine") { !c.scriptedEngine.snapshot.isLoadPending }
     }
 
     /// The answer to "what plays after e1": e2, which left off at `progress` seconds.
@@ -90,7 +90,7 @@ class LongFormSessionTestCase: XCTestCase {
 
     /// The path the engine was asked to load.
     func loadedPath(_ c: PlaybackController) -> String? {
-        (c.engine.player.currentItem?.asset as? AVURLAsset)?.url.path
+        c.scriptedEngine.loads.last?.url.path
     }
 
     /// The paths asked of the server so far.

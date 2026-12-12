@@ -14,13 +14,13 @@ final class PlaybackDispatchTests: XCTestCase {
     /// place — no queue replacement, no new play request (the re-spelled page branch's bug was
     /// falling into start-over here).
     func testTrackHeroTapResumesPausedOwnedSession() throws {
-        let c = PlaybackController.stubbed()
+        let c = PlaybackController.scripted()
         c.seedQueue([try Track.fixture("a"), try Track.fixture("b")])
-        c.engine.status = .paused                      // the bug's exact state, literally
+        c.scriptedEngine.show(.paused)                      // the bug's exact state, literally
 
         c.handleHeroTap(trackIds: ["a", "z"], tracks: [try Track.fixture("z")])
 
-        XCTAssertTrue(c.engine.wantsPlayback, "a paused owned session must resume")
+        XCTAssertTrue(c.scriptedEngine.wantsPlayback, "a paused owned session must resume")
         XCTAssertEqual(c.queue.map(\.id), ["a", "b"], "resuming must not replace the queue")
         XCTAssertEqual(c.playRequestCount, 0, "resuming is not a new play request")
     }
@@ -28,14 +28,13 @@ final class PlaybackDispatchTests: XCTestCase {
     /// The same hero while its sound plays: the opposite decision on the same ownership —
     /// pause what you hear, queue untouched.
     func testTrackHeroTapPausesWhileAudible() throws {
-        let c = PlaybackController.stubbed()
+        let c = PlaybackController.scripted()
         c.seedQueue([try Track.fixture("a")])
-        c.engine.wantsPlayback = true
-        c.engine.applyTimeControlStatus(.playing)          // genuinely audible, mirrors and all
+        c.scriptedEngine.show(.playing)          // genuinely audible
 
         c.handleHeroTap(trackIds: ["a"], tracks: [try Track.fixture("z")])
 
-        XCTAssertFalse(c.engine.wantsPlayback, "an audible owned session must pause")
+        XCTAssertFalse(c.scriptedEngine.wantsPlayback, "an audible owned session must pause")
         XCTAssertEqual(c.queue.map(\.id), ["a"], "pausing must not replace the queue")
     }
 
@@ -43,23 +42,22 @@ final class PlaybackDispatchTests: XCTestCase {
     /// through it and the tap must pause too — display and dispatch read the same precedence
     /// (CODING_STANDARDS §Precedence mirrors dispatch; this is the matrix's overlap state).
     func testTrackHeroTapPausesWhileFetching() throws {
-        let c = PlaybackController.stubbed()
+        let c = PlaybackController.scripted()
         c.seedQueue([try Track.fixture("a")])
-        c.engine.wantsPlayback = true
-        c.engine.status = .loading               // fetching: isWaitingForAudio, not yet playing
+        c.scriptedEngine.show(EngineScene(status: .loading, wantsPlayback: true))               // fetching: isWaitingForAudio, not yet playing
 
         c.handleHeroTap(trackIds: ["a"], tracks: [try Track.fixture("z")])
 
-        XCTAssertFalse(c.engine.wantsPlayback, "an owned session mid-fetch must pause the fetch")
+        XCTAssertFalse(c.scriptedEngine.wantsPlayback, "an owned session mid-fetch must pause the fetch")
         XCTAssertEqual(c.queue.map(\.id), ["a"], "pausing a fetch must not replace the queue")
     }
 
     /// Another page's session (or none): the same tap starts the given tracks fresh — the queue
     /// the page handed over, from its top, as one new play request.
     func testTrackHeroTapStartsFreshWhenNotOwned() throws {
-        let c = PlaybackController.stubbed()
+        let c = PlaybackController.scripted()
         c.seedQueue([try Track.fixture("a")])
-        c.engine.status = .paused
+        c.scriptedEngine.show(EngineScene(status: .paused))
 
         c.handleHeroTap(trackIds: ["z"], tracks: [try Track.fixture("x"), try Track.fixture("y")])
 
@@ -74,43 +72,42 @@ final class PlaybackDispatchTests: XCTestCase {
     /// page — to the same dispatch: a paused session holding a track the page claims resumes
     /// in place, and the start action is never reached.
     func testPredicateHeroTapResumesPausedOwnedSession() throws {
-        let c = PlaybackController.stubbed()
+        let c = PlaybackController.scripted()
         c.seedQueue([Track.fixture("a", artist: .ref(id: nil, name: "Aurora"))])   // name-only: the fallback case
-        c.engine.status = .paused
+        c.scriptedEngine.show(EngineScene(status: .paused))
 
         var started = false
         c.handleHeroTap(owns: { $0.artist?.name == "Aurora" }, start: { started = true })
 
-        XCTAssertTrue(c.engine.wantsPlayback, "a paused session holding the page's track must resume")
+        XCTAssertTrue(c.scriptedEngine.wantsPlayback, "a paused session holding the page's track must resume")
         XCTAssertFalse(started, "owning the session means never starting over")
     }
 
     /// The same hero over another artist's session: the tap runs the page's start action — the
     /// play-all fetch is the page's own — and dispatch itself touches nothing.
     func testPredicateHeroTapRunsStartActionWhenNotOwned() throws {
-        let c = PlaybackController.stubbed()
+        let c = PlaybackController.scripted()
         c.seedQueue([Track.fixture("a", artist: .ref(id: "other", name: "Other"))])
-        c.engine.status = .paused
+        c.scriptedEngine.show(EngineScene(status: .paused))
 
         var started = false
         c.handleHeroTap(owns: { $0.artist?.id == "aurora" }, start: { started = true })
 
         XCTAssertTrue(started, "a not-owned tap must run the page's start action")
-        XCTAssertFalse(c.engine.wantsPlayback, "starting over is the page's job; dispatch must not also toggle")
+        XCTAssertFalse(c.scriptedEngine.wantsPlayback, "starting over is the page's job; dispatch must not also toggle")
     }
 
     /// The same hero while its sound plays — the opposite decision on the same predicate: pause
     /// what you hear, and never reach the start action.
     func testPredicateHeroTapPausesWhileAudible() throws {
-        let c = PlaybackController.stubbed()
+        let c = PlaybackController.scripted()
         c.seedQueue([Track.fixture("a", artist: .ref(id: "aurora", name: "Aurora"))])
-        c.engine.wantsPlayback = true
-        c.engine.applyTimeControlStatus(.playing)
+        c.scriptedEngine.show(.playing)
 
         var started = false
         c.handleHeroTap(owns: { $0.artist?.id == "aurora" }, start: { started = true })
 
-        XCTAssertFalse(c.engine.wantsPlayback, "an audible owned session must pause")
+        XCTAssertFalse(c.scriptedEngine.wantsPlayback, "an audible owned session must pause")
         XCTAssertFalse(started, "pausing is not starting over")
     }
 
@@ -119,47 +116,45 @@ final class PlaybackDispatchTests: XCTestCase {
     /// The podcast hero asks the show question — does main playback hold an episode of *this*
     /// show? Paused and owned: the tap resumes it; play-latest is never reached.
     func testPodcastHeroTapResumesPausedOwnedShow() throws {
-        let c = PlaybackController.stubbed()
+        let c = PlaybackController.scripted()
         let ep = try Episode.fixture("e1")
         c.playbackType = .podcastEpisode(podcastId: "sh1", episode: ep, queue: [ep])
-        c.engine.status = .paused
+        c.scriptedEngine.show(EngineScene(status: .paused))
 
         var started = false
         c.handleHeroTap(podcastId: "sh1", start: { started = true })
 
-        XCTAssertTrue(c.engine.wantsPlayback, "a paused session of this show must resume")
+        XCTAssertTrue(c.scriptedEngine.wantsPlayback, "a paused session of this show must resume")
         XCTAssertFalse(started, "owning the session means never playing latest")
     }
 
     /// The same hero while the episode plays: pause what you hear; play-latest untouched.
     func testPodcastHeroTapPausesWhileAudible() throws {
-        let c = PlaybackController.stubbed()
+        let c = PlaybackController.scripted()
         let ep = try Episode.fixture("e1")
         c.playbackType = .podcastEpisode(podcastId: "sh1", episode: ep, queue: [ep])
-        c.engine.wantsPlayback = true
-        c.engine.applyTimeControlStatus(.playing)
+        c.scriptedEngine.show(.playing)
 
         var started = false
         c.handleHeroTap(podcastId: "sh1", start: { started = true })
 
-        XCTAssertFalse(c.engine.wantsPlayback, "an audible owned show must pause")
+        XCTAssertFalse(c.scriptedEngine.wantsPlayback, "an audible owned show must pause")
         XCTAssertFalse(started, "pausing is not playing latest")
     }
 
     /// Another show holds the session: this hero's tap runs play-latest and dispatch touches
     /// nothing — a page never pauses another show's sound on its way to starting its own.
     func testPodcastHeroTapPlaysLatestWhenAnotherShowOwns() throws {
-        let c = PlaybackController.stubbed()
+        let c = PlaybackController.scripted()
         let ep = try Episode.fixture("e9")
         c.playbackType = .podcastEpisode(podcastId: "sh2", episode: ep, queue: [ep])
-        c.engine.wantsPlayback = true
-        c.engine.applyTimeControlStatus(.playing)
+        c.scriptedEngine.show(.playing)
 
         var started = false
         c.handleHeroTap(podcastId: "sh1", start: { started = true })
 
         XCTAssertTrue(started, "a not-owned tap must run play-latest")
-        XCTAssertTrue(c.engine.wantsPlayback, "dispatch must not pause another show's sound")
+        XCTAssertTrue(c.scriptedEngine.wantsPlayback, "dispatch must not pause another show's sound")
     }
 
     // MARK: - Audiobook heroes (detail, series)
@@ -167,46 +162,45 @@ final class PlaybackDispatchTests: XCTestCase {
     /// The book hero asks the book question — does main playback hold *this* book's session?
     /// Paused and owned: resume at position; the start action never runs.
     func testAudiobookHeroTapResumesPausedOwnedBook() throws {
-        let c = PlaybackController.stubbed()
+        let c = PlaybackController.scripted()
         c.playbackType = .audiobook(BookSession(bookId: "bk1", totalDuration: 100,
             files: [AudiobookTrack(index: 1, startOffset: 0, duration: 100)]))
-        c.engine.status = .paused
+        c.scriptedEngine.show(EngineScene(status: .paused))
 
         var started = false
         c.handleHeroTap(bookId: "bk1", start: { started = true })
 
-        XCTAssertTrue(c.engine.wantsPlayback, "a paused session of this book must resume")
+        XCTAssertTrue(c.scriptedEngine.wantsPlayback, "a paused session of this book must resume")
         XCTAssertFalse(started, "owning the session means never starting the book again")
     }
 
     /// The same hero while its sound plays: pause what you hear. The page's local
     /// `audible ? pause : resume` re-spelled exactly this decision from appearance alone.
     func testAudiobookHeroTapPausesWhileAudible() throws {
-        let c = PlaybackController.stubbed()
+        let c = PlaybackController.scripted()
         c.playbackType = .audiobook(BookSession(bookId: "bk1", totalDuration: 100,
             files: [AudiobookTrack(index: 1, startOffset: 0, duration: 100)]))
-        c.engine.wantsPlayback = true
-        c.engine.applyTimeControlStatus(.playing)
+        c.scriptedEngine.show(.playing)
 
         var started = false
         c.handleHeroTap(bookId: "bk1", start: { started = true })
 
-        XCTAssertFalse(c.engine.wantsPlayback, "an audible owned book must pause")
+        XCTAssertFalse(c.scriptedEngine.wantsPlayback, "an audible owned book must pause")
         XCTAssertFalse(started, "pausing is not starting the book again")
     }
 
     /// Another session (here a paused track queue) holds playback: the tap runs the page's
     /// play-book action; dispatch itself toggles nothing.
     func testAudiobookHeroTapStartsFreshWhenNotOwned() throws {
-        let c = PlaybackController.stubbed()
+        let c = PlaybackController.scripted()
         c.seedQueue([try Track.fixture("a")])
-        c.engine.status = .paused
+        c.scriptedEngine.show(EngineScene(status: .paused))
 
         var started = false
         c.handleHeroTap(bookId: "bk1", start: { started = true })
 
         XCTAssertTrue(started, "a not-owned tap must run the page's play-book action")
-        XCTAssertFalse(c.engine.wantsPlayback, "starting is the page's job; dispatch must not also toggle")
+        XCTAssertFalse(c.scriptedEngine.wantsPlayback, "starting is the page's job; dispatch must not also toggle")
     }
 
     // MARK: - Awaited book hero (CarPlay rows fetch detail before they can start)
@@ -216,16 +210,16 @@ final class PlaybackDispatchTests: XCTestCase {
     /// could restart the book at 0 over the listener's real place — is never reached. That is
     /// CarPlay's double-tap guard (ticket 07) living in the dispatch, not on the surface.
     func testAwaitedBookHeroTapResumesPausedOwnedBook() async throws {
-        let c = PlaybackController.stubbed()
+        let c = PlaybackController.scripted()
         c.playbackType = .audiobook(BookSession(bookId: "bk1", totalDuration: 100,
             files: [AudiobookTrack(index: 1, startOffset: 0, duration: 100)]))
-        c.engine.status = .paused
+        c.scriptedEngine.show(EngineScene(status: .paused))
 
         var started = false
         let start: () async -> Void = { started = true }
         await c.handleHeroTap(bookId: "bk1", start: start)
 
-        XCTAssertTrue(c.engine.wantsPlayback, "a paused session of this book must resume")
+        XCTAssertTrue(c.scriptedEngine.wantsPlayback, "a paused session of this book must resume")
         XCTAssertFalse(started, "owning the session means never re-fetching the book")
     }
 
@@ -233,17 +227,16 @@ final class PlaybackDispatchTests: XCTestCase {
     /// ownership — pause what you hear, and still no fetch. CarPlay's row kept asking this
     /// of raw engine state (`!isPlaying`) instead of asking the dispatch.
     func testAwaitedBookHeroTapPausesWhileAudible() async throws {
-        let c = PlaybackController.stubbed()
+        let c = PlaybackController.scripted()
         c.playbackType = .audiobook(BookSession(bookId: "bk1", totalDuration: 100,
             files: [AudiobookTrack(index: 1, startOffset: 0, duration: 100)]))
-        c.engine.wantsPlayback = true
-        c.engine.applyTimeControlStatus(.playing)
+        c.scriptedEngine.show(.playing)
 
         var started = false
         let start: () async -> Void = { started = true }
         await c.handleHeroTap(bookId: "bk1", start: start)
 
-        XCTAssertFalse(c.engine.wantsPlayback, "an audible owned book must pause")
+        XCTAssertFalse(c.scriptedEngine.wantsPlayback, "an audible owned book must pause")
         XCTAssertFalse(started, "pausing is not re-fetching the book")
     }
 
@@ -251,9 +244,9 @@ final class PlaybackDispatchTests: XCTestCase {
     /// has *finished* by the time dispatch returns (the caller's fetch-failure feedback waits
     /// on that), while dispatch itself toggles nothing.
     func testAwaitedBookHeroTapRunsAwaitedStartWhenNotOwned() async throws {
-        let c = PlaybackController.stubbed()
+        let c = PlaybackController.scripted()
         c.seedQueue([try Track.fixture("a")])
-        c.engine.status = .paused
+        c.scriptedEngine.show(EngineScene(status: .paused))
 
         var started = false
         let start: () async -> Void = {
@@ -263,6 +256,6 @@ final class PlaybackDispatchTests: XCTestCase {
         await c.handleHeroTap(bookId: "bk1", start: start)
 
         XCTAssertTrue(started, "a not-owned tap must finish the page's fetch-and-play action")
-        XCTAssertFalse(c.engine.wantsPlayback, "starting is the page's job; dispatch must not also toggle")
+        XCTAssertFalse(c.scriptedEngine.wantsPlayback, "starting is the page's job; dispatch must not also toggle")
     }
 }

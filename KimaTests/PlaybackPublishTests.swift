@@ -10,7 +10,7 @@ final class PlaybackPublishTests: PendingLoadTestCase {
 
     /// Two tracks, a load that stays pending (a host that never answers), and the two hooks counted.
     private func rig(at index: Int = 0) async throws -> (PlaybackController, () -> Counts) {
-        let c = PlaybackController.silentLoading(baseURL: "https://192.0.2.1")
+        let c = PlaybackController.scriptedLoading(baseURL: "https://192.0.2.1")
         c.apiClient = .stubbed()
         c.seedQueue([try Track.fixture("a"), try Track.fixture("b")])
         c.seedCursor(at: index)
@@ -46,7 +46,7 @@ final class PlaybackPublishTests: PendingLoadTestCase {
 
     func testPreviousPublishesTheNewTrack() async throws {
         let (c, counts) = try await rig(at: 1)
-        c.engine.currentTime = 0
+        c.scriptedEngine.at(0)
         c.previous()
         XCTAssertEqual(c.currentIndex, 0)
         await loadStarted(c)

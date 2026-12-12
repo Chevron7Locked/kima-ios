@@ -49,21 +49,21 @@ final class StationRefillTests: XCTestCase {
     }
 
     func testPlayingTheLastSongAppendsTheNextBatch() async throws {
-        let c = PlaybackController.stubbed()
+        let c = PlaybackController.scripted()
         c.playStation(try tracks(["a"]), serverOrdered: true) { try self.tracks(["b", "c"]) }
         try await Task.sleep(for: .milliseconds(300))
         XCTAssertEqual(c.queue.map(\.id), ["a", "b", "c"])
     }
 
     func testANewQueueEndsTheStation() throws {
-        let c = PlaybackController.stubbed()
+        let c = PlaybackController.scripted()
         c.playStation(try tracks(["a", "b"]), serverOrdered: false) { [] }
         c.play(tracks: try tracks(["x"]))
         XCTAssertNil(c.stationSession)
     }
 
     func testQueueEndingWhileARefillLoadsResumesAtTheFirstNewSong() async throws {
-        let c = PlaybackController.stubbed()
+        let c = PlaybackController.scripted()
         c.playStation(try tracks(["a"]), serverOrdered: false) {
             try await Task.sleep(for: .milliseconds(200))
             return try self.tracks(["b"])
@@ -77,7 +77,7 @@ final class StationRefillTests: XCTestCase {
     func testAFailedRefillDoesNotStartALaterBatchOnItsOwn() async throws {
         struct Boom: Error {}
         var calls = 0
-        let c = PlaybackController.stubbed()
+        let c = PlaybackController.scripted()
         c.playStation(try tracks(["a"]), serverOrdered: false) {
             calls += 1
             if calls <= 2 { throw Boom() }
@@ -93,7 +93,7 @@ final class StationRefillTests: XCTestCase {
     }
 
     func testATransportTapWhileTheRefillLoadsCancelsTheResume() async throws {
-        let c = PlaybackController.stubbed()
+        let c = PlaybackController.scripted()
         c.playStation(try tracks(["a"]), serverOrdered: false) {
             try await Task.sleep(for: .milliseconds(200))
             return try self.tracks(["b"])
@@ -106,7 +106,7 @@ final class StationRefillTests: XCTestCase {
     }
 
     func testAServerOrderedStationGivesTheListenersShuffleBack() throws {
-        let c = PlaybackController.stubbed()
+        let c = PlaybackController.scripted()
         c.play(tracks: try tracks(["x", "y"]), shuffle: true)
         c.playStation(try tracks(["a", "b"]), serverOrdered: true) { [] }
         XCTAssertFalse(c.isShuffle)
@@ -118,7 +118,7 @@ final class StationRefillTests: XCTestCase {
     }
 
     func testAStationThatRunsDryGivesTheListenersShuffleBack() async throws {
-        let c = PlaybackController.stubbed()
+        let c = PlaybackController.scripted()
         c.play(tracks: try tracks(["x", "y"]), shuffle: true)
         c.playStation(try tracks(["a"]), serverOrdered: true) { [] }   // its first refill brings nothing
         try await Task.sleep(for: .milliseconds(200))
@@ -128,14 +128,14 @@ final class StationRefillTests: XCTestCase {
     }
 
     func testServerOrderedStationRefusesShuffle() throws {
-        let c = PlaybackController.stubbed()
+        let c = PlaybackController.scripted()
         c.playStation(try tracks(["a", "b"]), serverOrdered: true) { [] }
         c.toggleShuffle()
         XCTAssertFalse(c.isShuffle)
     }
 
     func testASongsBatchLandsShuffledAmongItselfAtTheEndUnderShuffle() async throws {
-        let c = PlaybackController.stubbed(orderSeed: 5)
+        let c = PlaybackController.scripted(orderSeed: 5)
         c.toggleShuffle()   // the listener's shuffle setting, which a station that is not in order keeps
         c.playStation(try tracks(["a"]), serverOrdered: false) {
             try await Task.sleep(for: .milliseconds(100))
@@ -149,7 +149,7 @@ final class StationRefillTests: XCTestCase {
     }
 
     func testAShuffledStationResumesAtTheFirstSongOfTheLandedBatchInPlayOrder() async throws {
-        let c = PlaybackController.stubbed(orderSeed: 6)
+        let c = PlaybackController.scripted(orderSeed: 6)
         c.toggleShuffle()
         c.playStation(try tracks(["a"]), serverOrdered: false) {
             try await Task.sleep(for: .milliseconds(100))

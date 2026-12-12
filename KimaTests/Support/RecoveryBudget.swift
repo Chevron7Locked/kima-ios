@@ -7,7 +7,7 @@ extension PlaybackController {
     /// strikes on top, one more item error each. Marks the load as having reached ready, so no gone check is
     /// asked. The next real failure (`handleFailed`) meets the policy past the budget.
     func spendTheRebuildBudget(strikes: Int = 0) {
-        engine.currentLoadReachedReady = true
+        scriptedEngine.ready(announcing: false)
         for _ in 0..<(PlaybackRecovery.maxAttempts + strikes) { _ = recovery.decide(.itemError, recoverySituation) }
     }
 }

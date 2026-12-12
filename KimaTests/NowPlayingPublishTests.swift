@@ -11,7 +11,7 @@ import MediaPlayer
 final class NowPlayingPublishTests: XCTestCase {
 
     private func controller() -> PlaybackController {
-        PlaybackController(server: KimaServer(baseURL: URL(string: "http://test.local")!), engine: PlaybackEngine())
+        PlaybackController.scripted(baseURL: "http://test.local")
     }
 
     /// The music track every state test stages, so the publish path has a session to speak for.
@@ -31,6 +31,15 @@ final class NowPlayingPublishTests: XCTestCase {
         return c
     }
 
+    /// Published state is process-global, and an earlier class's controller may still owe it one publish (a change
+    /// is published one main-actor turn after it, and a publish re-arms for the next). A few turns drain that chain
+    /// (the count is a margin, not a measured minimum); then start from a blank lock screen.
+    override func setUp() async throws {
+        for _ in 0..<5 { await Task.yield() }
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+        MPNowPlayingInfoCenter.default().playbackState = .stopped
+    }
+
     /// Published state is process-global; clear it so this class can't leak a session into others.
     override nonisolated func tearDown() {
         MainActor.assumeIsolated {
@@ -47,8 +56,7 @@ final class NowPlayingPublishTests: XCTestCase {
     /// paused here: play offered while a tap paused.
     func testFetchWindowPublishesPlaying() async throws {
         let c = try seededMusic()
-        c.engine.wantsPlayback = true
-        c.engine.status = .buffering
+        c.scriptedEngine.show(EngineScene(status: .buffering, wantsPlayback: true))
         await c.lockScreenSettled()
         XCTAssertEqual(MPNowPlayingInfoCenter.default().playbackState, .playing)
     }
@@ -57,8 +65,7 @@ final class NowPlayingPublishTests: XCTestCase {
     /// published rate stays zero — the scrubber holds its position instead of drifting and snapping.
     func testFetchWindowFreezesPositionWhileShowingPause() async throws {
         let c = try seededMusic()
-        c.engine.wantsPlayback = true
-        c.engine.status = .loading
+        c.scriptedEngine.show(EngineScene(status: .loading, wantsPlayback: true))
         await c.lockScreenSettled()
         XCTAssertEqual(MPNowPlayingInfoCenter.default().playbackState, .playing)
         let rate = MPNowPlayingInfoCenter.default().nowPlayingInfo?[MPNowPlayingInfoPropertyPlaybackRate] as? Double
@@ -70,7 +77,7 @@ final class NowPlayingPublishTests: XCTestCase {
     /// Sound out: playing — the pause glyph a tap will honor.
     func testAudiblePublishesPlaying() async throws {
         let c = try seededMusic()
-        c.engine.isPlaying = true
+        c.scriptedEngine.show(.playing)
         await c.lockScreenSettled()
         XCTAssertEqual(MPNowPlayingInfoCenter.default().playbackState, .playing)
         let rate = MPNowPlayingInfoCenter.default().nowPlayingInfo?[MPNowPlayingInfoPropertyPlaybackRate] as? Double
@@ -80,7 +87,7 @@ final class NowPlayingPublishTests: XCTestCase {
     /// A paused session publishes paused: the lock screen offers play, and a tap resumes.
     func testPausedSessionPublishesPaused() async throws {
         let c = try seededMusic()
-        c.engine.status = .paused
+        c.scriptedEngine.show(EngineScene(status: .paused))
         await c.lockScreenSettled()
         XCTAssertEqual(MPNowPlayingInfoCenter.default().playbackState, .paused)
     }
@@ -89,10 +96,10 @@ final class NowPlayingPublishTests: XCTestCase {
     /// as what it is, not as a paused transport. The old two-valued publish could not say this.
     func testStoppedSessionPublishesStopped() async throws {
         let c = try seededMusic()
-        c.engine.status = .paused
+        c.scriptedEngine.show(EngineScene(status: .paused))
         await c.lockScreenSettled()
         XCTAssertEqual(MPNowPlayingInfoCenter.default().playbackState, .paused)
-        c.engine.status = .idle   // staged, playback not wanted
+        c.scriptedEngine.show(.stopped)   // staged, playback not wanted
         await c.lockScreenSettled()
         XCTAssertEqual(MPNowPlayingInfoCenter.default().playbackState, .stopped)
     }
@@ -101,8 +108,7 @@ final class NowPlayingPublishTests: XCTestCase {
     /// play retries through `togglePlayPause`'s precedence — honest without pretending otherwise.
     func testErroredItemPublishesPlayAffordance() async throws {
         let c = try seededMusic()
-        c.engine.status = .error
-        c.engine.audioError = "stream died"
+        c.scriptedEngine.show(EngineScene(status: .error, audioError: "stream died"))
         await c.lockScreenSettled()
         XCTAssertEqual(MPNowPlayingInfoCenter.default().playbackState, .paused)
     }
@@ -111,7 +117,7 @@ final class NowPlayingPublishTests: XCTestCase {
     /// the same reading `EngineStatus.blocked` promises in-app.
     func testBlockedPublishesPlayAffordance() async throws {
         let c = try seededMusic()
-        c.engine.status = .blocked
+        c.scriptedEngine.show(EngineScene(status: .blocked))
         await c.lockScreenSettled()
         XCTAssertEqual(MPNowPlayingInfoCenter.default().playbackState, .paused)
     }
@@ -122,8 +128,7 @@ final class NowPlayingPublishTests: XCTestCase {
     /// sound shows pause on the lock screen too — the surface where build 20's mislabel lived.
     func testPodcastFetchWindowPublishesPlaying() async throws {
         let c = try seededPodcast()
-        c.engine.wantsPlayback = true
-        c.engine.status = .buffering
+        c.scriptedEngine.show(EngineScene(status: .buffering, wantsPlayback: true))
         await c.lockScreenSettled()
         XCTAssertEqual(MPNowPlayingInfoCenter.default().playbackState, .playing)
     }
@@ -132,7 +137,7 @@ final class NowPlayingPublishTests: XCTestCase {
     /// podcast as playing.
     func testPodcastPausedPublishesPaused() async throws {
         let c = try seededPodcast()
-        c.engine.status = .paused
+        c.scriptedEngine.show(EngineScene(status: .paused))
         await c.lockScreenSettled()
         XCTAssertEqual(MPNowPlayingInfoCenter.default().playbackState, .paused)
     }
@@ -170,7 +175,7 @@ final class NowPlayingPublishTests: XCTestCase {
         let c = try seededPodcast()
         c.podcastSpeed = 1.5
         c.audiobookSpeed = 1.25
-        c.engine.isPlaying = true
+        c.scriptedEngine.show(.playing)
         await c.lockScreenSettled()
         XCTAssertEqual(info()?[MPNowPlayingInfoPropertyPlaybackRate] as? Double, 1.5)
         c.playbackType = .audiobook(.singleFile())

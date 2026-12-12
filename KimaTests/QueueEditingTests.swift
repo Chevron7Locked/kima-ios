@@ -5,12 +5,12 @@ import XCTest
 final class QueueEditingTests: XCTestCase {
 
     private func controller() -> PlaybackController {
-        PlaybackController(server: KimaServer(baseURL: URL(string: "http://test.local")!), engine: PlaybackEngine())
+        PlaybackController.scripted(baseURL: "http://test.local")
     }
 
     private func shuffled() throws -> PlaybackController {
         // the play order's own tests pin the exact order; here the controller only has to forward
-        let c = PlaybackController.silent(orderSeed: 7)
+        let c = PlaybackController.scripted(orderSeed: 7)
         c.seedQueue([try Track.fixture("a"), try Track.fixture("b"), try Track.fixture("c"), try Track.fixture("d")], shuffle: true)
         c.seedCursor(at: c.order.playOrder[1])
         return c

@@ -12,7 +12,7 @@ final class LongFormSessionTests: LongFormSessionTestCase {
         let c = try controller()
         try await start(.audiobook, on: c, progress: 123)
         XCTAssertEqual(c.longFormSession?.lastSavedTime, 123)
-        await waitUntil(message: "the load carries the start position") { c.engine.pendingSeek == 123 }
+        await waitUntil(message: "the load carries the start position") { c.scriptedEngine.pendingSeek == 123 }
         guard case .audiobook(let book) = c.playbackType else { return XCTFail("not an audiobook: \(c.playbackType)") }
         XCTAssertEqual(book.bookId, "b1")
         XCTAssertEqual(c.longFormNowPlayingMeta?.title, "book")
@@ -26,14 +26,14 @@ final class LongFormSessionTests: LongFormSessionTestCase {
         let c = try controller()
         try await start(.audiobook, on: c, progress: nil, resumeAt: 200)
         XCTAssertEqual(c.longFormSession?.lastSavedTime, 200)
-        await waitUntil(message: "the load carries the start position") { c.engine.pendingSeek == 200 }
+        await waitUntil(message: "the load carries the start position") { c.scriptedEngine.pendingSeek == 200 }
     }
 
     func testAnEpisodeStartsWhereItLeftOff() async throws {
         let c = try controller()
         try await start(.episode, on: c, progress: 456)
         XCTAssertEqual(c.longFormSession?.lastSavedTime, 456)
-        await waitUntil(message: "the load carries the start position") { c.engine.pendingSeek == 456 }
+        await waitUntil(message: "the load carries the start position") { c.scriptedEngine.pendingSeek == 456 }
         XCTAssertEqual(playingId(c), "e1")
         XCTAssertEqual(c.longFormNowPlayingMeta?.title, "e1")
         XCTAssertEqual(c.longFormNowPlayingMeta?.artist, "show")
@@ -46,8 +46,8 @@ final class LongFormSessionTests: LongFormSessionTestCase {
         let c = try controller()
         try await start(.sample, on: c, progress: 456)
         XCTAssertEqual(c.longFormSession?.lastSavedTime, 0)
-        await waitUntil(message: "the load is under way") { c.engine.status == .loading }
-        XCTAssertNil(c.engine.pendingSeek)
+        await waitUntil(message: "the load is under way") { c.scriptedEngine.status == .loading }
+        XCTAssertNil(c.scriptedEngine.pendingSeek)
         XCTAssertEqual(playingId(c), "sample-100")
         XCTAssertEqual(c.longFormNowPlayingMeta?.title, "First")
         XCTAssertEqual(c.longFormNowPlayingMeta?.artist, "Show")
@@ -67,7 +67,7 @@ final class LongFormSessionTests: LongFormSessionTestCase {
             c.nowPlayingHook = { published += 1 }
             try await start(entry, on: c)
             await c.lockScreenSettled()
-            XCTAssertTrue(c.engine.wantsPlayback, "\(entry)")
+            XCTAssertTrue(c.scriptedEngine.wantsPlayback, "\(entry)")
             XCTAssertGreaterThan(published, 0, "\(entry)")
         }
     }
@@ -95,7 +95,7 @@ final class LongFormSessionTests: LongFormSessionTestCase {
             c.audiobookSpeed = 1.5
             c.podcastSpeed = 1.25
             try await start(entry, on: c)
-            await waitUntil(message: "the load carries the speed: \(entry)") { c.engine.speed == expected[entry] }
+            await waitUntil(message: "the load carries the speed: \(entry)") { c.scriptedEngine.speed == expected[entry] }
         }
     }
 
@@ -137,9 +137,9 @@ final class LongFormSessionTests: LongFormSessionTestCase {
     func testEachKindClaimsTheSpokenAudioSession() async throws {
         for entry in Entry.allCases {
             let c = try controller()
-            c.engine.claimAudioSession(mode: .default)
+            c.scriptedEngine.claimAudioSession(mode: .default)
             try await start(entry, on: c)
-            XCTAssertEqual(c.engine.sessionMode, .spokenAudio, "\(entry)")
+            XCTAssertEqual(c.scriptedEngine.sessionMode, .spokenAudio, "\(entry)")
         }
     }
 
@@ -196,25 +196,25 @@ final class LongFormSessionTests: LongFormSessionTestCase {
         let c = try controller()
         try await start(.episode, on: c)
         let before = c.longFormSession
-        let epoch = c.engine.loadEpoch
+        let epoch = c.scriptedEngine.loadEpoch
         let book = try JSONDecoder().decode(Audiobook.self, from: Data(
             #"{"id":"b2","title":"book","author":"a","duration":600,"trackCount":3}"#.utf8))
         StubURLProtocol.handler = { _ in (500, Data()) }   // the full detail, with its tracks, fails
         await c.playAudiobook(book, client: .stubbed())
         XCTAssertTrue(c.longFormSession === before, "the failed start replaced the session")
         XCTAssertEqual(playingId(c), "e1")
-        XCTAssertEqual(c.engine.loadEpoch, epoch, "the failed start loaded something")
+        XCTAssertEqual(c.scriptedEngine.loadEpoch, epoch, "the failed start loaded something")
         XCTAssertNotNil(c.playerNotice)
-        XCTAssertTrue(c.engine.wantsPlayback, "the failed start stopped what was playing")
+        XCTAssertTrue(c.scriptedEngine.wantsPlayback, "the failed start stopped what was playing")
     }
 
     /// Ticket 49 left open: a recovery rebuild of a sample loads its snippet again, not an episode's stream.
     func testARebuildOfASampleStreamsTheSnippetAgain() async throws {
         let c = try controller()
         try await start(.sample, on: c)
-        let epoch = c.engine.loadEpoch
+        let epoch = c.scriptedEngine.loadEpoch
         c.loadCurrentItem(from: .at(10), autoplay: true)
-        await waitUntil(message: "the rebuild loaded") { c.engine.snapshot.loadEpoch > epoch && !c.engine.snapshot.isLoadPending }
+        await waitUntil(message: "the rebuild loaded") { c.scriptedEngine.snapshot.loadEpoch > epoch && !c.scriptedEngine.snapshot.isLoadPending }
         XCTAssertEqual(loadedPath(c), "/api/podcasts/preview/100/snippet")
     }
 

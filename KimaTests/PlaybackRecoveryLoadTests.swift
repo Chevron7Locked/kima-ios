@@ -2,14 +2,14 @@ import XCTest
 @testable import Kima
 
 /// The controller as the recovery module's adapter: each decision is carried out through the one load path.
-/// The decisions themselves are `PlaybackRecoveryDecisionTests`; here the engine and the queue are real
-/// (`silentLoading`), the server is the stub.
+/// The decisions themselves are `PlaybackRecoveryDecisionTests`; here the engine is scripted and the queue is real
+/// (`scriptedLoading`), the server is the stub.
 @MainActor
 final class PlaybackRecoveryLoadTests: PendingLoadTestCase {
 
     /// What the stub's stream status answers for `a`; the ticket endpoint always answers.
     private func controller(streamStatus: Int, _ ids: String...) throws -> PlaybackController {
-        let c = PlaybackController.silentLoading(baseURL: "https://192.0.2.1")  // never answers: a load stays pending
+        let c = PlaybackController.scriptedLoading(baseURL: "https://192.0.2.1")  // never answers: a load stays pending
         c.apiClient = .stubbed()
         StubURLProtocol.handler = { req in
             if req.url?.path.hasSuffix("/auth/stream-ticket") == true {
@@ -54,7 +54,7 @@ final class PlaybackRecoveryLoadTests: PendingLoadTestCase {
     func testAnAnswerAfterANewerIntentIsDropped() async throws {
         let c = try controller(streamStatus: 404, "a", "b")
         c.handleFailed()
-        _ = c.engine.claimLoad()  // the user moved on while the server was being asked
+        _ = c.scriptedEngine.claimLoad()  // the user moved on while the server was being asked
         await waitUntil(message: "the server was never asked") { self.statusAsks == 1 }
         // The request is in and the answer is a main-actor hop away, so 0.3 s is slack; a guard that let
         // the answer through is caught by the mutant that removes it.
@@ -68,12 +68,12 @@ final class PlaybackRecoveryLoadTests: PendingLoadTestCase {
 
     func testARetryFetchesAFreshTicketEachTime() async throws {
         let c = try controller(streamStatus: 500, "a")
-        c.engine.currentLoadReachedReady = true
-        c.engine.currentTime = 42
+        c.scriptedEngine.ready(announcing: false)
+        c.scriptedEngine.at(42)
         c.handleFailed()
         await waitUntil(message: "the first rebuild never asked for a ticket") { self.ticketAsks == 1 }
-        c.engine.currentLoadReachedReady = true
-        c.engine.currentTime = 42
+        c.scriptedEngine.ready(announcing: false)
+        c.scriptedEngine.at(42)
         c.handleFailed()
         await waitUntil(message: "the second rebuild reused the rejected ticket") { self.ticketAsks == 2 }
         XCTAssertEqual(c.recovery.attempts, 2)
@@ -100,8 +100,8 @@ final class PlaybackRecoveryLoadTests: PendingLoadTestCase {
         c.nowPlayingHook = { lockScreen += 1 }
         c.handleFailed()
         await c.lockScreenSettled()
-        XCTAssertEqual(c.engine.status, .error)
-        XCTAssertEqual(c.engine.audioError, "couldn't play this. tap play to try again.")
+        XCTAssertEqual(c.scriptedEngine.status, .error)
+        XCTAssertEqual(c.scriptedEngine.audioError, "couldn't play this. tap play to try again.")
         XCTAssertEqual(c.queue.map(\.id), ["a"])
         XCTAssertEqual(lockScreen, 1, "the retry glyph is published once")
     }
@@ -111,7 +111,7 @@ final class PlaybackRecoveryLoadTests: PendingLoadTestCase {
         c.seedRepeat(.all)
         c.spendTheRebuildBudget()
         c.handleFailed()
-        XCTAssertEqual(c.engine.status, .error)
+        XCTAssertEqual(c.scriptedEngine.status, .error)
         XCTAssertEqual(c.currentIndex, 0)
     }
 
@@ -130,7 +130,7 @@ final class PlaybackRecoveryLoadTests: PendingLoadTestCase {
 
     func testARetryCancelsAPendingSkip() async throws {
         let c = try controller(streamStatus: 500, "a")
-        c.engine.currentLoadReachedReady = true
+        c.scriptedEngine.ready(announcing: false)
         let skip = Task<Void, Never> { try? await Task.sleep(for: .seconds(60)) }
         defer { skip.cancel() }
         c.skipTask = skip
@@ -142,13 +142,13 @@ final class PlaybackRecoveryLoadTests: PendingLoadTestCase {
 
     func testTheStopForRepeatedStallsLeavesAPendingSkipAlone() throws {
         let c = try controller(streamStatus: 500, "a")
-        c.engine.currentLoadReachedReady = true
+        c.scriptedEngine.ready(announcing: false)
         for _ in 0..<PlaybackRecovery.maxAttempts { _ = c.recovery.decide(.stall, c.recoverySituation) }
         let skip = Task<Void, Never> { try? await Task.sleep(for: .seconds(60)) }
         defer { skip.cancel() }
         c.skipTask = skip
         c.handleStalled()
-        XCTAssertEqual(c.engine.audioError, PlaybackRecovery.Stop.stalling.message)
+        XCTAssertEqual(c.scriptedEngine.audioError, PlaybackRecovery.Stop.stalling.message)
         XCTAssertFalse(skip.isCancelled)
         XCTAssertNotNil(c.skipTask)
     }
@@ -157,35 +157,32 @@ final class PlaybackRecoveryLoadTests: PendingLoadTestCase {
 
     func testPausingNotesWhereMusicWas() throws {
         let c = try controller(streamStatus: 500, "a")
-        c.engine.currentTime = 42
+        c.scriptedEngine.at(42)
         c.pause()
         XCTAssertEqual(c.recovery.lastKnownPosition, 42)
     }
 
     func testTappingPauseNotesWhereMusicWas() throws {
         let c = try controller(streamStatus: 500, "a")
-        c.engine.isPlaying = true
-        c.engine.status = .playing
-        c.engine.currentTime = 42
+        c.scriptedEngine.show(.playing)
+        c.scriptedEngine.at(42)
         c.togglePlayPause()
         XCTAssertEqual(c.recovery.lastKnownPosition, 42)
     }
 
     func testTappingPauseWhileALoadIsInFlightKeepsTheOlderPosition() throws {
         let c = try controller(streamStatus: 500, "a")
-        c.engine.currentTime = 42
+        c.scriptedEngine.at(42)
         c.pause()
-        c.engine.wantsPlayback = true
-        c.engine.status = .loading
-        c.engine.currentTime = 7  // a load in flight has no position of its own yet
+        c.scriptedEngine.show(EngineScene(status: .loading, wantsPlayback: true))
+        c.scriptedEngine.at(7)  // a load in flight has no position of its own yet
         c.togglePlayPause()
         XCTAssertEqual(c.recovery.lastKnownPosition, 42)
     }
 
     func testThePlayheadTickNotesWhereMusicIs() throws {
         let c = try controller(streamStatus: 500, "a")
-        c.engine.currentTime = 31
-        c.engine.onTick?()
+        c.scriptedEngine.tick(at: 31)
         XCTAssertEqual(c.recovery.lastKnownPosition, 31)
     }
 
@@ -195,7 +192,7 @@ final class PlaybackRecoveryLoadTests: PendingLoadTestCase {
         let c = try controller(streamStatus: 500, "a", "b", "c")
         c.spendTheRebuildBudget(strikes: 2)
         XCTAssertEqual(c.recovery.strikes, 2)
-        c.engine.onPlaying?()
+        c.scriptedEngine.startPlaying()
         XCTAssertEqual(c.recovery.strikes, 0)
     }
 
@@ -209,10 +206,10 @@ final class PlaybackRecoveryLoadTests: PendingLoadTestCase {
 
     func testAnAudiobooksTimeIsNotTheMusicPosition() throws {
         let c = try controller(streamStatus: 500, "a")
-        c.engine.currentTime = 42
+        c.scriptedEngine.at(42)
         c.pause()
         c.playbackType = .audiobook(.singleFile())
-        c.engine.currentTime = 77
+        c.scriptedEngine.at(77)
         c.pause()
         XCTAssertEqual(c.recovery.lastKnownPosition, 42)
     }
@@ -223,11 +220,10 @@ final class PlaybackRecoveryLoadTests: PendingLoadTestCase {
         let c = try controller(streamStatus: 500, "a")
         c.playbackType = .audiobook(.singleFile())
         c.longFormSession = c.makeLongFormSession(client: .stubbed(), policy: .standard)
-        c.engine.status = .error
-        c.engine.wantsPlayback = false
+        c.scriptedEngine.show(EngineScene(status: .error))
         c.togglePlayPause()
-        await waitUntil(message: "the book never reloaded") { c.engine.player.currentItem != nil }
-        XCTAssertTrue(c.engine.wantsPlayback)
+        await waitUntil(message: "the book never reloaded") { !c.scriptedEngine.loads.isEmpty }
+        XCTAssertTrue(c.scriptedEngine.wantsPlayback)
     }
 
     func testTappingPlayOnAnErroredEpisodeRebuildsItPlaying() async throws {
@@ -235,31 +231,29 @@ final class PlaybackRecoveryLoadTests: PendingLoadTestCase {
         let ep = try Episode.fixture("e1")
         c.playbackType = .podcastEpisode(podcastId: "p", episode: ep, queue: [ep])
         c.longFormSession = c.makeLongFormSession(client: .stubbed(), policy: .standard)
-        c.engine.status = .error
-        c.engine.wantsPlayback = false
+        c.scriptedEngine.show(EngineScene(status: .error))
         c.togglePlayPause()
-        await waitUntil(message: "the episode never reloaded") { c.engine.player.currentItem != nil }
-        XCTAssertTrue(c.engine.wantsPlayback)
+        await waitUntil(message: "the episode never reloaded") { !c.scriptedEngine.loads.isEmpty }
+        XCTAssertTrue(c.scriptedEngine.wantsPlayback)
     }
 
     /// A load that lands moves the playhead to the new stream's start: the lock screen is told even when the item and
     /// the display state are what they were (a rebuild, a book's next file, the same track played again).
     func testALoadLandingPublishesEvenWhenItemAndDisplayAreUnchanged() async throws {
         let c = try controller(streamStatus: 500, "a")
-        c.engine.wantsPlayback = true
-        c.engine.status = .loading
+        c.scriptedEngine.show(EngineScene(status: .loading, wantsPlayback: true))
         await c.lockScreenSettled()
         var lockScreen = 0
         c.nowPlayingHook = { lockScreen += 1 }
         c.loadCurrentTrack(autoplay: true)
-        await waitUntil(message: "the load never landed") { c.engine.player.currentItem != nil }
+        await waitUntil(message: "the load never landed") { !c.scriptedEngine.loads.isEmpty }
         await c.lockScreenSettled()
         XCTAssertEqual(lockScreen, 1)
     }
 
     func testReloadingWithNothingQueuedClaimsNothing() throws {
-        let c = PlaybackController.silentLoading()
+        let c = PlaybackController.scriptedLoading()
         c.loadCurrentItem(from: .resumePoint, autoplay: true)
-        XCTAssertEqual(c.engine.loadEpoch, 0)
+        XCTAssertEqual(c.scriptedEngine.loadEpoch, 0)
     }
 }

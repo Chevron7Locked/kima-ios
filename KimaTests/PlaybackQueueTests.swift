@@ -7,7 +7,7 @@ final class PlaybackQueueTests: XCTestCase {
     override func tearDown() { StubURLProtocol.reset() }
 
     private func controller() -> PlaybackController {
-        PlaybackController(server: KimaServer(baseURL: URL(string: "http://test.local")!), engine: PlaybackEngine())
+        PlaybackController.scripted(baseURL: "http://test.local")
     }
 
     func testFullStopOnSingleTrackKeepsQueue() throws {
@@ -16,8 +16,8 @@ final class PlaybackQueueTests: XCTestCase {
         c.spendTheRebuildBudget()
         c.handleFailed()
         XCTAssertEqual(c.queue.map(\.id), ["a"])
-        XCTAssertEqual(c.engine.status, .error)
-        XCTAssertNotNil(c.engine.audioError)
+        XCTAssertEqual(c.scriptedEngine.status, .error)
+        XCTAssertNotNil(c.scriptedEngine.audioError)
     }
 
     func testThirdFailureKeepsQueueAndPlace() throws {
@@ -27,7 +27,7 @@ final class PlaybackQueueTests: XCTestCase {
         c.handleFailed()
         XCTAssertEqual(c.currentIndex, 1)
         XCTAssertEqual(c.queue.count, 3)
-        XCTAssertEqual(c.engine.status, .error)
+        XCTAssertEqual(c.scriptedEngine.status, .error)
     }
 
     func testEnqueueUnderShuffleExtendsPlayOrder() throws {
@@ -44,15 +44,15 @@ final class PlaybackQueueTests: XCTestCase {
         c.seedQueue([try Track.fixture("a")])
         c.seek(to: 42)
         XCTAssertEqual(c.displayTime, 42)
-        XCTAssertEqual(c.engine.currentTime, 42)
+        XCTAssertEqual(c.scriptedEngine.currentTime, 42)
         XCTAssertEqual(c.recovery.lastKnownPosition, 42)
     }
 
     func testLoadKeepsSessionMode() {
         let c = controller()
-        c.engine.claimAudioSession(mode: .spokenAudio)
-        c.engine.claimAudioSession()
-        XCTAssertEqual(c.engine.sessionMode, .spokenAudio)
+        c.scriptedEngine.claimAudioSession(mode: .spokenAudio)
+        c.scriptedEngine.claimAudioSession(mode: nil)
+        XCTAssertEqual(c.scriptedEngine.sessionMode, .spokenAudio)
     }
 
     func testPlayClearsVibeSession() throws {
@@ -151,7 +151,7 @@ final class PlaybackQueueTests: XCTestCase {
         XCTAssertTrue(c.canSeek)
         c.seek(to: 30)
         XCTAssertEqual(c.recovery.lastKnownPosition, 30, "play starts here")
-        c.engine.duration = 98.5
+        c.scriptedEngine.lasts(98.5)
         XCTAssertEqual(c.duration, 98.5, "the loaded stream's length wins")
     }
 
@@ -179,9 +179,9 @@ final class PlaybackQueueTests: XCTestCase {
         let c = controller()
         c.seedQueue([try Track.fixture("a"), try Track.fixture("b")])
         XCTAssertFalse(c.canGoPrevious, "first track at the top: previous has nowhere to go")
-        c.engine.currentTime = 3.5
+        c.scriptedEngine.at(3.5)
         XCTAssertTrue(c.canGoPrevious, "3 s in, previous means restart this track")
-        c.engine.currentTime = 0
+        c.scriptedEngine.at(0)
         c.seedRepeat(.all)
         XCTAssertTrue(c.canGoPrevious, "repeat-all wraps to the last track")
     }
@@ -205,7 +205,7 @@ final class PlaybackQueueTests: XCTestCase {
     func testManualNextWrapsAtTheEndWithRepeatAllAndRepeatOneButNotOff() throws {
         StubURLProtocol.handler = { _ in (404, Data()) }
         for (mode, expected) in [(RepeatMode.off, 1), (.one, 0), (.all, 0)] {
-            let c = PlaybackController.stubbed()
+            let c = PlaybackController.scripted()
             c.apiClient = .stubbed()
             c.seedQueue([try Track.fixture("a"), try Track.fixture("b")], startAt: 1)
             c.seedRepeat(mode, restartSpent: mode == .one)   // the first Next under repeat one only restarts: spend it

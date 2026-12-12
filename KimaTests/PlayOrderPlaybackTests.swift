@@ -8,7 +8,7 @@ final class PlayOrderPlaybackTests: XCTestCase {
     override func tearDown() { StubURLProtocol.reset() }
 
     private func controller(_ ids: String..., startAt: Int = 0, seed: UInt64 = 1, shuffle: Bool = false) throws -> PlaybackController {
-        let c = PlaybackController.silentLoading(orderSeed: seed)
+        let c = PlaybackController.scriptedLoading(orderSeed: seed)
         c.seedQueue(try ids.map { try Track.fixture($0) }, startAt: startAt, shuffle: shuffle)
         return c
     }
@@ -39,11 +39,11 @@ final class PlayOrderPlaybackTests: XCTestCase {
 
     func testPreviousPastThreeSecondsRestartsTheCurrentTrackInstead() async throws {
         let c = try controller("a", "b", "c", startAt: 1)
-        c.engine.currentTime = 4
-        let epoch = c.engine.loadEpoch
+        c.scriptedEngine.at(4)
+        let epoch = c.scriptedEngine.loadEpoch
         c.previous()
         XCTAssertEqual(c.currentIndex, 1)
-        XCTAssertEqual(c.engine.loadEpoch, epoch, "a restart reloads nothing")
+        XCTAssertEqual(c.scriptedEngine.loadEpoch, epoch, "a restart reloads nothing")
     }
 
     func testTrackEndedLoadsTheNextTrack() async throws {
@@ -54,34 +54,34 @@ final class PlayOrderPlaybackTests: XCTestCase {
 
     func testTrackEndedAtTheEndOfTheQueueLoadsNothing() async throws {
         let c = try controller("a", "b", startAt: 1)
-        let epoch = c.engine.loadEpoch
+        let epoch = c.scriptedEngine.loadEpoch
         c.handleEnded()
-        XCTAssertEqual(c.engine.loadEpoch, epoch)
+        XCTAssertEqual(c.scriptedEngine.loadEpoch, epoch)
         XCTAssertEqual(c.currentIndex, 1)
     }
 
     func testTrackEndedWithRepeatOneLoopsWithoutReloading() async throws {
         let c = try controller("a", "b")
         c.seedRepeat(.one)
-        let epoch = c.engine.loadEpoch
+        let epoch = c.scriptedEngine.loadEpoch
         c.handleEnded()
-        XCTAssertEqual(c.engine.loadEpoch, epoch)
+        XCTAssertEqual(c.scriptedEngine.loadEpoch, epoch)
         XCTAssertEqual(c.currentIndex, 0)
     }
 
     func testTrackEndedWithRepeatOneRestartsAPausedItemAndPlaysIt() async throws {
         let c = try controller("a", "b")
         c.seedRepeat(.one)
-        c.engine.status = .paused      // an idle engine ignores play(), so the loop's play() would be unseen
+        c.scriptedEngine.show(.paused)      // an idle engine ignores play(), so the loop's play() would be unseen
         c.handleEnded()
-        XCTAssertTrue(c.engine.wantsPlayback, "the loop plays again, it does not wait for a tap")
+        XCTAssertTrue(c.scriptedEngine.wantsPlayback, "the loop plays again, it does not wait for a tap")
     }
 
     func testJumpLoadsThatTrackAndIgnoresAnIndexOutOfBounds() async throws {
         let c = try controller("a", "b", "c")
         c.jumpTo(index: 7)
         XCTAssertEqual(c.currentIndex, 0)
-        XCTAssertEqual(c.engine.loadEpoch, 0, "nothing was claimed")
+        XCTAssertEqual(c.scriptedEngine.loadEpoch, 0, "nothing was claimed")
         c.jumpTo(index: 2)
         await waitForLoad(of: "c", c)
     }
@@ -99,7 +99,7 @@ final class PlayOrderPlaybackTests: XCTestCase {
         c.handleEnded()
         await waitForLoad(of: "b", c)
         XCTAssertEqual(c.currentIndex, 1)
-        XCTAssertFalse(c.engine.isPlaying)
+        XCTAssertFalse(c.scriptedEngine.isPlaying)
     }
 
     func testAFailureUnderRepeatOneStillSkipsAhead() async throws {
@@ -141,8 +141,8 @@ final class PlayOrderPlaybackTests: XCTestCase {
         c.apiClient = .stubbed()
         let expected = c.queue[c.order.playOrder[1]].id
         c.prefetchNextStream()
-        await waitUntil(message: "nothing was warmed") { c.engine.prefetchedAsset != nil }
-        XCTAssertEqual(c.engine.prefetchedAsset?.url.path, "/api/library/tracks/\(expected)/stream")
+        await waitUntil(message: "nothing was warmed") { !c.scriptedEngine.preparedStreams.isEmpty }
+        XCTAssertEqual(c.scriptedEngine.preparedStreams.last?.path, "/api/library/tracks/\(expected)/stream")
     }
 
     // MARK: Repeat one
@@ -150,15 +150,15 @@ final class PlayOrderPlaybackTests: XCTestCase {
     func testUnderRepeatOneTheFirstNextRestartsAndAFreshlyLoadedTrackArmsItAgain() async throws {
         let c = try controller("a", "b", "c")
         c.seedRepeat(.one)
-        let epoch = c.engine.loadEpoch
+        let epoch = c.scriptedEngine.loadEpoch
         c.next()
-        XCTAssertEqual(c.engine.loadEpoch, epoch, "the first next restarts the track")
+        XCTAssertEqual(c.scriptedEngine.loadEpoch, epoch, "the first next restarts the track")
         XCTAssertEqual(c.currentIndex, 0)
         c.next()
         await waitForLoad(of: "b", c)
-        let loaded = c.engine.loadEpoch
+        let loaded = c.scriptedEngine.loadEpoch
         c.next()
-        XCTAssertEqual(c.engine.loadEpoch, loaded, "the newly loaded track restarts on its first next too")
+        XCTAssertEqual(c.scriptedEngine.loadEpoch, loaded, "the newly loaded track restarts on its first next too")
         XCTAssertEqual(c.currentIndex, 1)
     }
 
@@ -166,9 +166,9 @@ final class PlayOrderPlaybackTests: XCTestCase {
         let c = try controller("a", "b", "c")
         c.seedRepeat(.one)
         c.next()
-        let epoch = c.engine.loadEpoch
+        let epoch = c.scriptedEngine.loadEpoch
         c.handleEnded()
-        XCTAssertEqual(c.engine.loadEpoch, epoch)
+        XCTAssertEqual(c.scriptedEngine.loadEpoch, epoch)
         XCTAssertEqual(c.currentIndex, 0)
     }
 
@@ -186,7 +186,7 @@ final class PlayOrderPlaybackTests: XCTestCase {
         c.seedRepeat(.one)
         c.prefetchNextStream()
         try await Task.sleep(for: .milliseconds(200))
-        XCTAssertNil(c.engine.prefetchedAsset)
+        XCTAssertTrue(c.scriptedEngine.preparedStreams.isEmpty)
     }
 
     // MARK: Queue edits and a restored queue
@@ -233,7 +233,7 @@ final class PlayOrderPlaybackTests: XCTestCase {
         c.skipGoneTrack()
         XCTAssertTrue(c.queue.isEmpty)
         XCTAssertNil(c.loadedTrackId, "the engine let go of the gone track")
-        XCTAssertEqual(c.engine.status, .idle)
+        XCTAssertEqual(c.scriptedEngine.status, .idle)
     }
 
     func testTheEngineLetsGoOfAGoneLastTrackToo() async throws {

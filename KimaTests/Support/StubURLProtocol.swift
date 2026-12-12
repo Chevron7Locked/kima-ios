@@ -17,10 +17,21 @@ import XCTest
 /// on content even while the host-filtered counts stay clean.
 final class StubURLProtocol: URLProtocol {
     nonisolated(unsafe) static var handler: ((URLRequest) -> (status: Int, body: Data))?
-    nonisolated(unsafe) static var requests: [URLRequest] = []
-    nonisolated(unsafe) static var bodies: [Data] = []
+    /// The record is written by URLSession's threads and read and reset by the test's: every access takes the lock
+    /// (a stray request from an earlier test's client landing during `reset()` crashed the runner under load).
+    nonisolated(unsafe) private static var record: (requests: [URLRequest], bodies: [Data]) = ([], [])
+    private static let recordLock = NSLock()
 
-    static func reset() { handler = nil; requests = []; bodies = [] }
+    static var requests: [URLRequest] {
+        get { recordLock.withLock { record.requests } }
+        set { recordLock.withLock { record.requests = newValue } }
+    }
+    static var bodies: [Data] {
+        get { recordLock.withLock { record.bodies } }
+        set { recordLock.withLock { record.bodies = newValue } }
+    }
+
+    static func reset() { handler = nil; recordLock.withLock { record = ([], []) } }
 
     /// Requests whose path ends with `suffix`, with their bodies decoded as JSON objects.
     /// With `host`, only requests to that host — how a test scopes the record to its own
@@ -36,8 +47,11 @@ final class StubURLProtocol: URLProtocol {
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
-        Self.requests.append(request)
-        Self.bodies.append(Self.body(of: request))
+        let sent = Self.body(of: request)
+        Self.recordLock.withLock {
+            Self.record.requests.append(request)
+            Self.record.bodies.append(sent)
+        }
         let (status, body) = Self.handler?(request) ?? (404, Data())
         let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1",
                                        headerFields: ["Content-Type": "application/json"])!
@@ -107,22 +121,5 @@ extension KimaAPIClient {
     static func offline(baseURL: URL = URL(string: "https://stub.test")!) -> KimaAPIClient {
         KimaAPIClient(server: KimaServer(baseURL: baseURL), credential: .jwt("test"),
                       sessions: StubSessionFactory(protocolClasses: [FailingURLProtocol.self]))
-    }
-}
-
-extension PlaybackController {
-    /// A controller that never touches the audio session and never syncs the queue.
-    /// `orderSeed` seeds the shuffle (nil: the system's generator).
-    @MainActor
-    static func stubbed(baseURL: String = "https://stub.test", orderSeed: UInt64? = nil) -> PlaybackController {
-        let c = PlaybackController(server: KimaServer(baseURL: URL(string: baseURL)!), engine: PlaybackEngine(),
-                                   orderGenerator: SeededGenerator.forOrder(seed: orderSeed))
-        c.engine.activateSession = { _ in }
-        c.syncHook = nil
-        // Load paths ask the stream source for playable URLs (ticket 13); wire one to the stub
-        // transport so mint-and-load behavior works as it did through `apiClient`. The client's
-        // host is always stub.test — only the controller's server shapes the stream URLs.
-        c.streamSource = StreamSource(server: c.server, client: .stubbed())
-        return c
     }
 }

@@ -22,7 +22,7 @@ final class PlayerSheetLogicTests: XCTestCase {
     }
 
     func testPlayerTellsTheSleepTimerWhatIsPlaying() {
-        let player = PlaybackController.stubbed()
+        let player = PlaybackController.scripted()
         XCTAssertEqual(player.sleepTimer.currentPlayback?().isLongForm, false)
     }
 

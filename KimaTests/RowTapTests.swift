@@ -119,78 +119,74 @@ final class RowTapTests: XCTestCase {
     /// and crate rows build their tap in one function (`DiscoverView.pickRow`) that calls this
     /// dispatch; no test renders a row, so the three sites are covered through that shared call.
     func testNonCurrentDiscoverRowPlaysAndLeavesTheSessionAlone() throws {
-        let c = PlaybackController.stubbed()
+        let c = PlaybackController.scripted()
         c.play(tracks: [try Track.fixture("a")], startAt: 0)
-        c.engine.status = .paused
-        c.engine.wantsPlayback = false
+        c.scriptedEngine.show(.paused)
 
         let taps = tap(c, .discover, id: "z")
 
         XCTAssertEqual(taps.played, 1)
         XCTAssertEqual(taps.previewed, 0)
-        XCTAssertFalse(c.engine.wantsPlayback, "a play action is the page's: the dispatch must not resume the held session")
+        XCTAssertFalse(c.scriptedEngine.wantsPlayback, "a play action is the page's: the dispatch must not resume the held session")
     }
 
     /// The current row, paused: the tap resumes in place and the page's play never runs.
     func testCurrentDiscoverRowResumesWhenPaused() throws {
-        let c = PlaybackController.stubbed()
+        let c = PlaybackController.scripted()
         c.play(tracks: [try Track.fixture("a")], startAt: 0)
-        c.engine.status = .paused
-        c.engine.wantsPlayback = false
+        c.scriptedEngine.show(.paused)
         let requests = c.playRequestCount
 
         let taps = tap(c, .discover, id: "a")
 
         XCTAssertEqual(taps.played, 0)
         XCTAssertEqual(taps.previewed, 0)
-        XCTAssertTrue(c.engine.wantsPlayback, "a paused current row must resume")
+        XCTAssertTrue(c.scriptedEngine.wantsPlayback, "a paused current row must resume")
         XCTAssertEqual(c.playRequestCount, requests, "resuming is not a new play request")
     }
 
     /// The current row while audible: the same tap pauses (display and dispatch agree).
     func testCurrentDiscoverRowPausesWhileAudible() throws {
-        let c = PlaybackController.stubbed()
+        let c = PlaybackController.scripted()
         c.play(tracks: [try Track.fixture("a")], startAt: 0)
-        c.engine.wantsPlayback = true
-        c.engine.applyTimeControlStatus(.playing)
+        c.scriptedEngine.show(.playing)
 
         let taps = tap(c, .discover, id: "a")
 
         XCTAssertEqual(taps.played, 0)
-        XCTAssertFalse(c.engine.wantsPlayback, "an audible current row must pause")
+        XCTAssertFalse(c.scriptedEngine.wantsPlayback, "an audible current row must pause")
     }
 
     /// The fetch overlap (ADR 0001): bytes on the way is audible, so a current row shows pause
     /// through it and its tap must pause the fetch too, as the hero does.
     func testCurrentDiscoverRowPausesWhileFetching() throws {
-        let c = PlaybackController.stubbed()
+        let c = PlaybackController.scripted()
         c.play(tracks: [try Track.fixture("a")], startAt: 0)
-        c.engine.wantsPlayback = true
-        c.engine.status = .loading
+        c.scriptedEngine.show(EngineScene(status: .loading, wantsPlayback: true))
 
         let taps = tap(c, .discover, id: "a")
 
         XCTAssertEqual(taps.played, 0)
-        XCTAssertFalse(c.engine.wantsPlayback, "a current row mid-fetch must pause the fetch")
+        XCTAssertFalse(c.scriptedEngine.wantsPlayback, "a current row mid-fetch must pause the fetch")
     }
 
     /// Nothing holds the session: any Discover row plays.
     func testDiscoverRowPlaysWhenNothingIsCurrent() {
-        let taps = tap(PlaybackController.stubbed(), .discover, id: "a")
+        let taps = tap(PlaybackController.scripted(), .discover, id: "a")
 
         XCTAssertEqual(taps.played, 1)
         XCTAssertEqual(taps.previewed, 0)
     }
 
     func testUnownedAlbumRowRunsThePreviewNotThePlay() {
-        let taps = tap(PlaybackController.stubbed(), .album(isMissing: true, albumIsOwned: true), id: "a")
+        let taps = tap(PlaybackController.scripted(), .album(isMissing: true, albumIsOwned: true), id: "a")
 
         XCTAssertEqual(taps.previewed, 1)
         XCTAssertEqual(taps.played, 0)
     }
 
     func testOwnedArtistRowRunsThePlayNotThePreview() {
-        let taps = tap(PlaybackController.stubbed(), .artist(album: album()), id: "a")
+        let taps = tap(PlaybackController.scripted(), .artist(album: album()), id: "a")
 
         XCTAssertEqual(taps.played, 1)
         XCTAssertEqual(taps.previewed, 0)
@@ -198,19 +194,18 @@ final class RowTapTests: XCTestCase {
 
     /// A preview row never toggles main playback, even when its id is the current track.
     func testPreviewRowOnTheCurrentTrackStillPreviewsAndLeavesMainPlaybackAlone() throws {
-        let c = PlaybackController.stubbed()
+        let c = PlaybackController.scripted()
         c.play(tracks: [try Track.fixture("a")], startAt: 0)
-        c.engine.status = .paused
-        c.engine.wantsPlayback = false
+        c.scriptedEngine.show(.paused)
 
         let taps = tap(c, .artist(album: nil), id: "a")
 
         XCTAssertEqual(taps.previewed, 1)
-        XCTAssertFalse(c.engine.wantsPlayback)
+        XCTAssertFalse(c.scriptedEngine.wantsPlayback)
     }
 
     func testBrowseRowWithoutALinkRunsNothing() {
-        let taps = tap(PlaybackController.stubbed(), .browse(previewUrl: nil), id: "a")
+        let taps = tap(PlaybackController.scripted(), .browse(previewUrl: nil), id: "a")
 
         XCTAssertEqual(taps.played, 0)
         XCTAssertEqual(taps.previewed, 0)

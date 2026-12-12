@@ -247,4 +247,33 @@ final class PlaybackEngineTests: XCTestCase {
         e.clear()
         XCTAssertFalse(e.snapshot.isLoadPending)
     }
+
+    // MARK: Prefetch (the scripted engine only records `prepareStream`; what the real one does with it is here)
+
+    func testAPreparedStreamIsKeptUntilTheNextLoadOfThatURLUsesIt() {
+        let e = engine()
+        let url = URL(string: "https://stub.test/b.mp3")!
+        e.prepareStream(url: url)
+        XCTAssertEqual(e.prefetchedAsset?.url, url)
+        e.load(url: url, autoplay: false, seekTo: nil, speed: 1)
+        XCTAssertNil(e.prefetchedAsset, "the load consumed it")
+        XCTAssertTrue(e.loadUsedPrefetchedURL, "and built its item from the warmed asset")
+        e.clear()
+    }
+
+    func testALoadOfAnotherURLDiscardsThePreparedStream() {
+        let e = engine()
+        e.prepareStream(url: URL(string: "https://stub.test/b.mp3")!)
+        e.load(url: URL(string: "https://stub.test/c.mp3")!, autoplay: false, seekTo: nil, speed: 1)
+        XCTAssertNil(e.prefetchedAsset)
+        XCTAssertFalse(e.loadUsedPrefetchedURL)
+        e.clear()
+    }
+
+    func testClearingDropsThePreparedStream() {
+        let e = engine()
+        e.prepareStream(url: URL(string: "https://stub.test/b.mp3")!)
+        e.clear()
+        XCTAssertNil(e.prefetchedAsset, "a token-bearing warmed URL must not outlive its session")
+    }
 }

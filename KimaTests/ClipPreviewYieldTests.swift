@@ -4,12 +4,13 @@ import XCTest
 /// The yield rule (ticket 05): one shared rule stops any playing preview the moment main playback
 /// becomes audible — including the fetching half. Seam: `ClipPreviewPlayer`'s public interface
 /// (toggle / stop / previewingId) driven against a real controller's engine mirrors, per the
-/// PlaybackAudibleTests idiom.
+/// PlaybackAudibleTests idiom (the preview plays a real silent clip; main is the
+/// scripted engine).
 @MainActor
 final class ClipPreviewYieldTests: XCTestCase {
 
-    // The silenced controller and the silent WAV are the shared audio-test seam —
-    // PlaybackController.silent() / makeSilentClipURL() in Support/SilentTestHost.swift.
+    // Main is the scripted engine (PlaybackController.scripted()); only the preview needs real audio, and its silent
+    // WAV is makeSilentClipURL() in Support/SilentTestHost.swift.
 
     /// Stops the clip after the test so a 60-second silent WAV doesn't serenade the rest of the suite.
     private func stopAfterTest(_ previewer: ClipPreviewPlayer) {
@@ -27,13 +28,12 @@ final class ClipPreviewYieldTests: XCTestCase {
     /// compete with sound that is on its way (the bug: watchers keyed on bare isPlaying let the
     /// preview keep sounding through the whole fetch).
     func testPreviewStopsWhenMainStartsFetching() async throws {
-        let c = PlaybackController.silent()
+        let c = PlaybackController.scripted()
         let previewer = ClipPreviewPlayer()
         stopAfterTest(previewer)
         try await startPreview(previewer, on: c)
 
-        c.engine.wantsPlayback = true
-        c.engine.status = .loading
+        c.scriptedEngine.show(EngineScene(status: .loading, wantsPlayback: true))
         try await Task.sleep(for: .milliseconds(100))
 
         XCTAssertNil(previewer.previewingId, "the preview must yield the moment main goes audible (fetching counts)")
@@ -42,17 +42,16 @@ final class ClipPreviewYieldTests: XCTestCase {
     /// The playing half of audible: sound actually starts — the clip yields, and main keeps it
     /// (stopping the preview never pauses or resumes what the user just started; the new thing won).
     func testPreviewStopsWhenMainGoesAudibleAndNeverResumes() async throws {
-        let c = PlaybackController.silent()
+        let c = PlaybackController.scripted()
         let previewer = ClipPreviewPlayer()
         stopAfterTest(previewer)
-        c.engine.wantsPlayback = true                 // main genuinely audible before the clip
-        c.engine.applyTimeControlStatus(.playing)
+        c.scriptedEngine.show(.playing)   // main genuinely audible before the clip
         try await startPreview(previewer, on: c)
-        XCTAssertFalse(c.engine.wantsPlayback, "starting a preview pauses audible main")
-        c.engine.applyTimeControlStatus(.paused)      // the engine reports the pause, as KVO does
+        XCTAssertFalse(c.scriptedEngine.wantsPlayback, "starting a preview pauses audible main")
+        c.scriptedEngine.show(.paused)           // the engine reports the pause, as KVO does
 
-        c.engine.play()                               // the user resumes from the mini bar
-        c.engine.applyTimeControlStatus(.playing)     // and the player reports it
+        c.scriptedEngine.play()                           // the user resumes from the mini bar
+        c.scriptedEngine.startPlaying()                   // and the player reports it
         try await Task.sleep(for: .milliseconds(100))
 
         XCTAssertNil(previewer.previewingId)

@@ -23,7 +23,7 @@ final class PlayOrderShuffleTests: XCTestCase {
     /// Two seeds, so a controller that ignored its generator (a system one) would pass by luck about once in 14,000.
     func testTheControllersGeneratorReachesTheShuffle() throws {
         for seed in [UInt64(9), 10] {
-            let c = PlaybackController.silent(orderSeed: seed)
+            let c = PlaybackController.scripted(orderSeed: seed)
             c.seedQueue(try tracks("a", "b", "c", "d", "e", "f"), shuffle: true)
             let alone = try order("a", "b", "c", "d", "e", "f", shuffle: true, seed: seed)
             XCTAssertEqual(c.order.shuffleOrder, alone.shuffleOrder, "the controller shuffles with the generator it was built with, seed \(seed)")
@@ -34,7 +34,7 @@ final class PlayOrderShuffleTests: XCTestCase {
 
     func testAGoneTrackUnderShuffleHandsOverToTheNextInPlayOrderAndNothingPlaysTwiceOrIsSkipped() throws {
         for seed in UInt64(1)...5 {
-            let c = PlaybackController.silentLoading(orderSeed: seed)
+            let c = PlaybackController.scriptedLoading(orderSeed: seed)
             c.seedQueue(try tracks("a", "b", "c", "d", "e", "f"), shuffle: true)
             let before = playing(c.order)
             c.handleEnded()
@@ -50,7 +50,7 @@ final class PlayOrderShuffleTests: XCTestCase {
     }
 
     func testAGoneTrackAtTheEndOfAShuffleWithRepeatAllWrapsToTheFirstInPlayOrder() throws {
-        let c = PlaybackController.silentLoading(orderSeed: 2)
+        let c = PlaybackController.scriptedLoading(orderSeed: 2)
         c.seedQueue(try tracks("a", "b", "c", "d"), shuffle: true)
         c.seedRepeat(.all)
         let before = playing(c.order)
@@ -67,7 +67,7 @@ final class PlayOrderShuffleTests: XCTestCase {
     // MARK: A station's top-up
 
     func testAStationTopUpUnderShuffleJoinsAtTheEndAndWhatPlayedDoesNotComeBack() async throws {
-        let c = PlaybackController.silentLoading(orderSeed: 4)
+        let c = PlaybackController.scriptedLoading(orderSeed: 4)
         c.toggleShuffle()   // the listener's setting, which a station that is not in order keeps
         c.playStation(try tracks("a", "b", "c"), serverOrdered: false) { try self.tracks("d", "e", "f") }
         let played = playing(c.order)

@@ -224,13 +224,13 @@ final class PlaybackController {
 
     // MARK: - Private internals
 
-    let engine: PlaybackEngine
+    let engine: any AudioEngine
     let server: KimaServer
 
     // MARK: - Init
 
     /// `engine` is the player this controller drives; production passes `PlaybackEngine()`.
-    init(server: KimaServer, engine: PlaybackEngine,
+    init(server: KimaServer, engine: any AudioEngine,
          orderGenerator: any RandomNumberGenerator = SystemRandomNumberGenerator()) {
         self.server = server
         self.order = PlayOrder(generator: orderGenerator)

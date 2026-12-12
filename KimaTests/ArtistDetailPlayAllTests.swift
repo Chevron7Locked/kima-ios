@@ -32,7 +32,7 @@ final class ArtistDetailPlayAllTests: XCTestCase {
     private var requests: [URLRequest] { StubURLProtocol.requests.filter { $0.url?.host == Self.host.host } }
 
     private func makePlayback() -> PlaybackController {
-        PlaybackController(server: KimaServer(baseURL: URL(string: "https://stub.test")!), engine: PlaybackEngine())
+        PlaybackController.scripted()
     }
 
     func testPlayAllAsksTheServerForTheQueueInOneRequest() async throws {
@@ -99,7 +99,7 @@ final class ArtistDetailPlayAllTests: XCTestCase {
         let ids = (1...8).map { "r\($0)" }
         let body = #"{"tracks":["# + ids.map { #"{"id":"\#($0)","title":"t","duration":1}"# }.joined(separator: ",") + "]}"
         StubURLProtocol.handler = { _ in (200, Data(body.utf8)) }
-        let player = PlaybackController.stubbed()
+        let player = PlaybackController.scripted()
         player.play(tracks: try ["x", "y"].map(Track.fixture), shuffle: true)
 
         await ArtistDetailViewModel().startRadio(artist: try artist(withOwnedAlbum: true),

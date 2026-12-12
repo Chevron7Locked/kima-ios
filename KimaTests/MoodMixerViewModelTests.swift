@@ -19,13 +19,13 @@ final class MoodMixerViewModelTests: StubHostTestCase {
     }
 
     private var toast = ToastCenter()
-    private var player = PlaybackController.silent()
+    private var player = PlaybackController.scripted()
     private var reloads = 0
 
     override func setUp() {
         super.setUp()
         toast = ToastCenter()
-        player = .silent()
+        player = .scripted()
         reloads = 0
     }
 

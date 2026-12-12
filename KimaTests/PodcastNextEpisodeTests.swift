@@ -27,7 +27,7 @@ final class PodcastNextEpisodeTests: XCTestCase {
             }
             return (200, Data("{}".utf8))
         }
-        let c = PlaybackController.stubbed()
+        let c = PlaybackController.scripted()
         let list = [try Episode.fixture("e3"), try Episode.fixture("e2"), try Episode.fixture("e1")]
         c.playbackType = .podcastEpisode(podcastId: "p", episode: list[1], queue: list)
         // One client for both paths, as production wires it: the /next ask and the fallback row's
@@ -37,7 +37,7 @@ final class PodcastNextEpisodeTests: XCTestCase {
         c.longFormSettings = .init(clock: time.clock, notifications: NotificationCenter())
         c.longFormSession = c.makeLongFormSession(client: client, policy: .standard)
         c.streamSource = StreamSource(server: c.server, client: client)
-        c.engine.status = .paused
+        c.scriptedEngine.show(EngineScene(status: .paused))
         return c
     }
 
@@ -102,9 +102,9 @@ final class PodcastNextEpisodeTests: XCTestCase {
     func testWithNoSessionTheEndPausesWhereItIs() async throws {
         let c = try controller(next: (200, Self.nextIsE3))
         c.longFormSession = nil   // a debug-seeded item: nothing to decide what follows
-        c.engine.wantsPlayback = true
+        c.scriptedEngine.show(EngineScene(status: .playing, wantsPlayback: true))
         c.handlePodcastEpisodeEnded(autoplay: false)
-        XCTAssertFalse(c.engine.wantsPlayback, "the end did not pause")
+        XCTAssertFalse(c.scriptedEngine.wantsPlayback, "the end did not pause")
         await waitUntil(0.3, message: "something started", expectTimeout: true) { playing(c) != "e2" }
     }
 
@@ -118,12 +118,12 @@ final class PodcastNextEpisodeTests: XCTestCase {
                 if path.hasSuffix("/episodes/e2/next") { return (200, Data(Self.nextIsE3.utf8)) }
                 return (200, Data("{}".utf8))
             }
-            let epoch = c.engine.loadEpoch
+            let epoch = c.scriptedEngine.loadEpoch
             c.handlePodcastEpisodeEnded(autoplay: autoplay)
             await waitUntil(message: "the next episode's load reached the engine: \(autoplay)") {
-                playing(c) == "e3" && c.engine.loadEpoch != epoch
+                playing(c) == "e3" && c.scriptedEngine.loadEpoch != epoch
             }
-            XCTAssertEqual(c.engine.wantsPlayback, autoplay, "autoplay \(autoplay)")
+            XCTAssertEqual(c.scriptedEngine.wantsPlayback, autoplay, "autoplay \(autoplay)")
         }
     }
 
@@ -137,7 +137,7 @@ final class PodcastNextEpisodeTests: XCTestCase {
         }
         c.prefetchNextStream()
         await waitUntil(message: "warmed the list's next row instead of the server's next episode") {
-            c.engine.prefetchedAsset?.url.path == "/api/podcasts/p/episodes/e3/stream"
+            c.scriptedEngine.preparedStreams.last?.path == "/api/podcasts/p/episodes/e3/stream"
         }
     }
 }

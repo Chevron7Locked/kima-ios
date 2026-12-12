@@ -1,7 +1,7 @@
 import XCTest
 @testable import Kima
 
-/// Base for tests whose controller starts loads that never finish (`silentLoading` against a host that never
+/// Base for tests whose controller starts loads that never finish (`scriptedLoading` against a host that never
 /// answers). The engines are cleared in the awaited `tearDown()`, before the stub resets, so a load still
 /// pending cannot reach the next test's handler.
 @MainActor

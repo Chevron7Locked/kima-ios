@@ -8,27 +8,16 @@ import Foundation
 // exactly that.
 
 extension PlaybackController {
-    /// A controller whose host-audio noise is silenced: these tests drive the engine's mirrors by
-    /// hand, and a clip genuinely plays inside the shared test host — so the session observers
-    /// and the engine player's time-control KVO would move those mirrors mid-assertion if left
-    /// attached (per PlaybackEngineTests' activateSession stub — no audio side effects).
+    /// A controller on the real `PlaybackEngine` whose host-audio noise is silenced: for the tests that need real
+    /// audio (FLAC, AIFF, the stall watchdog). A clip genuinely plays inside the shared test host, so the session
+    /// observers and the player's time-control KVO would move the engine's state mid-assertion if left attached.
+    /// A test that only needs the engine's state scripted takes `PlaybackController.scripted()` instead.
     /// `orderSeed` seeds the shuffle, so a test's shuffled order has one exact answer (nil: the system's generator).
     static func silent(orderSeed: UInt64? = nil) -> PlaybackController {
-        let c = PlaybackController(server: KimaServer(baseURL: URL(string: "http://test.local")!), engine: PlaybackEngine(),
-                                   orderGenerator: SeededGenerator.forOrder(seed: orderSeed))
-        c.engine.detachHostObservers()
-        return c
-    }
-
-    /// `stubbed` (no sync hook, stream tickets from `StubURLProtocol`) with the host-audio observers detached too: a
-    /// load mints a ticket and reaches the engine without a server, so a test can watch which track the controller
-    /// loads. The caller resets `StubURLProtocol` in tearDown. `baseURL` is the stream host: a test that needs a
-    /// load to stay pending (a host that never answers, as `https://192.0.2.1`) passes it.
-    static func silentLoading(baseURL: String = "https://stub.test", orderSeed: UInt64? = nil) -> PlaybackController {
-        StubURLProtocol.handler = { _ in (200, Data(#"{"ticket":"t","expiresIn":14400}"#.utf8)) }
-        let c = stubbed(baseURL: baseURL, orderSeed: orderSeed)
-        c.engine.detachHostObservers()
-        return c
+        let engine = PlaybackEngine()
+        engine.detachHostObservers()
+        return PlaybackController(server: KimaServer(baseURL: URL(string: "http://test.local")!), engine: engine,
+                                  orderGenerator: SeededGenerator.forOrder(seed: orderSeed))
     }
 }
 

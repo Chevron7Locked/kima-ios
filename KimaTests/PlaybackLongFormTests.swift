@@ -4,7 +4,7 @@ import XCTest
 @MainActor
 final class PlaybackLongFormTests: XCTestCase {
     private func makeController() -> PlaybackController {
-        PlaybackController(server: KimaServer(baseURL: URL(string: "https://stub.test")!), engine: PlaybackEngine())
+        PlaybackController.scripted()
     }
 
     override func tearDown() { StubURLProtocol.reset() }
@@ -19,13 +19,13 @@ final class PlaybackLongFormTests: XCTestCase {
         c.longFormSession?.enteredItem(at: 50)
         StubURLProtocol.handler = { _ in (200, Data("{}".utf8)) }
 
-        c.engine.status = .loading
+        c.scriptedEngine.show(EngineScene(status: .loading))
         c.longFormSession?.saveProgress()
         await c.longFormSession?.flushed()
         XCTAssertTrue(StubURLProtocol.requests.isEmpty)
 
-        c.engine.status = .paused
-        c.engine.currentTime = 60
+        c.scriptedEngine.show(EngineScene(status: .paused))
+        c.scriptedEngine.at(60)
         c.longFormSession?.saveProgress()
         await c.longFormSession?.flushed()
         XCTAssertEqual(StubURLProtocol.requests.count, 1)

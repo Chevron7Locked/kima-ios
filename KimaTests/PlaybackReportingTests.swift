@@ -10,7 +10,7 @@ final class PlaybackReportingTests: XCTestCase {
     override func tearDown() { StubURLProtocol.reset() }
 
     private func controller() -> PlaybackController {
-        .stubbed()
+        .scripted()
     }
 
     private func settle() async throws { try await Task.sleep(for: .milliseconds(400)) }
@@ -67,16 +67,16 @@ final class PlaybackReportingTests: XCTestCase {
     func testAWarmUpThatFinishesAfterAStopIsDropped() async throws {
         let c = try queuedController()
         c.prefetchNextStream()
-        c.engine.clear()   // stopped (or signed out) while the ticket was on its way
+        c.scriptedEngine.clear()   // stopped (or signed out) while the ticket was on its way
         try await Task.sleep(for: .milliseconds(500))
-        XCTAssertNil(c.engine.prefetchedAsset, "a cleared stream URL must not come back")
+        XCTAssertTrue(c.scriptedEngine.preparedStreams.isEmpty, "a cleared stream URL must not come back")
     }
 
     func testAWarmUpLandsWhenNothingChanged() async throws {
         let c = try queuedController()
         c.prefetchNextStream()
         try await Task.sleep(for: .milliseconds(500))
-        XCTAssertEqual(c.engine.prefetchedAsset?.url.path, "/api/library/tracks/b/stream")
+        XCTAssertEqual(c.scriptedEngine.preparedStreams.last?.path, "/api/library/tracks/b/stream")
     }
 
     // MARK: Remote commands

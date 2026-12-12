@@ -15,8 +15,8 @@ final class LongFormSampleTests: LongFormSessionTestCase {
 
     /// Paused at `time`: what a save at this moment would send.
     private func pause(at time: Double, _ c: PlaybackController) {
-        c.engine.status = .paused
-        c.engine.currentTime = time
+        c.scriptedEngine.show(EngineScene(status: .paused))
+        c.scriptedEngine.at(time)
     }
 
     // MARK: The three exceptions
@@ -43,7 +43,7 @@ final class LongFormSampleTests: LongFormSessionTestCase {
         c.handlePodcastEpisodeEnded(autoplay: false)
         await waitUntil(absenceWindow, message: "the server was asked what comes next", expectTimeout: true) { !lookups().isEmpty }
         XCTAssertEqual(playingId(c), "sample-100")
-        XCTAssertFalse(c.engine.wantsPlayback, "it paused at the end instead")
+        XCTAssertFalse(c.scriptedEngine.wantsPlayback, "it paused at the end instead")
     }
 
     func testNothingIsWarmedForAfterASample() async throws {
@@ -51,7 +51,7 @@ final class LongFormSampleTests: LongFormSessionTestCase {
         try await start(.sample, on: c)
         c.prefetchNextStream()
         await waitUntil(absenceWindow, message: "the next episode was looked up", expectTimeout: true) {
-            !lookups().isEmpty || c.engine.prefetchedAsset != nil
+            !lookups().isEmpty || c.scriptedEngine.preparedStreams.last != nil
         }
     }
 
@@ -107,7 +107,7 @@ final class LongFormSampleTests: LongFormSessionTestCase {
         c.handlePodcastEpisodeEnded(autoplay: false)
         await waitUntil(message: "the next episode plays") { playingId(c) == "e2" }
         XCTAssertEqual(c.longFormSession?.lastSavedTime, 77)
-        await waitUntil(message: "the load carries the start position") { c.engine.pendingSeek == 77 }
+        await waitUntil(message: "the load carries the start position") { c.scriptedEngine.pendingSeek == 77 }
         XCTAssertEqual(c.longFormNowPlayingMeta?.title, "e2")
         XCTAssertEqual(c.longFormNowPlayingMeta?.artist, "show", "the show's name carries over")
         XCTAssertEqual(c.longFormSession?.finishedItemId, "e1", "the finished episode's mark is kept so its save is not undone")

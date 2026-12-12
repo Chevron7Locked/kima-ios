@@ -11,7 +11,7 @@ final class LockScreenFeedTests: XCTestCase {
 
     private func controller() -> PlaybackController {
         published = 0
-        let c = PlaybackController.silent()
+        let c = PlaybackController.scripted()
         c.nowPlayingHook = { [unowned self] in published += 1 }
         return c
     }
@@ -101,15 +101,11 @@ final class LockScreenFeedTests: XCTestCase {
         let c = controller()
         _ = try await publishes(c) { c.seedQueue([try Track.fixture("a")]) }
         let play = await publishes(c) {
-            c.engine.wantsPlayback = true
-            c.engine.isPlaying = true
-            c.engine.status = .playing
+            c.scriptedEngine.show(.playing)
         }
-        XCTAssertEqual(play, 1, "three writes, one change")
+        XCTAssertEqual(play, 1, "one show writes four members, one change")
         let pause = await publishes(c) {
-            c.engine.isPlaying = false
-            c.engine.wantsPlayback = false
-            c.engine.status = .paused
+            c.scriptedEngine.show(.paused)
         }
         XCTAssertEqual(pause, 1)
     }
@@ -117,10 +113,10 @@ final class LockScreenFeedTests: XCTestCase {
     func testOnlyAChangeOfDisplayStatePublishes() async throws {
         let c = controller()
         _ = try await publishes(c) { c.seedQueue([try Track.fixture("a")]) }
-        _ = await publishes(c) { c.engine.status = .paused }
-        let count = await publishes(c) { c.engine.status = .idle }
+        _ = await publishes(c) { c.scriptedEngine.show(.paused) }
+        let count = await publishes(c) { c.scriptedEngine.show(.stopped) }
         XCTAssertEqual(count, 1, "paused to stopped is a change")
-        let same = await publishes(c) { c.engine.status = .loading }   // play not wanted: still stopped
+        let same = await publishes(c) { c.scriptedEngine.show(EngineScene(status: .loading)) }   // play not wanted: still stopped
         XCTAssertEqual(c.transportDisplayState, .stopped)
         XCTAssertEqual(same, 0, "stopped to stopped is not")
     }
@@ -132,9 +128,9 @@ final class LockScreenFeedTests: XCTestCase {
             c.playbackType = .podcastEpisode(podcastId: "p", episode: ep, queue: [ep])
             c.longFormNowPlayingMeta = meta
         }
-        let play = await publishes(c) { c.engine.isPlaying = true }
+        let play = await publishes(c) { c.scriptedEngine.show(.playing) }
         XCTAssertEqual(play, 1)
-        let pause = await publishes(c) { c.engine.isPlaying = false; c.engine.status = .paused }
+        let pause = await publishes(c) { c.scriptedEngine.show(.paused) }
         XCTAssertEqual(pause, 1)
     }
 
@@ -186,7 +182,7 @@ final class LockScreenFeedTests: XCTestCase {
     func testALoopAndARestartPublishOnce() async throws {
         let c = controller()
         _ = try await publishes(c) { c.seedQueue([try Track.fixture("a")]) }
-        c.engine.isPlaying = true
+        c.scriptedEngine.show(.playing)
         _ = await publishes(c) {}
         let restart = await publishes(c) { c.restartCurrent() }
         XCTAssertEqual(restart, 1, "a restart")

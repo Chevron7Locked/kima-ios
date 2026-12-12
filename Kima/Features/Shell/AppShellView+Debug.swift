@@ -50,15 +50,13 @@ extension AppShellView {
                                                                    coverURL: nil)
             switch DebugPodcastSeed.mode {
             case "playing":
-                player.engine.isPlaying = true
-                player.engine.status = .playing
+                player.engine.debugShow(EngineScene(status: .playing, isPlaying: true))
             case "waiting":   // the fetch window: bytes wanted, none out yet (ticket 03's mislabel window)
-                player.engine.wantsPlayback = true
-                player.engine.status = .buffering
+                player.engine.debugShow(.waiting)
             case "stopped":   // session held, engine resting: ticket 01's silent tail
-                player.engine.status = .idle
+                player.engine.debugShow(.stopped)
             default:          // "paused"
-                player.engine.status = .paused
+                player.engine.debugShow(.paused)
             }
             // The lock screen publishes these writes by itself (LockScreenFeed), like a real transition; the
             // lock-screen probe (DebugLockScreenProbe) reads back what the system center actually holds.

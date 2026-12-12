@@ -21,18 +21,18 @@ final class PlaybackControllerSpeedTests: LongFormSessionTestCase {
         c.audiobookSpeed = 1.5
         c.podcastSpeed = 1.25
         try await start(.episode, on: c)
-        await waitUntil(message: "the load carries the podcast speed") { c.engine.speed == 1.25 }
+        await waitUntil(message: "the load carries the podcast speed") { c.scriptedEngine.speed == 1.25 }
         c.podcastSpeed = 1.75
-        XCTAssertEqual(c.engine.speed, 1.75)
+        XCTAssertEqual(c.scriptedEngine.speed, 1.75)
     }
 
     func testAChangeToTheSavedSpeedOfTheOtherKindLeavesTheEngineAlone() async throws {
         let c = try controller()
         c.podcastSpeed = 1.25
         try await start(.episode, on: c)
-        await waitUntil(message: "the load carries the podcast speed") { c.engine.speed == 1.25 }
+        await waitUntil(message: "the load carries the podcast speed") { c.scriptedEngine.speed == 1.25 }
         c.audiobookSpeed = 2
-        XCTAssertEqual(c.engine.speed, 1.25)
+        XCTAssertEqual(c.scriptedEngine.speed, 1.25)
     }
 
     func testTheSpeedPickerSavesAndAppliesTheSpeedOfTheKindThatPlays() async throws {
@@ -41,7 +41,7 @@ final class PlaybackControllerSpeedTests: LongFormSessionTestCase {
         try await start(.audiobook, on: c)
         c.setLongFormSpeed(1.75)
         XCTAssertEqual(c.audiobookSpeed, 1.75)
-        XCTAssertEqual(c.engine.speed, 1.75)
+        XCTAssertEqual(c.scriptedEngine.speed, 1.75)
         XCTAssertEqual(UserDefaults.standard.float(forKey: "kima.speed.audiobook"), 1.75)
     }
 
@@ -49,8 +49,8 @@ final class PlaybackControllerSpeedTests: LongFormSessionTestCase {
         let c = try controller()
         c.podcastSpeed = 1.5
         try await start(.episode, on: c)
-        await waitUntil(message: "the episode loads at its speed") { c.engine.speed == 1.5 }
+        await waitUntil(message: "the episode loads at its speed") { c.scriptedEngine.speed == 1.5 }
         c.play(tracks: [try Track.fixture("t1")], startAt: 0)
-        await waitUntil(message: "the track's load resets the speed") { c.engine.speed == 1 }
+        await waitUntil(message: "the track's load resets the speed") { c.scriptedEngine.speed == 1 }
     }
 }

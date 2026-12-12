@@ -7,7 +7,7 @@ import XCTest
 final class CurrentItemTests: XCTestCase {
 
     private func controller() -> PlaybackController {
-        PlaybackController(server: KimaServer(baseURL: URL(string: "http://test.local")!), engine: PlaybackEngine())
+        PlaybackController.scripted(baseURL: "http://test.local")
     }
 
     private let meta = LongFormNowPlayingMeta(title: "t", artist: "a", coverURL: URL(string: "http://x/cv.jpg"))

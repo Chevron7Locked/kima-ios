@@ -8,7 +8,7 @@ import XCTest
 final class PlaybackAudibleTests: XCTestCase {
 
     private func controller() -> PlaybackController {
-        PlaybackController(server: KimaServer(baseURL: URL(string: "http://test.local")!), engine: PlaybackEngine())
+        PlaybackController.scripted(baseURL: "http://test.local")
     }
 
     // MARK: - displayState(of:): the row-glyph triad
@@ -25,7 +25,7 @@ final class PlaybackAudibleTests: XCTestCase {
     func testCurrentTrackReadsPlayingWhileAudible() throws {
         let c = controller()
         c.seedQueue([try Track.fixture("a"), try Track.fixture("b")])
-        c.engine.isPlaying = true
+        c.scriptedEngine.show(.playing)
         XCTAssertEqual(c.displayState(of: "a"), .playing)
         XCTAssertEqual(c.displayState(of: "b"), .none)
     }
@@ -34,8 +34,7 @@ final class PlaybackAudibleTests: XCTestCase {
     func testCurrentTrackHoldsPlayingWhileWaitingForAudio() throws {
         let c = controller()
         c.seedQueue([try Track.fixture("a")])
-        c.engine.wantsPlayback = true
-        c.engine.status = .buffering
+        c.scriptedEngine.show(EngineScene(status: .buffering, wantsPlayback: true))
         XCTAssertEqual(c.displayState(of: "a"), .playing)
     }
 
@@ -45,7 +44,7 @@ final class PlaybackAudibleTests: XCTestCase {
     func testMembershipMatchesCurrentItemWhenAudible() throws {
         let c = controller()
         c.seedQueue([try Track.fixture("a", albumId: "al1"), try Track.fixture("b", albumId: "al2")])
-        c.engine.isPlaying = true
+        c.scriptedEngine.show(.playing)
         XCTAssertTrue(c.isAudible { $0.album?.id == "al1" })
         XCTAssertFalse(c.isAudible { $0.album?.id == "al2" })
     }
@@ -62,8 +61,7 @@ final class PlaybackAudibleTests: XCTestCase {
     func testMembershipTrueWhileWaitingForAudio() throws {
         let c = controller()
         c.seedQueue([try Track.fixture("a", albumId: "al1"), try Track.fixture("b", albumId: "al2")])
-        c.engine.wantsPlayback = true
-        c.engine.status = .buffering
+        c.scriptedEngine.show(EngineScene(status: .buffering, wantsPlayback: true))
         XCTAssertTrue(c.isAudible { $0.album?.id == "al1" })
         XCTAssertFalse(c.isAudible { $0.album?.id == "al2" })
     }
@@ -80,12 +78,10 @@ final class PlaybackAudibleTests: XCTestCase {
         XCTAssertFalse(c.isAudible(trackIds: mine))        // holds the session, silent
         XCTAssertTrue(c.ownsSession(forTrackIds: mine))    // dispatch: resume, not start over
         XCTAssertFalse(c.ownsSession(forTrackIds: theirs)) // another page's set never owns
-        c.engine.isPlaying = true
+        c.scriptedEngine.show(.playing)
         XCTAssertTrue(c.isAudible(trackIds: mine))         // its sound plays
         XCTAssertFalse(c.isAudible(trackIds: theirs))      // and never for the other set
-        c.engine.isPlaying = false
-        c.engine.wantsPlayback = true
-        c.engine.status = .buffering
+        c.scriptedEngine.show(EngineScene(status: .buffering, wantsPlayback: true))
         XCTAssertTrue(c.isAudible(trackIds: mine))         // steady through buffering
     }
 
@@ -103,7 +99,7 @@ final class PlaybackAudibleTests: XCTestCase {
             Track.fixture("b", artist: .ref(id: "ar2", name: "Kai")),
             Track.fixture("c", artist: .ref(id: nil, name: "Aurora")),  // album-credit case
         ])
-        c.engine.status = .paused                        // the bug's exact state, literally
+        c.scriptedEngine.show(.paused)                        // the bug's exact state, literally
         XCTAssertFalse(c.isAudible(where: aurora))       // silent to the eye…
         XCTAssertTrue(c.ownsSession(where: aurora))      // …resumable to the tap
         c.seedCursor(at: 1)
@@ -111,7 +107,7 @@ final class PlaybackAudibleTests: XCTestCase {
         c.seedCursor(at: 2)
         XCTAssertTrue(c.ownsSession(where: aurora))      // owned by name alone still resumes
         c.seedCursor(at: 0)
-        c.engine.isPlaying = true
+        c.scriptedEngine.show(.playing)
         XCTAssertTrue(c.isAudible(where: aurora))        // its sound plays…
         XCTAssertTrue(c.ownsSession(where: aurora))      // …and the same tap now pauses
     }
@@ -131,12 +127,10 @@ final class PlaybackAudibleTests: XCTestCase {
         c.playbackType = .audiobook(BookSession(bookId: "bk1", totalDuration: 100,
             files: [AudiobookTrack(index: 1, startOffset: 0, duration: 100)]))
         XCTAssertFalse(c.isAudible(bookId: "bk1"))   // holds the session, silent
-        c.engine.isPlaying = true
+        c.scriptedEngine.show(.playing)
         XCTAssertTrue(c.isAudible(bookId: "bk1"))    // its sound plays
         XCTAssertFalse(c.isAudible(bookId: "bk2"))   // a sibling card never lights
-        c.engine.isPlaying = false
-        c.engine.wantsPlayback = true
-        c.engine.status = .loading
+        c.scriptedEngine.show(EngineScene(status: .loading, wantsPlayback: true))
         XCTAssertTrue(c.isAudible(bookId: "bk1"))    // fetching its sound still counts
     }
 
@@ -146,7 +140,7 @@ final class PlaybackAudibleTests: XCTestCase {
     func testTransportReadsPlayingWhileAudible() throws {
         let c = controller()
         c.seedQueue([try Track.fixture("a")])
-        c.engine.isPlaying = true
+        c.scriptedEngine.show(.playing)
         XCTAssertEqual(c.transportDisplayState, .playing)
     }
 
@@ -155,10 +149,9 @@ final class PlaybackAudibleTests: XCTestCase {
     func testTransportHoldsWaitingWhileFetchingSound() throws {
         let c = controller()
         c.seedQueue([try Track.fixture("a")])
-        c.engine.wantsPlayback = true
-        c.engine.status = .loading
+        c.scriptedEngine.show(EngineScene(status: .loading, wantsPlayback: true))
         XCTAssertEqual(c.transportDisplayState, .waiting)
-        c.engine.status = .buffering
+        c.scriptedEngine.show(EngineScene(status: .buffering, wantsPlayback: true))
         XCTAssertEqual(c.transportDisplayState, .waiting)
     }
 
@@ -166,9 +159,7 @@ final class PlaybackAudibleTests: XCTestCase {
     func testTransportReadsRetryOnError() throws {
         let c = controller()
         c.seedQueue([try Track.fixture("a")])
-        c.engine.wantsPlayback = true
-        c.engine.status = .error
-        c.engine.audioError = "stream died"
+        c.scriptedEngine.show(EngineScene(status: .error, wantsPlayback: true, audioError: "stream died"))
         XCTAssertEqual(c.transportDisplayState, .retry)
     }
 
@@ -177,8 +168,7 @@ final class PlaybackAudibleTests: XCTestCase {
     func testTransportPlayingOutranksError() throws {
         let c = controller()
         c.seedQueue([try Track.fixture("a")])
-        c.engine.isPlaying = true
-        c.engine.status = .error
+        c.scriptedEngine.show(EngineScene(status: .error, isPlaying: true))
         XCTAssertEqual(c.transportDisplayState, .playing)
         XCTAssertEqual(c.transportDisplayState.accessibilityLabel, "pause")
     }
@@ -187,7 +177,7 @@ final class PlaybackAudibleTests: XCTestCase {
     func testTransportReadsBlockedAfterEndedInterruption() throws {
         let c = controller()
         c.seedQueue([try Track.fixture("a")])
-        c.engine.status = .blocked
+        c.scriptedEngine.show(EngineScene(status: .blocked))
         XCTAssertEqual(c.transportDisplayState, .blocked)
     }
 
@@ -196,11 +186,11 @@ final class PlaybackAudibleTests: XCTestCase {
     func testTransportSilentTailMapsEngineRestingStates() throws {
         let c = controller()
         c.seedQueue([try Track.fixture("a")])
-        c.engine.status = .paused
+        c.scriptedEngine.show(.paused)
         XCTAssertEqual(c.transportDisplayState, .paused)
-        c.engine.status = .loading   // staged, playback not wanted: still resting, not waiting
+        c.scriptedEngine.show(EngineScene(status: .loading))   // staged, playback not wanted: still resting, not waiting
         XCTAssertEqual(c.transportDisplayState, .stopped)
-        c.engine.status = .idle
+        c.scriptedEngine.show(.stopped)
         XCTAssertEqual(c.transportDisplayState, .stopped)
     }
 
@@ -210,24 +200,21 @@ final class PlaybackAudibleTests: XCTestCase {
         let c = controller()
         c.seedQueue([try Track.fixture("a")])
 
-        c.engine.isPlaying = true
+        c.scriptedEngine.show(.playing)
         XCTAssertEqual(c.transportDisplayState.systemImage, "pause.fill")
         XCTAssertEqual(c.transportDisplayState.accessibilityLabel, "pause")
 
-        c.engine.isPlaying = false
-        c.engine.wantsPlayback = true
-        c.engine.status = .buffering
+        c.scriptedEngine.show(EngineScene(status: .buffering, wantsPlayback: true))
         XCTAssertNil(c.transportDisplayState.systemImage)              // spinner instead of a glyph
         XCTAssertEqual(c.transportDisplayState.accessibilityLabel, "pause")  // a tap stops the fetch
         XCTAssertEqual(c.transportDisplayState.accessibilityValue, "loading")
 
-        c.engine.wantsPlayback = false
-        c.engine.status = .error
+        c.scriptedEngine.show(EngineScene(status: .error))
         XCTAssertEqual(c.transportDisplayState.systemImage, "arrow.clockwise")
         XCTAssertEqual(c.transportDisplayState.accessibilityLabel, "retry playback")
 
         for status in [EngineStatus.blocked, .paused, .idle] {         // the play-glyph family
-            c.engine.status = status
+            c.scriptedEngine.show(EngineScene(status: status))
             XCTAssertEqual(c.transportDisplayState.systemImage, "play.fill")
             XCTAssertEqual(c.transportDisplayState.accessibilityLabel, "play")
             XCTAssertEqual(c.transportDisplayState.accessibilityValue, "")
@@ -243,17 +230,14 @@ final class PlaybackAudibleTests: XCTestCase {
         let c = controller()
         c.seedQueue([try Track.fixture("a")])
 
-        c.engine.isPlaying = true
+        c.scriptedEngine.show(.playing)
         XCTAssertEqual(c.transportDisplayState.opticalNudgeWeight, 0)      // pause.fill is symmetric
-        c.engine.isPlaying = false
-        c.engine.wantsPlayback = true
-        c.engine.status = .loading
+        c.scriptedEngine.show(EngineScene(status: .loading, wantsPlayback: true))
         XCTAssertEqual(c.transportDisplayState.opticalNudgeWeight, 0)      // spinner: nothing to center
-        c.engine.wantsPlayback = false
-        c.engine.status = .error
+        c.scriptedEngine.show(EngineScene(status: .error))
         XCTAssertEqual(c.transportDisplayState.opticalNudgeWeight, 0.5)    // arrow.clockwise is half-offset
         for status in [EngineStatus.blocked, .paused, .idle] {             // the play-glyph family
-            c.engine.status = status
+            c.scriptedEngine.show(EngineScene(status: status))
             XCTAssertEqual(c.transportDisplayState.opticalNudgeWeight, 1)  // play.fill is fully offset
         }
     }
@@ -269,11 +253,9 @@ final class PlaybackAudibleTests: XCTestCase {
         XCTAssertNil(c.audiblePodcastEpisodeId)             // silent holder: nothing lit
         XCTAssertTrue(c.ownsPodcastSession("sh1"))          // dispatch: resume, not start over
         XCTAssertFalse(c.ownsPodcastSession("sh2"))         // another show: starts fresh
-        c.engine.isPlaying = true
+        c.scriptedEngine.show(.playing)
         XCTAssertEqual(c.audiblePodcastEpisodeId, "ep1")    // audible: that episode lights
-        c.engine.isPlaying = false
-        c.engine.wantsPlayback = true
-        c.engine.status = .buffering
+        c.scriptedEngine.show(EngineScene(status: .buffering, wantsPlayback: true))
         XCTAssertEqual(c.audiblePodcastEpisodeId, "ep1")    // steady through buffering
     }
 
@@ -289,13 +271,11 @@ final class PlaybackAudibleTests: XCTestCase {
         let sample = try Episode.fixture("sample-sh1")
         c.playbackType = .podcastEpisode(podcastId: "sh1", episode: sample, queue: [sample])
         XCTAssertFalse(c.isAudibleSample(of: "sh1"))        // silent holder: play reading
-        c.engine.isPlaying = true
+        c.scriptedEngine.show(.playing)
         XCTAssertTrue(c.isAudibleSample(of: "sh1"))         // sound out: pause reading
-        c.engine.isPlaying = false
-        c.engine.wantsPlayback = true
-        c.engine.status = .loading                          // the bug's window: bytes on the way
+        c.scriptedEngine.show(EngineScene(status: .loading, wantsPlayback: true)) // the bug's window: bytes on the way
         XCTAssertTrue(c.isAudibleSample(of: "sh1"))         // still pause, never a blink
-        c.engine.status = .buffering
+        c.scriptedEngine.show(EngineScene(status: .buffering, wantsPlayback: true))
         XCTAssertTrue(c.isAudibleSample(of: "sh1"))         // and through buffer
     }
 
@@ -309,9 +289,9 @@ final class PlaybackAudibleTests: XCTestCase {
         c.playbackType = .podcastEpisode(podcastId: "sh1", episode: sample, queue: [sample])
         XCTAssertFalse(c.isAudibleSample(of: "sh1"))        // play glyph…
         XCTAssertTrue(c.ownsSampleSession(of: "sh1"))       // …whose tap resumes the silent sample
-        c.engine.isPlaying = true
+        c.scriptedEngine.show(.playing)
         XCTAssertTrue(c.isAudibleSample(of: "sh1"))         // sound out: pause glyph, tap pauses
-        c.engine.isPlaying = false
+        c.scriptedEngine.show(.stopped)
 
         c.longFormSession = c.makeLongFormSession(client: .stubbed(), policy: .sample(itunesId: "sh1"))   // the policy a real play may leave behind
         let real = try Episode.fixture("ep9")
@@ -321,7 +301,7 @@ final class PlaybackAudibleTests: XCTestCase {
 
         let other = try Episode.fixture("sample-sh2")
         c.playbackType = .podcastEpisode(podcastId: "sh2", episode: other, queue: [other])
-        c.engine.isPlaying = true
+        c.scriptedEngine.show(.playing)
         XCTAssertFalse(c.isAudibleSample(of: "sh1"))        // another show's sample is never ours
         XCTAssertTrue(c.isAudibleSample(of: "sh2"))
     }

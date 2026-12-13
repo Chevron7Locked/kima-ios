@@ -172,11 +172,16 @@ struct PlayerTransportControls: View {
             // A faint hairline under the transport, on the column's gutter like every other rule.
             KimaHairline()
 
-            if isLongForm {
-                longFormSecondaryCluster
-            } else {
-                musicSecondaryCluster
+            // The tool labels sit in four equal columns under fixed-size icons; past the first accessibility size
+            // they truncate to "sle…", so they stop growing there.
+            Group {
+                if isLongForm {
+                    longFormSecondaryCluster
+                } else {
+                    musicSecondaryCluster
+                }
             }
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
     }
 

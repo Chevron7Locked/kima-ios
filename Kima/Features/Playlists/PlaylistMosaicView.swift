@@ -12,6 +12,8 @@ struct PlaylistMosaicView: View {
     var cellSize: Int = 120
     /// Mix rule: fit the tile to the distinct covers. Playlist rule (false): repeat covers into a 2×2 grid.
     var fitsCovers: Bool = false
+    /// Hero rule: the covers fill the whole frame, whatever its shape (the iPad hero is 4:3), not a square at its top left.
+    var fillsFrame: Bool = false
     /// Mix covers that failed to load; the tile refits without them.
     @State private var failed: Set<String> = []
 
@@ -26,7 +28,7 @@ struct PlaylistMosaicView: View {
             } else if covers.count == 1 {
                 singleCover(id: covers[0])
             } else {
-                mosaic(side: side)
+                mosaic(width: side, height: fillsFrame ? geo.size.height : side)
             }
         }
         // New covers start fresh: a cover that failed before may load now.
@@ -45,7 +47,7 @@ struct PlaylistMosaicView: View {
     }
 
     private func singleCover(id: String) -> some View {
-        CoverArtImage(coverId: id, size: cellSize * 2, cornerRadius: 0)
+        CoverArtImage(coverId: id, size: cellSize * 2, cornerRadius: 0, fillsContainer: fillsFrame)
     }
 
     /// The covers laid out by `fittedFrames`: one fills, two side by side, three as one tall on the left and two
@@ -70,9 +72,9 @@ struct PlaylistMosaicView: View {
             .clipped()
     }
 
-    private func mosaic(side: CGFloat) -> some View {
+    private func mosaic(width: CGFloat, height: CGFloat) -> some View {
         let cells = filledCells()
-        let half = side / 2
+        let half = width / 2
         return LazyVGrid(
             columns: [
                 GridItem(.fixed(half), spacing: 0),
@@ -81,7 +83,7 @@ struct PlaylistMosaicView: View {
             spacing: 0
         ) {
             ForEach(Array(cells.enumerated()), id: \.offset) { _, id in
-                cell(id, width: half, height: half, pixels: cellSize)
+                cell(id, width: half, height: height / 2, pixels: cellSize)
             }
         }
     }

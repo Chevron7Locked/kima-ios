@@ -48,7 +48,9 @@ struct SectionListView: View {
                     }
                 }
                 .foregroundStyle(tint)
-                .frame(width: 28, alignment: .leading)
+                .lineLimit(1)
+                .fixedSize()
+                .frame(minWidth: 28, alignment: .leading)
 
                 Text(section.title.lowercased())
                     .font(isCurrent ? KimaType.captionStrong : KimaType.caption)

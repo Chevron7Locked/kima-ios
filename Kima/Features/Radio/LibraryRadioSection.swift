@@ -19,8 +19,14 @@ struct LibraryRadioSection: View {
 
     /// Width of a mood station's sleeve stack.
     static let tileWidth: CGFloat = 148
-    /// Width of a station chip; every chip in the rows is the same width.
-    static let chipWidth: CGFloat = 172
+    /// Width of a station chip; every chip in the rows is the same width. It grows with the text size so a
+    /// station name at accessibility sizes breaks between words, not inside one, capped short of the screen so
+    /// the rows still read as rows.
+    private static let baseChipWidth: CGFloat = 172
+    @ScaledMetric(relativeTo: .body) private var scaledChipWidth: CGFloat = Self.baseChipWidth
+    private var chipWidth: CGFloat {
+        min(scaledChipWidth, max(Self.baseChipWidth, env.viewportWidth - 2 * KimaSpacing.xxl))
+    }
 
     /// Optional closure invoked when the user taps "SEE ALL" in the section header.
     /// Pass nil to hide the see-all button (not recommended; always wire to RadioView).
@@ -91,8 +97,8 @@ struct LibraryRadioSection: View {
             if case .loading = env.radioViewModel.genresPhase {
                 ForEach((0 ..< 5).map { "placeholder-\($0)" }, id: \.self) { _ in
                     VStack(spacing: KimaSpacing.sm) {
-                        StationChipPlaceholder(width: Self.chipWidth)
-                        StationChipPlaceholder(width: Self.chipWidth)
+                        StationChipPlaceholder(width: chipWidth)
+                        StationChipPlaceholder(width: chipWidth)
                     }
                 }
             }
@@ -108,7 +114,7 @@ struct LibraryRadioSection: View {
         if case .loading = env.radioViewModel.genresPhase { placeholders = slots - shown.count }
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: KimaLayout.railGap), count: count),
                          alignment: .leading, spacing: KimaSpacing.sm) {
-            ForEach(shown) { station in chip(station, width: nil) }
+            ForEach(shown) { station in chip(station, fillsColumn: true) }
             ForEach((0 ..< placeholders).map { "placeholder-\($0)" }, id: \.self) { _ in StationChipPlaceholder() }
         }
         .padding(.horizontal, KimaSpacing.lg)
@@ -137,9 +143,10 @@ struct LibraryRadioSection: View {
         stride(from: 0, to: stations.count, by: 2).map { Array(stations[$0 ..< min($0 + 2, stations.count)]) }
     }
 
-    private func chip(_ station: RadioStation, width: CGFloat? = Self.chipWidth) -> some View {
+    /// A station chip at the rows' width, or filling its grid column.
+    private func chip(_ station: RadioStation, fillsColumn: Bool = false) -> some View {
         RadioStationTile(station: station, loadingStationID: env.radioViewModel.loadingStationID,
-                         width: width) { play(station) }
+                         width: fillsColumn ? nil : chipWidth) { play(station) }
     }
 
     private func play(_ station: RadioStation) {

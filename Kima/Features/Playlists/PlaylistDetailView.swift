@@ -103,7 +103,7 @@ struct PlaylistDetailView: View {
 
     private func heroSection(playlist: PlaylistDetail, topSafeInset: CGFloat) -> some View {
         KimaBleedHero(topInset: topSafeInset) {
-            PlaylistMosaicView(coverIds: vm.coverIds, cellSize: 512)
+            PlaylistMosaicView(coverIds: vm.coverIds, cellSize: 512, fillsFrame: true)
         } info: {
             // Name — tap to rename (owner only)
             if playlist.isOwner == true {

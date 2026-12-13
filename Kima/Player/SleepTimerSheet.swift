@@ -168,22 +168,23 @@ struct SleepTimerSheet: View {
         VStack(alignment: .leading, spacing: 0) {
 
             // Header
-            HStack {
+            // The same title as the queue's "up next", so the player's sheets read as one family.
+            HStack(alignment: .firstTextBaseline) {
                 Text("sleep timer")
-                    .font(KimaType.caption)
-                    .foregroundStyle(KimaColor.textMuted)
-                    .tracking(0.1)
+                    .font(KimaType.pageTitle)
+                    .foregroundStyle(KimaColor.textPrimary)
+                    .tracking(-0.4)
                 Spacer()
                 Button { dismiss() } label: {
                     Text("done")
                         .kimaHitTarget()
                 }
-                .font(KimaType.caption)
+                .font(KimaType.meta)
                 .foregroundStyle(KimaColor.textSecondary)
                 .buttonStyle(.plain)
             }
             .padding(.horizontal, KimaSpacing.lg)
-            .padding(.top, KimaSpacing.md)
+            .padding(.top, KimaSpacing.lg)
 
             KimaHairline()
                 .padding(.horizontal, KimaSpacing.lg)

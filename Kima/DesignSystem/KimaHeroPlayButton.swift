@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A detail page's one amber control: a 48pt play/pause disc with a dark glyph (album, artist, playlist, podcast,
-/// shared track).
+/// audiobook, audiobook series, shared track).
 struct KimaHeroPlayButton: View {
     var isAudible = false
     var label: String? = nil

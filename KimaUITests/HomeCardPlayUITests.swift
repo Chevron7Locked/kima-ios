@@ -57,14 +57,17 @@ class HomeCardPlayUITests: XCTestCase {
             format: "identifier == %@ AND (label BEGINSWITH[c] %@ OR label BEGINSWITH[c] %@)",
             "play-badge", "play ", "resume ")).firstMatch
         XCTAssertTrue(badge.waitForExistence(timeout: 40), "no continue-listening play badge on home")
-        XCTAssertTrue(badge.scrollToFullyVisible(in: app),
+        // Clear of the floating tab bar, not just the screen edge: today's pick pushed this section to the bottom,
+        // and a badge beside the tab bar makes XCUITest scroll it again mid-tap, so the touch only stops the glide.
+        XCTAssertTrue(badge.scrollToFullyVisible(in: app, clearance: app.frame.height * 0.3),
                       "the continue-listening badge never scrolled fully into view")
         let itemTitle = badge.label.replacingOccurrences(
             of: "^(play|resume) ", with: "", options: .regularExpression)
         badge.tap()
         let busy = app.buttons.matching(NSPredicate(
             format: "identifier == %@ AND label CONTAINS[c] %@", "play-badge", "loading")).firstMatch
-        XCTAssertTrue(busy.waitForExistence(timeout: 3),
+        // 12s, not 3s, for the reason in the mix test above: the tap's action can fire seconds after the touch.
+        XCTAssertTrue(busy.waitForExistence(timeout: 12),
                       "the continue-listening badge gave no feedback while the item was being fetched "
                       + "(label stayed \(badge.label))")
         XCTAssertTrue(busy.label.localizedCaseInsensitiveContains(itemTitle),

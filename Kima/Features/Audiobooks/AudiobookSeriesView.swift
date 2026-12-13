@@ -2,8 +2,8 @@ import SwiftUI
 
 // MARK: - AudiobookSeriesView
 
-/// Series detail: hero (first book's cover, series name, author, total length), one "continue series"
-/// button that plays the first unfinished book, and the ordered book list. Loads
+/// Series detail: hero (first book's cover, series name, author, total length), the amber play disc for the
+/// first unfinished book with that book named beside it, and the ordered book list. Loads
 /// `GET /api/audiobooks/series/:name`. A row opens the book's page; its play badge plays it.
 struct AudiobookSeriesView: View {
     let name: String
@@ -89,23 +89,32 @@ struct AudiobookSeriesView: View {
 
     // MARK: - Continue series
 
+    /// The page's one amber control, the same disc as the other detail pages, with the book it plays named
+    /// beside it.
     @ViewBuilder
     private var continueButton: some View {
         if let next = nextBook {
-            Button {
-                playOrToggle(next)
-            } label: {
-                Label(seriesStarted ? "continue series" : "play series", systemImage: "play.fill")
-                    .font(KimaType.headline)
-                    .foregroundStyle(KimaColor.onBrand)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, KimaSpacing.md)
-                    .background(Capsule().fill(KimaColor.brand))
+            let verb = seriesStarted ? "continue series" : "play series"
+            let isAudible = env.player.isAudible(bookId: next.id)
+            HStack(spacing: KimaSpacing.md) {
+                // VoiceOver says what a tap does now: "pause" while the book plays, like the glyph.
+                KimaHeroPlayButton(isAudible: isAudible,
+                                   label: isAudible ? "pause" : "\(verb): \(next.title)") { playOrToggle(next) }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verb)
+                        .font(KimaType.headline)
+                        .foregroundStyle(KimaColor.textPrimary)
+                    Text(next.title.lowercased())
+                        .font(KimaType.caption)
+                        .foregroundStyle(KimaColor.textMuted)
+                        .lineLimit(1)
+                }
+                // The disc already speaks both lines.
+                .accessibilityHidden(true)
+                Spacer(minLength: 0)
             }
-            .buttonStyle(.plain)
             .padding(.horizontal, KimaSpacing.lg)
             .padding(.bottom, KimaSpacing.md)
-            .accessibilityLabel("\(seriesStarted ? "continue series" : "play series"): \(next.title)")
         }
     }
 

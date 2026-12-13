@@ -22,6 +22,8 @@ extension AudiobooksLibraryView {
                 ) {
                     CoverArtImage(coverId: book.coverUrl, size: 512, cornerRadius: 0, placeholderSymbol: "book")
                 }
+                .accessibilityHint(env.player.isAudible(bookId: book.id) ? "pauses the book" : "plays the book")
+                .accessibilityIdentifier("lead-card")
                 .padding(.horizontal, KimaSpacing.lg)
                 .padding(.bottom, KimaSpacing.md)
 

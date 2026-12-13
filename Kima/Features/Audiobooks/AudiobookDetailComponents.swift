@@ -2,9 +2,10 @@ import SwiftUI
 
 // MARK: - AudiobookActionBar
 
-/// Action bar for AudiobookDetailView: Play/Pause button, live progress bar, mark as finished / listen again,
-/// and a "•••" menu holding reset progress. Reset and mark as finished each toast with an undo. Reads player
-/// state from the environment, so it stays live without view model coupling.
+/// Action bar for AudiobookDetailView, the same row as the other detail pages: the amber play/pause disc,
+/// mark as finished / listen again beside it, a "•••" menu holding reset progress, and the live progress bar
+/// underneath. Reset and mark as finished each toast with an undo. Reads player state from the environment,
+/// so it stays live without view model coupling.
 struct AudiobookActionBar: View {
     let book: Audiobook
     /// VM ref — @Observable class, body auto-tracks relevant reads.
@@ -45,37 +46,26 @@ struct AudiobookActionBar: View {
     // MARK: Body
 
     var body: some View {
-        VStack(spacing: KimaSpacing.lg) {
-            playButton
+        VStack(alignment: .leading, spacing: KimaSpacing.lg) {
+            HStack(spacing: KimaSpacing.md) {
+                playButton
+                secondaryActions
+            }
             if isInProgress || isThisBookLoaded { progressStack }
-            secondaryActions
         }
     }
 
     // MARK: Play / Pause
 
     private var playButton: some View {
-        Button {
+        KimaHeroPlayButton(isAudible: isThisBookAudible, label: playLabel) {
             // The tap hands the book question and its play action to the controller's one
             // dispatch (ADR 0001): resume/pause while this book holds the player, start from
             // its saved place only when it doesn't.
             env.player.handleHeroTap(bookId: book.id) {
                 Task { await env.player.playAudiobook(book, client: env.client) }
             }
-        } label: {
-            HStack(spacing: KimaSpacing.sm) {
-                Image(systemName: isThisBookAudible ? "pause.fill" : "play.fill")
-                    .font(.system(size: 18, weight: .semibold))
-                Text(playLabel)
-                    .font(KimaType.headline)
-                    .tracking(0.1)
-            }
-            .foregroundStyle(KimaColor.onBrand)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, KimaSpacing.lg)
-            .background(Capsule().fill(KimaColor.brand))
         }
-        .buttonStyle(.plain)
     }
 
     private var playLabel: String {
@@ -107,17 +97,19 @@ struct AudiobookActionBar: View {
         // Reading isResettingProgress + isMarkingComplete here registers them with SwiftUI
         // observation so the disabled state updates when in-flight tasks complete.
         let busy = vm.isResettingProgress || vm.isMarkingComplete
-        HStack(spacing: KimaSpacing.md) {
+        Group {
             if isFinished {
                 // "Listen Again" — resets progress so user can restart
-                secondaryButton(title: "listen again", icon: "arrow.counterclockwise",
-                                isLoading: vm.isResettingProgress) { reset(done: "ready to listen again") }
+                KimaActionPill(title: "listen again", systemImage: "arrow.counterclockwise",
+                               isLoading: vm.isResettingProgress) { reset(done: "ready to listen again") }
             } else {
-                secondaryButton(title: "mark as finished", icon: "checkmark.circle",
-                                isLoading: vm.isMarkingComplete) { markFinished() }
+                KimaActionPill(title: "mark as finished", systemImage: "checkmark.circle",
+                               isLoading: vm.isMarkingComplete) { markFinished() }
             }
 
-            // Reset sits in a menu, never one tap from resume.
+            Spacer(minLength: 0)
+
+            // Reset sits in a menu at the row's far end, never one tap from resume.
             if isInProgress {
                 KimaMoreMenu(label: "more book actions", isWorking: vm.isResettingProgress) {
                     Button("reset progress", systemImage: "arrow.counterclockwise", role: .destructive) {
@@ -163,33 +155,6 @@ struct AudiobookActionBar: View {
                 }
             }
         }
-    }
-
-    private func secondaryButton(
-        title: String,
-        icon: String,
-        isLoading: Bool = false,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            HStack(spacing: KimaSpacing.xs) {
-                if isLoading {
-                    ProgressView().scaleEffect(0.7).tint(KimaColor.textMuted)
-                } else {
-                    Image(systemName: icon)
-                }
-                Text(title)
-            }
-            .font(KimaType.caption)
-            .foregroundStyle(KimaColor.textSecondary)
-            .padding(.horizontal, KimaSpacing.md)
-            .padding(.vertical, KimaSpacing.sm)
-            .background(KimaColor.surface, in: Capsule())
-            .overlay(Capsule().strokeBorder(KimaColor.hairline, lineWidth: 1))
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
     }
 }
 

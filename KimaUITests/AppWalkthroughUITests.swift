@@ -125,19 +125,34 @@ final class AppWalkthroughUITests: XCTestCase {
     }
 
     /// The first grid card or row whose spoken label has "title, subtitle" shape, in the page body: below the
-    /// header and above the mini player and tab bar.
+    /// header and above the mini player and tab bar. Skips what plays rather than opens: the mini player and the
+    /// lead cards, which play wherever they are tapped, and the text inside them.
     private func firstItem() -> XCUIElement {
         let floor = app.frame.height * 0.72
+        let plays = ["expand-player", "lead-card", "todays-pick"]
+        let playFrames = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", plays))
+            .allElementsBoundByIndex.map(\.frame)
         return app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS ', ' AND NOT (label BEGINSWITH 'kima') AND identifier != 'expand-player'"))
-            .allElementsBoundByIndex.first { $0.isHittable && $0.frame.minY > 150 && $0.frame.maxY < floor && !$0.label.hasPrefix("pause") && !$0.label.hasPrefix("play") }
+            .matching(NSPredicate(format: "label CONTAINS ', ' AND NOT (label BEGINSWITH 'kima') AND NOT (identifier IN %@)", plays))
+            .allElementsBoundByIndex.first { e in
+                // Frame checks before `isHittable`: asked of a rail card scrolled off the side, it fails the test.
+                let f = e.frame
+                return f.minY > 150 && f.maxY < floor && f.minX >= 0 && f.maxX <= app.frame.maxX
+                    && !e.label.hasPrefix("pause") && !e.label.hasPrefix("play")
+                    && !playFrames.contains { $0.contains(CGPoint(x: f.midX, y: f.midY)) } && e.isHittable
+            }
             ?? app.otherElements["none"]
     }
 
     /// Opens the first item on the page, shoots and scrolls it, and comes back.
     private func openFirst(_ name: String, swipes: Int = 4) {
         guard !stopped else { return }
-        let item = firstItem()
+        var item = firstItem()
+        // A lead card can fill the band (audiobooks): nudge what sits under it up into reach.
+        for _ in 0..<3 where !item.exists {
+            nudge(up: true)
+            item = firstItem()
+        }
         guard item.waitForExistence(timeout: 10), item.isHittable else {
             shot("\(name)-missing"); XCTFail("\(name): nothing to open"); return
         }

@@ -78,10 +78,10 @@ struct KimaFeatureCard<Art: View>: View {
         }
         .buttonStyle(.kimaCard)
         .disabled(isLoading)
-        .accessibilityElement(children: .ignore)
+        // Set on the Button itself: wrapped in `.accessibilityElement(children: .ignore)`, the Button stayed the
+        // element and kept the label it builds from its children ("album artwork, …"), so these never landed.
         .accessibilityLabel((spokenPrefix.map { "\($0): " } ?? "")
             + [title, byline, detail].compactMap { $0?.lowercased() }.filter { !$0.isEmpty }.joined(separator: ", "))
-        .accessibilityAddTraits(.isButton)
         .task(id: coverId) {
             let landed = await CoverArtColor.palette(coverId: coverId, server: env.server)
             withAnimation(.easeOut(duration: 0.4)) { palette = landed }

@@ -57,6 +57,8 @@ struct PodcastEpisodeRails: View {
         ) {
             CoverArtImage(coverId: cover, size: 512, cornerRadius: 0, placeholderSymbol: "mic")
         }
+        .accessibilityHint(isAudible(item.episode) ? "pauses the episode" : "plays the episode")
+        .accessibilityIdentifier("lead-card")
         .padding(.horizontal, KimaSpacing.lg)
         .padding(.bottom, KimaSpacing.md)
     }

@@ -19,11 +19,9 @@ struct PlaylistDetailView: View {
 
     var body: some View {
         KimaPhaseScreen(phase: vm.phase, retry: { Task { await vm.load(id: playlistId, using: env.client) } }) { playlist in
+            // Full width: a list row clips what it draws, so the list itself spans the screen and its rows keep to
+            // the column (PlaylistDetailTrackList), letting the hero art reach the screen edges.
             content(playlist: playlist)
-                .kimaReadableWidth()
-                // The list keeps to the column; its hero art draws past it to the screen edges.
-                .scrollClipDisabled(KimaLayout.columnBleed(viewport: env.viewportWidth) > 0)
-                .frame(maxWidth: .infinity)
         }
         // System back button in a transparent bar, like the album, artist and radio pages.
         .navigationBarTitleDisplayMode(.inline)

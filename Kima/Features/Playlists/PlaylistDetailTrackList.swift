@@ -32,6 +32,7 @@ struct PlaylistDetailTrackList<Header: View>: View {
     }
 
     @Environment(ToastCenter.self) private var toast
+    @Environment(AppEnvironment.self) private var env
 
     @State private var editMode: EditMode = .inactive
     private var isOwner: Bool { playlist.isOwner == true }
@@ -40,22 +41,26 @@ struct PlaylistDetailTrackList<Header: View>: View {
 
     var body: some View {
         let allTracks = allTracks
+        // The list spans the screen; every row keeps to the readable column, `side` in from each edge. The hero's art
+        // reaches back out by the same amount (kimaColumnBleed), to the row's edges, which are the screen's.
+        let side = KimaLayout.columnBleed(viewport: env.viewportWidth)
+        let column = EdgeInsets(top: 0, leading: side, bottom: 0, trailing: side)
         return List {
             // Non-reorderable header block (hero + action bar from parent)
             header()
                 .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
+                .listRowInsets(column)
                 .listRowSeparator(.hidden)
 
             if items.isEmpty {
                 emptyState
                     .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
+                    .listRowInsets(column)
                     .listRowSeparator(.hidden)
             } else {
                 sectionHeader
                     .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
+                    .listRowInsets(column)
                     .listRowSeparator(.hidden)
 
                 ForEach(Array(items.enumerated()), id: \.element.id) { idx, item in
@@ -76,7 +81,7 @@ struct PlaylistDetailTrackList<Header: View>: View {
                     }
                     .draggable(TrackTransferable(track: allTracks[idx]))
                     .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 0, leading: KimaSpacing.lg, bottom: 0, trailing: KimaSpacing.lg))
+                    .listRowInsets(EdgeInsets(top: 0, leading: side + KimaSpacing.lg, bottom: 0, trailing: side + KimaSpacing.lg))
                     .listRowSeparator(.hidden)
                 }
                 .onMove(perform: isOwner ? { source, dest in onMove(source, dest) } : nil)

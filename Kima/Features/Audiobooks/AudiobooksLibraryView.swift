@@ -106,9 +106,8 @@ struct AudiobooksLibraryView: View {
                         .padding(.top, KimaSpacing.xs)
                         .padding(.bottom, vm.visibleContinueListening.isEmpty ? KimaSpacing.xl : 0)
 
-                    if !vm.visibleContinueListening.isEmpty {
-                        continueListeningRail
-                    }
+                    // The book you are in, large — AudiobooksContinueListening.swift.
+                    continueListeningSection
 
                     controlsRow
                         .padding(.horizontal, KimaSpacing.lg)
@@ -146,38 +145,6 @@ struct AudiobooksLibraryView: View {
                 set: { vm.filter = $0; vm.currentPage = 0 }
             )
         )
-    }
-
-    // MARK: - Continue Listening rail
-
-    private var continueListeningRail: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            KimaSectionHeader(title: "continue listening")
-            KimaRail(tileWidth: 120) { width in
-                ForEach(vm.visibleContinueListening) { item in
-                    AudiobookCardView(
-                        bookId: item.id,
-                        coverId: item.coverUrl,
-                        title: item.title,
-                        author: item.author,
-                        progressPct: item.progressPct,
-                        isFinished: item.isFinished,
-                        onPlay: {
-                            // Continue-listening items are a lightweight summary — fetch the
-                            // full Audiobook (tracks/sections) before handing off to the player.
-                            Task { @MainActor in
-                                guard let book = try? await env.client.getAudiobook(id: item.id) else { return }
-                                await env.player.playAudiobook(book, client: env.client)
-                            }
-                        }
-                    ) {
-                        navPath.append(AudiobookNavDest.detail(id: item.id))
-                    }
-                    .frame(width: width)  // narrower than the main grid on compact width
-                }
-            }
-        }
-        .padding(.bottom, KimaSpacing.lg)  // gap before controls row
     }
 
     // MARK: - Controls row (genre + series toggle + count)

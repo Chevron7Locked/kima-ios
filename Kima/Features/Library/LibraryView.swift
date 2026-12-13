@@ -21,7 +21,8 @@ struct LibraryView: View {
                             Color.clear.frame(height: 0).id(topID)
 
                             LibraryMasthead(
-                                heardLine: summary.heardLine,
+                                playedPercent: summary.playedPercent,
+                                neverPlayedLine: summary.neverPlayedLine,
                                 // A space holds the line's height until the first page's count arrives.
                                 fallback: vm.activeTotal > 0 ? "\(vm.activeTotal.formatted()) \(vm.activeTab.label)" : " ",
                                 moods: env.vibeMapViewModel.libraryMoods.shares

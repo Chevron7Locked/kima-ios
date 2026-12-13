@@ -31,12 +31,15 @@ final class LibraryShelfSummary {
         fetchedAt = now
     }
 
-    /// The masthead line, e.g. "7% of library played · 6,412 tracks never played"; nil until loaded.
-    var heardLine: String? {
+    /// The masthead's meter, e.g. 7 for "7% of library played"; nil until loaded or on an empty library.
+    var playedPercent: Int? {
         guard let shelf, shelf.tracks.total > 0 else { return nil }
-        let pct = StatsFormat.percent(part: shelf.tracks.heard, whole: shelf.tracks.total)
-        let never = shelf.neverPlayed
-        guard never > 0 else { return "\(pct)% of library played" }
-        return "\(pct)% of library played · \(never.formatted(.number)) \(never == 1 ? "track" : "tracks") never played"
+        return StatsFormat.percent(part: shelf.tracks.heard, whole: shelf.tracks.total)
+    }
+
+    /// The line under the meter, e.g. "6,412 tracks never played"; nil until loaded or when every track is played.
+    var neverPlayedLine: String? {
+        guard let never = shelf?.neverPlayed, never > 0 else { return nil }
+        return "\(never.formatted(.number)) \(never == 1 ? "track" : "tracks") never played"
     }
 }

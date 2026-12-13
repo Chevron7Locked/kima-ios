@@ -124,6 +124,8 @@ private struct PopularTrackRow: View {
     let onTap: () -> Void
 
     @Environment(AppEnvironment.self) private var env
+    /// On a cover's page the playing row takes the cover's colour, not the mood accent.
+    @Environment(\.kimaRoom) private var room
 
     private var subtitle: String {
         var parts: [String] = []
@@ -141,9 +143,9 @@ private struct PopularTrackRow: View {
             TrackRow(number: "\(index)", artwork: .server(track.album?.coverArt), title: track.effectiveTitle,
                      subtitle: subtitle, duration: track.duration.durationFormatted,
                      nowPlaying: isPreviewing ? .playing : nowPlaying,
-                     highlight: env.accent.color)
+                     highlight: room?.ink ?? env.accent.color)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.kimaRow)
         .accessibilityIdentifier("popular-row-\(index)")
         .accessibilityHint(isOwned ? "" : (isPreviewing ? "stops the preview" : "plays a 30-second preview"))
     }

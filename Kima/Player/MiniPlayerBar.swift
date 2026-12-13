@@ -32,6 +32,7 @@ struct MiniPlayerBar: View {
 
     /// True while a `TrackTransferable` drag hovers over the bar — drives the drop-zone lift.
     @State private var dropTargeted = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Shared swipe / minimize / dismiss state — owned by `AppShellView`.
     var swipeState: MiniPlayerSwipeState
@@ -165,7 +166,7 @@ struct MiniPlayerBar: View {
         ZStack {
             KimaColor.surfaceRaised
             LinearGradient(
-                colors: [env.accent.color.opacity(0.10), .clear],
+                colors: [env.accent.color.opacity(0.16), .clear],
                 startPoint: .leading, endPoint: .trailing
             )
         }
@@ -179,9 +180,15 @@ struct MiniPlayerBar: View {
             // Tap-to-expand is a tap GESTURE, not a Button: a Button captures the touch and
             // swallows the horizontal drag, so swipe-to-minimize never fired over the cover/title.
             // A TapGesture coexists with the card's DragGesture — tap expands, drag minimizes.
-            HStack(spacing: KimaSpacing.md) {
-                coverArt(display: display)
-                trackInfo(display: display)
+            // A new track slides in from the trailing side as the old one leaves (a fade under Reduce
+            // Motion); the ZStack overlaps the two so the row keeps its width mid-change.
+            ZStack(alignment: .leading) {
+                HStack(spacing: KimaSpacing.md) {
+                    coverArt(display: display)
+                    trackInfo(display: display)
+                }
+                .id(display.id)
+                .transition(trackChange)
             }
             .contentShape(Rectangle())
             .onTapGesture { onExpand() }
@@ -201,6 +208,12 @@ struct MiniPlayerBar: View {
         .modifier(MiniVibeRelay())
         .padding(.horizontal, KimaSpacing.md)
         .padding(.vertical, KimaSpacing.sm)
+    }
+
+    private var trackChange: AnyTransition {
+        guard !reduceMotion else { return .opacity }
+        return .asymmetric(insertion: .offset(x: 24).combined(with: .opacity),
+                           removal: .offset(x: -24).combined(with: .opacity))
     }
 
     // MARK: - Cover art

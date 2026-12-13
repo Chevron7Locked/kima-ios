@@ -14,6 +14,7 @@ struct KimaBleedHero<Art: View, Info: View, Actions: View>: View {
     @ViewBuilder let actions: () -> Actions
 
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.kimaBarTitle) private var barTitle
 
     init(topInset: CGFloat, onArtTap: (() -> Void)? = nil, @ViewBuilder art: @escaping () -> Art,
          @ViewBuilder info: @escaping () -> Info, @ViewBuilder actions: @escaping () -> Actions) {
@@ -40,6 +41,7 @@ struct KimaBleedHero<Art: View, Info: View, Actions: View>: View {
                 .padding(.horizontal, KimaSpacing.lg)
         }
         .padding(.bottom, KimaSpacing.sm)
+        .onChange(of: topInset, initial: true) { [barTitle] _, inset in barTitle?.barBottom = inset }
     }
 
     private var bleed: some View {
@@ -96,11 +98,15 @@ extension KimaBleedHero where Actions == EmptyView {
     }
 }
 
-/// A bleed hero's name: large, up to three lines, shrinking to fit rather than wrapping word by word.
+/// A bleed hero's name: large, up to three lines, shrinking to fit rather than wrapping word by word. Once it scrolls
+/// up under the top bar, the page's name shows small in the bar (`kimaCoverRoom` lays it there).
 struct KimaBleedHeroTitle: View {
     let text: String
 
+    @Environment(\.kimaBarTitle) private var barTitle
+
     var body: some View {
+        let barBottom = barTitle?.barBottom ?? 0
         Text(text.lowercased())
             .font(KimaType.hero)
             .foregroundStyle(KimaColor.textPrimary)
@@ -109,6 +115,64 @@ struct KimaBleedHeroTitle: View {
             .minimumScaleFactor(0.6)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
+            .onGeometryChange(for: Bool.self) { barBottom > 0 && $0.frame(in: .global).maxY < barBottom } action: { [barTitle] under in
+                barTitle?.shows = under
+            }
+            .onChange(of: text, initial: true) { [barTitle] _, name in barTitle?.text = name }
+            // A lazy page drops its hero once it is scrolled well past; on a page the hero only leaves upwards.
+            .onDisappear { [barTitle] in barTitle?.shows = true }
+    }
+}
+
+/// The page's name in the top bar, shown once the hero's name has scrolled under it. Written by the hero, read by
+/// the bar's name and the page's mask: the page that owns it never re-renders as it changes, so its scroll is
+/// undisturbed.
+@MainActor
+@Observable
+final class KimaBarTitle {
+    var text = ""
+    var shows = false
+    /// The bottom of the top bar, in window points (status bar and navigation bar).
+    var barBottom: CGFloat = 0
+}
+
+extension EnvironmentValues {
+    /// Set by `kimaCoverRoom`; nil elsewhere, where a hero's name stays put.
+    @Entry var kimaBarTitle: KimaBarTitle? = nil
+}
+
+/// While the bar shows the page's name, the page's content fades out before it reaches the bar, so nothing runs
+/// under the name. Apply as a mask over the page, ignoring the safe area; it takes the status bar's own cover
+/// (`kimaScrollTopGround`) down to the bottom of the bar.
+struct KimaBarTitleMask: View {
+    let title: KimaBarTitle
+
+    var body: some View {
+        let fade: CGFloat = 24
+        // One structure at every value, so the mask is never swapped for another view mid-scroll.
+        VStack(spacing: 0) {
+            Color.black.opacity(title.shows ? 0 : 1)
+                .frame(height: max(0, title.barBottom - fade))
+            LinearGradient(colors: [.black.opacity(title.shows ? 0 : 1), .black], startPoint: .top, endPoint: .bottom)
+                .frame(height: fade)
+            Color.black
+        }
+        .animation(.easeOut(duration: 0.2), value: title.shows)
+    }
+}
+
+/// The top bar's small name: fades in as the hero's name goes under the bar, out as it comes back.
+struct KimaBarTitleView: View {
+    let title: KimaBarTitle
+
+    var body: some View {
+        Text(title.text.lowercased())
+            .font(KimaType.headline)
+            .foregroundStyle(KimaColor.textPrimary)
+            .lineLimit(1)
+            .opacity(title.shows ? 1 : 0)
+            .animation(.easeOut(duration: 0.2), value: title.shows)
+            .accessibilityHidden(!title.shows)
     }
 }
 

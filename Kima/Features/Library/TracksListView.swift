@@ -97,7 +97,7 @@ private struct CollectionTrackRow: View {
                      nowPlaying: env.player.displayState(of: track.id),
                      highlight: env.accent.color)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.kimaRow)
         .libraryItemMenu(
             onPlay: onPlay,
             onPlayNext: {

@@ -146,6 +146,8 @@ private struct PlaylistTrackRow: View {
     let onRemove: () -> Void
 
     @Environment(AppEnvironment.self) private var env
+    /// On a cover's page the playing row takes the cover's colour, not the mood accent.
+    @Environment(\.kimaRoom) private var room
     @Environment(\.horizontalSizeClass) private var hSizeClass
 
     /// On a phone the album folds into the muted meta line so the title keeps the width.
@@ -162,9 +164,9 @@ private struct PlaylistTrackRow: View {
                      subtitle: metaLine, albumColumn: hSizeClass != .compact ? item.track.album?.title : nil,
                      duration: item.track.duration.durationFormatted,
                      nowPlaying: nowPlaying,
-                     highlight: env.accent.color)
+                     highlight: room?.ink ?? env.accent.color)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.kimaRow)
         .contextMenu {
             Button { onPlay() } label: { Label("play", systemImage: "play.fill") }
             Button { onNext() } label: { Label("play next", systemImage: "text.line.first.and.arrowtriangle.forward") }

@@ -119,6 +119,10 @@ extension AppShellView {
                 NSLog("kima-landscape: no active scene")
             }
         }
+        // Screenshot hook: a running sleep timer of the given minutes, so its countdown ring can be shot.
+        if let minutes = DebugDeepLink.launchArgValue("-kima-sleep").flatMap(Int.init) {
+            player.sleepTimer.set(minutes: minutes)
+        }
         if args.contains("-kima-open-player") {
             try? await Task.sleep(for: .milliseconds(700))
             showFullPlayer = true

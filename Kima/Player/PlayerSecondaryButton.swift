@@ -11,6 +11,8 @@ struct PlayerSecondaryButton: View {
     let label: String
     var active: Bool = false
     var loading: Bool = false
+    /// A countdown's share left, drawn as a thin ring around the icon that empties as it runs.
+    var ring: Double? = nil
     let action: () -> Void
 
     var body: some View {
@@ -25,6 +27,19 @@ struct PlayerSecondaryButton: View {
                     }
                 }
                 .frame(height: 22)
+                .overlay {
+                    if let ring {
+                        ZStack {
+                            Circle().stroke(lineWidth: 1.5).opacity(0.2)
+                            Circle().trim(from: 0, to: ring)
+                                .stroke(style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+                                .rotationEffect(.degrees(-90))
+                                .animation(.linear(duration: 1), value: ring)
+                        }
+                        .frame(width: 28, height: 28)
+                        .transition(.opacity)
+                    }
+                }
 
                 Text(label)
                     .font(KimaType.metaStrong)

@@ -126,3 +126,24 @@ extension RadioStation {
         }
     }
 }
+
+// MARK: - Mood colour
+
+extension RadioStation {
+    /// The map colour of the mood a mood station plays (the mixer's five), or nil for other stations and for
+    /// Wildcard, which plays songs with no mood tag.
+    var moodColor: Color? {
+        guard filterType == "mood", let value = filterValue,
+              let key = Self.moodPaletteKeys[value] else { return nil }
+        return VibeMoodPalette.mapColor(for: key)
+    }
+
+    /// The server's mood stations (stations.ts) to the palette mood each one leans on.
+    private static let moodPaletteKeys: [String: String] = [
+        "calm": "moodRelaxed", "focus-calm": "moodRelaxed",
+        "energy": "moodParty", "focus-energy": "moodParty", "romantic": "moodParty",
+        "intense": "moodAggressive", "epic": "moodAggressive",
+        "happy": "moodHappy", "feel-good": "moodHappy", "road-trip": "moodHappy",
+        "melancholy": "moodSad", "nostalgic": "moodSad", "late-night": "moodSad",
+    ]
+}

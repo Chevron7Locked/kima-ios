@@ -11,8 +11,8 @@ enum RowDisplayState { case none, current, playing }
 
 /// The one track row (web TrackRow), at least 44pt: number (or a mood dot), optional 40pt cover, title over a
 /// muted line, an album column on wide screens, the caller's trailing extras, then the duration. The
-/// current track tints its title (a faint wash in `highlight`); while it plays a waveform replaces
-/// the number or dot, or sits on the cover. Buttons, menus, drag and swipe stay at the call site.
+/// current track tints its title (a faint wash in `highlight`); while it plays live level bars replace
+/// the number or dot, or sit on the cover. Buttons, menus, drag and swipe stay at the call site.
 struct TrackRow<Trailing: View>: View {
     enum Artwork { case none, server(String?), remote(String?) }
 
@@ -121,10 +121,7 @@ struct TrackRow<Trailing: View>: View {
     }
 
     private var waveform: some View {
-        Image(systemName: "waveform")
-            .font(.system(size: 12, weight: .medium))
-            .foregroundStyle(highlight)
-            .symbolEffect(.variableColor.iterative)
+        KimaEqualizer(color: highlight)
     }
 
     @ViewBuilder private var cover: some View {

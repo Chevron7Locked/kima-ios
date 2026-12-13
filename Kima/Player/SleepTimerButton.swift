@@ -24,8 +24,10 @@ struct SleepTimerButton: View {
             label: model.isActive
                 ? model.displayRemaining
                 : (model.endPolicyActive ? "after \(model.endPolicyLabel)" : "sleep"),
-            active: model.isActive || model.endPolicyActive
+            active: model.isActive || model.endPolicyActive,
+            ring: model.fractionRemaining
         ) { showSheet = true }
+        .sensoryFeedback(.impact(weight: .light), trigger: model.totalSeconds) { _, total in total != nil }
         // Override the generic accessibilityLabel with a more descriptive sleep-specific one.
         .accessibilityLabel(
             model.isActive

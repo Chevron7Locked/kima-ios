@@ -16,11 +16,17 @@ struct StationLabel: View {
     var body: some View {
         let scale = typeSize.isAccessibilitySize ? 2 : 1
         VStack(alignment: .leading, spacing: KimaSpacing.xs) {
-            Text(station.name.lowercased())
-                .font(KimaType.headline)
-                .foregroundStyle(KimaColor.textPrimary)
-                .lineLimit(scale)
-                .minimumScaleFactor(0.8)
+            HStack(alignment: .firstTextBaseline, spacing: KimaSpacing.xs + 2) {
+                // A mood station's colour, from the mixer's palette, as a small dot before its name.
+                if let mood = station.moodColor {
+                    Circle().fill(mood).frame(width: 7, height: 7).alignmentGuide(.firstTextBaseline) { $0[.bottom] + 1 }
+                }
+                Text(station.name.lowercased())
+                    .font(KimaType.headline)
+                    .foregroundStyle(KimaColor.textPrimary)
+                    .lineLimit(scale)
+                    .minimumScaleFactor(0.8)
+            }
             if let choices = lineChoices, choices.count > 1 {
                 // The reserved lines set the space; the choices are measured against it.
                 lineText(Array(repeating: " ", count: lines * scale).joined(separator: "\n"))

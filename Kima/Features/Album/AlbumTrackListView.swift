@@ -126,6 +126,8 @@ private struct AlbumTrackRow: View {
     let isPreviewing: Bool
 
     @Environment(AppEnvironment.self) private var env
+    /// On a cover's page the playing row takes the cover's colour, not the mood accent.
+    @Environment(\.kimaRoom) private var room
     let onTap: () -> Void
 
     var body: some View {
@@ -134,14 +136,14 @@ private struct AlbumTrackRow: View {
                      subtitle: isMissing ? nil : track.artist?.name,
                      duration: (!isMissing || track.duration > 0) ? track.duration.durationFormatted : nil,
                      nowPlaying: nowPlaying,
-                     highlight: env.accent.color, isMissing: isMissing) {
+                     highlight: room?.ink ?? env.accent.color, isMissing: isMissing) {
                 if let count = track.playCount ?? track.userPlayCount, count > 0, !isMissing {
                     KimaTag(text: "\(count)")
                 }
                 if needsPreview { previewBadge }
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.kimaRow)
         .accessibilityIdentifier(isMissing ? "album-track-missing" : "album-track")
         .modifier(TrackDragModifier(track: track, enabled: !needsPreview))
     }

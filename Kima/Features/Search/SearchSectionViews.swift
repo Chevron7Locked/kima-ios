@@ -55,7 +55,7 @@ struct SearchSongsSection: View {
                              nowPlaying: player.displayState(of: track.id),
                              highlight: env.accent.color)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.kimaRow)
                 .contextMenu {
                     TrackQueueMenuItems(track: row.element, player: player, playlistPicker: env.playlistPicker, toast: toast)
                 }

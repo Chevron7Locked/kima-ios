@@ -5,7 +5,7 @@ import SwiftUI
 /// App-wide ambient backdrop: a static violet sky (near-black bleeding to #160b1c at the top) that content and glass chrome float over.
 /// The current track's cover art adds a brightness-normalised glow (saturated and pale covers land at the same gentle strength).
 /// Reduce Transparency switches to a solid base colour.
-/// Usage: `AmbientFieldBackdrop(palette: env.ambientPalette).ignoresSafeArea()` in `KimaScreenGround`.
+/// Usage: `KimaScreenGround`, which passes the palette on Home only.
 struct AmbientFieldBackdrop: View {
 
     /// The resolved palette from `CoverArtColor.palette(coverId:server:)`.

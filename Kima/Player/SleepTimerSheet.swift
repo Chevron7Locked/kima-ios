@@ -32,6 +32,8 @@ final class SleepTimerModel {
     // MARK: - State
 
     private(set) var remainingSeconds: Int? = nil
+    /// The running countdown's full length, for the share of it left (`fractionRemaining`).
+    private(set) var totalSeconds: Int? = nil
     private var countdownTask: Task<Void, Never>?
 
     /// End-of-item policy armed from the sheet. `.timed` means none. Evaluation and
@@ -55,6 +57,12 @@ final class SleepTimerModel {
     // MARK: - Derived
 
     var isActive: Bool { remainingSeconds != nil }
+
+    /// The share of the countdown still to run, 1 when just set; nil with no countdown.
+    var fractionRemaining: Double? {
+        guard let remainingSeconds, let totalSeconds, totalSeconds > 0 else { return nil }
+        return Double(remainingSeconds) / Double(totalSeconds)
+    }
 
     /// True while an end-of-item policy (not the countdown) is armed.
     var endPolicyActive: Bool { endPolicy != .timed }
@@ -84,6 +92,7 @@ final class SleepTimerModel {
         guard minutes > 0 else { return }
         cancel()
         remainingSeconds = minutes * 60
+        totalSeconds = minutes * 60
         countdownTask = Task { @MainActor [weak self] in
             while let self, !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(1)) } catch { return }
@@ -91,6 +100,7 @@ final class SleepTimerModel {
                 let next = (self.remainingSeconds ?? 0) - 1
                 if next <= 0 {
                     self.remainingSeconds = nil
+                    self.totalSeconds = nil
                     self.onExpiry?()
                     return
                 }
@@ -104,6 +114,7 @@ final class SleepTimerModel {
         countdownTask?.cancel()
         countdownTask = nil
         remainingSeconds = nil
+        totalSeconds = nil
         endPolicy = .timed
         closeSheets()
     }

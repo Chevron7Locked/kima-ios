@@ -86,6 +86,12 @@ struct QueueReorderRow: ViewModifier {
             .zIndex(lifted ? 1 : 0)
             .animation(.easeOut(duration: 0.18), value: shift)
             .animation(.easeOut(duration: 0.18), value: lifted)
+            // A knock when the row is picked up and put down, a tick each time it passes a slot. Every row computes
+            // the target from the shared drag, so only the held one speaks.
+            .sensoryFeedback(trigger: lifted) { _, up in .impact(weight: up ? .medium : .light) }
+            .sensoryFeedback(trigger: target) { old, new in
+                lifted && old != nil && new != nil && old != new ? .selection : nil
+            }
             .accessibilityActions {
                 if editing {
                     if playPos > firstMovable { Button("move up") { move(playPos, playPos - 1) } }

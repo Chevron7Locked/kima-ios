@@ -11,7 +11,8 @@ struct KimaHeroPlayButton: View {
         Button(action: action) {
             KimaHeroPlayDisc(isAudible: isAudible)
         }
-        .buttonStyle(.plain)
+        // The card press: a small dip and a soft tap.
+        .buttonStyle(.kimaCard)
         .accessibilityLabel(label ?? (isAudible ? "pause" : "play"))
         // Stable test hook ("hero-play"): a detail page's one amber control; pages hold at most one.
         .accessibilityIdentifier("hero-play")
@@ -34,6 +35,7 @@ struct KimaHeroPlayDisc: View {
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(KimaColor.onBrand)
                     .offset(x: isAudible ? 0 : 1)
+                    .contentTransition(.symbolEffect(.replace))
             }
         }
         .frame(width: 48, height: 48)

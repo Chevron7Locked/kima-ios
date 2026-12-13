@@ -315,8 +315,8 @@ struct QueueSheet: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        // Played tracks are dimmed (thread + node included); current + upcoming
-        // at full opacity.
+        // Played tracks dim (thread and node too); the current one sits in a wash of its colour.
+        .background { if isCurrent { LinearGradient(colors: [env.accent.color.opacity(0.14), .clear], startPoint: .leading, endPoint: .trailing) } }
         .opacity(isPlayed ? 0.45 : 1.0)
         // Reordering steps by the first upcoming row's height; every upcoming row has the same layout.
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if playPos == player.playPosition + 1 { rowHeight = $0 } }

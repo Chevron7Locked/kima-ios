@@ -53,8 +53,9 @@ extension EnvironmentValues {
 
 extension View {
     /// For a detail page's scroll view (ignoring the top safe area): the page takes its cover's colours. Loads the
-    /// cover's palette, lays the room's ground behind the whole page, hands the room to the controls on it, and keeps
-    /// the status bar clear once the page scrolls. The colour fades in when the palette lands.
+    /// cover's palette, lays the room's ground behind the whole page, hands the room to the controls on it, keeps
+    /// the status bar clear once the page scrolls, and shows the page's name in the top bar once its hero's name has
+    /// scrolled under it. The colour fades in when the palette lands.
     func kimaCoverRoom(coverId: String?) -> some View {
         modifier(KimaCoverRoom(coverId: coverId))
     }
@@ -65,6 +66,7 @@ private struct KimaCoverRoom: ViewModifier {
 
     @Environment(AppEnvironment.self) private var env
     @State private var palette: CoverArtPalette? = nil
+    @State private var barTitle = KimaBarTitle()
 
     func body(content: Content) -> some View {
         let room = KimaRoom(palette: palette)
@@ -72,6 +74,11 @@ private struct KimaCoverRoom: ViewModifier {
             .kimaHiddenTopScrollEdge()
             .kimaScrollTopGround()
             .environment(\.kimaRoom, room)
+            .environment(\.kimaBarTitle, barTitle)
+            .mask { KimaBarTitleMask(title: barTitle).ignoresSafeArea() }
+            .toolbar {
+                ToolbarItem(placement: .principal) { KimaBarTitleView(title: barTitle) }
+            }
             .background { room.ground.ignoresSafeArea() }
             .task(id: coverId) {
                 let landed = await CoverArtColor.palette(coverId: coverId, server: env.server)

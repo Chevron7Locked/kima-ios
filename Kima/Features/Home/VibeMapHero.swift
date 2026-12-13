@@ -26,7 +26,7 @@ struct VibeMapHero: View {
                     .strokeBorder(KimaColor.hairline, lineWidth: 1)
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.kimaCard)
         .padding(.horizontal, KimaSpacing.lg)
         // Headerless section: the standard between-section gap above it.
         .padding(.top, KimaSpacing.xxl)

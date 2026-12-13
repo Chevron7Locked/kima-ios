@@ -116,28 +116,6 @@ struct KimaPrimaryButton: View {
     }
 }
 
-// MARK: - Card press physics
-
-/// Shared press feel for card-style buttons (covers, tiles, rail cards): a tight, fully-damped
-/// spring scale-down while held — picking up a physical object, not a bouncy toy. No overshoot
-/// (`dampingFraction` ≥ 0.8): motion should read as precise, never elastic.
-struct KimaCardPressStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.97 : 1.0)
-            .animation(.spring(response: 0.28, dampingFraction: 0.82), value: configuration.isPressed)
-            // A soft tap the moment the card is pressed — every cover/tile across the app.
-            .sensoryFeedback(trigger: configuration.isPressed) { _, pressed in
-                pressed ? .impact(weight: .light, intensity: 0.6) : nil
-            }
-    }
-}
-
-extension ButtonStyle where Self == KimaCardPressStyle {
-    /// The shared card-press spring — use in place of `.plain` on cover/tile card buttons.
-    static var kimaCard: KimaCardPressStyle { KimaCardPressStyle() }
-}
-
 /// Two-or-more-way segmented control. Selected = amber text on a faint amber tint; rest = muted. Fills the row
 /// on iPhone; on iPad each segment stops at `maxSegmentWidth` and the control sits at the leading edge.
 struct KimaSegmented<Value: Hashable>: View {
@@ -216,23 +194,27 @@ extension Text {
 /// ground in their cover's colours (`kimaCoverRoom`). Keep the nav bar background hidden so no
 /// opaque bar brings back the edge.
 private struct KimaScreenCanvas: ViewModifier {
+    let nowPlaying: Bool
+
     func body(content: Content) -> some View {
         ZStack {
-            KimaScreenGround()
+            KimaScreenGround(nowPlaying: nowPlaying)
             content
         }
     }
 }
 
 /// The canvas ground on its own (base + ambient wash, full-bleed), for screens that already
-/// stack their content in a ZStack. Tab roots and pushed screens share it.
+/// stack their content in a ZStack. Tab roots and pushed screens share it. `nowPlaying` (Home only) adds a faint
+/// glow of the playing cover's colour at the top; every other screen keeps the plain violet.
 struct KimaScreenGround: View {
+    var nowPlaying = false
     @Environment(AppEnvironment.self) private var env
 
     var body: some View {
         ZStack {
             KimaColor.base
-            AmbientFieldBackdrop(palette: env.ambientPalette)
+            AmbientFieldBackdrop(palette: nowPlaying ? env.ambientPalette : nil)
         }
         .ignoresSafeArea()
     }
@@ -274,8 +256,8 @@ extension View {
             .kimaOutline(Circle(), on: on)
     }
 
-    func kimaScreenCanvas() -> some View {
-        modifier(KimaScreenCanvas())
+    func kimaScreenCanvas(nowPlaying: Bool = false) -> some View {
+        modifier(KimaScreenCanvas(nowPlaying: nowPlaying))
     }
 }
 

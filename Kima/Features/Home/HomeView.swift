@@ -74,7 +74,7 @@ struct HomeView: View {
                 // proves correct on screen.
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .toolbar(.hidden, for: .navigationBar)
-                .kimaScreenCanvas()
+                .kimaScreenCanvas(nowPlaying: true)
             // Floating glass chrome — the feed scrolls UNDER it. Part of the NavigationStack's
             // root content, so it naturally disappears the moment any destination below is pushed
             // (mirrors how the shell's bell/report cluster hides on a pushed detail).
@@ -181,6 +181,7 @@ struct HomeView: View {
                         },
                         playingIds: vm.startingIds
                     )
+                    .kimaEntrance(3)
                 }
 
                 // 3. Recently Added — conditional on non-empty
@@ -191,6 +192,7 @@ struct HomeView: View {
                         artists: vm.recentlyAdded,
                         onArtistTap: { id in path.append(.artist(id: id)) }
                     )
+                    .kimaEntrance(4)
                 }
 
                 // 4. Made For You — conditional on non-empty
@@ -205,6 +207,7 @@ struct HomeView: View {
                         }
                     )
                     .id("kimaHomeMixes")
+                    .kimaEntrance(5)
                 }
 
                 // 4b/4c. Discover Weekly + Releases Radar entry points — compact two-up
@@ -214,6 +217,7 @@ struct HomeView: View {
                     onReleasesTap: { showReleasesRadar = true }
                 )
                 .id("kimaHomeDiscoveryRow")
+                .kimaEntrance(6)
 
                 // 5. Recommended — conditional on non-empty.
                 if !vm.recommended.isEmpty {

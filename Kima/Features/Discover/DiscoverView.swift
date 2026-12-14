@@ -3,7 +3,7 @@ import SwiftUI
 // MARK: - DiscoverView
 // The Discover Weekly screen as an editorial "weekly dig". Pushed from the Home banner (not a tab).
 // Layout: hero masthead, action bar, then empty state OR featured pick, two featured rows, crate rows, unavailable albums, how-it-works.
-// SSE discover ticks reload in place; batch status polls every 3 s while building.
+// SSE discover ticks reload in place; batch status polls every 20 s while building, every 10 s while a generation is still queued.
 
 struct DiscoverView: View {
 
@@ -29,7 +29,7 @@ struct DiscoverView: View {
         .task { await vm.load(using: env.client) }
         .onDisappear { vm.stopPolling() }
         .refreshable { await vm.load(using: env.client) }
-        .reloadsOnTick(env.events.discoverTick) { await vm.load(using: env.client) }
+        .reloadsOnTick(env.events.discoverTick, stopsWhenHidden: true) { await vm.load(using: env.client) }
         .onChange(of: vm.stoppedWatchingBuild) { _, stopped in
             guard stopped else { return }
             toast.show("still building. pull down to check again.", style: .info)

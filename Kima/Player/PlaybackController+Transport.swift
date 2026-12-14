@@ -12,12 +12,10 @@ extension PlaybackController {
         if engineNow.isPlaying || engineNow.isWaitingForAudio {
             // Snapshot position so a background stream-drop can rebuild exactly here (a load in
             // flight has no position yet; its resume seek still lands).
-            if engineStatus != .loading { notePlayhead() }
+            if engineNow.status != .loading { notePlayhead() }
             engine.pause()
-        } else if engineStatus == .idle || engineStatus == .error {
-            reloadCurrentItemAtPosition()
         } else {
-            engine.play()
+            resume()
         }
     }
 

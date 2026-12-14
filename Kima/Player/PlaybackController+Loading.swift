@@ -36,7 +36,7 @@ extension PlaybackController {
     /// Load `queue[currentIndex]` into the engine (internal so +Queue.swift can call it after queue mutations).
     /// Mints (or reuses) a stream ticket in a Task, then loads unless a newer load claimed the player meanwhile.
     func loadCurrentTrack(autoplay: Bool, seekTo: Double? = nil) {
-        guard !queue.isEmpty, queue.indices.contains(currentIndex) else { return }
+        guard queue.indices.contains(currentIndex) else { return }
         order.rearmRepeatOne()  // a new track re-arms the restart-once gate
         // A new track is a fresh recovery budget and gone check, and the position it loads at is where a
         // recoverable failure rebuilds it (a brand-new track loads with seekTo == nil → the top).

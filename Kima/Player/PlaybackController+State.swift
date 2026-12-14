@@ -7,8 +7,7 @@ extension PlaybackController {
 
     /// Derived from `queue[currentIndex]`. Nil when queue is empty.
     var currentTrack: Track? {
-        guard !queue.isEmpty, queue.indices.contains(currentIndex) else { return nil }
-        return queue[currentIndex]
+        queue.indices.contains(currentIndex) ? queue[currentIndex] : nil
     }
 
     /// True when `bookId` is the audiobook loaded in the player, playing or paused.
@@ -72,9 +71,7 @@ extension PlaybackController {
     /// position the player is pointed at. Lets the mini player name the track the moment the
     /// user taps, rather than after the network agrees.
     var upcomingTrack: Track? {
-        if let currentTrack { return currentTrack }
-        guard queue.indices.contains(currentIndex) else { return queue.first }
-        return queue[currentIndex]
+        currentTrack ?? queue.first
     }
 
     /// True when seeking is available: an item is loaded, or a music track is queued but not yet

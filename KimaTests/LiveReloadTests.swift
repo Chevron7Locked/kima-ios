@@ -1,44 +1,31 @@
 import XCTest
 @testable import Kima
 
-/// A sleep the test releases by hand, so a debounce is crossed without waiting out wall-clock time. It ignores
-/// cancellation on purpose: a cancelled wait that still wakes is what a real `Task.sleep` does once it throws.
-@MainActor
-private final class HeldSleep {
-    private(set) var durations: [Duration] = []
-    private var waiting: [CheckedContinuation<Void, Never>] = []
-
-    var waitingCount: Int { waiting.count }
-
-    func sleep(_ duration: Duration) async {
-        durations.append(duration)
-        await withCheckedContinuation { waiting.append($0) }
-    }
-
-    func releaseAll() {
-        let held = waiting
-        waiting = []
-        held.forEach { $0.resume() }
-    }
-}
-
-/// A reload that stays inside the module until the test lets it finish.
+/// A reload that stays inside the module until the test lets it finish: `run` counts itself in, then waits at a
+/// gate; `open` lets it go and `hasReturned` says it has.
 @MainActor
 private final class HeldReload {
     private(set) var started = 0
-    private var gate: CheckedContinuation<Void, Never>?
-
-    var isHeld: Bool { gate != nil }
+    private var finished = 0
+    private let gate = AsyncGate()
 
     func run() async {
         started += 1
-        await withCheckedContinuation { gate = $0 }
+        await gate.wait()
+        finished += 1
     }
 
-    func finish() {
-        gate?.resume()
-        gate = nil
+    /// The reload is inside `run`, waiting at the gate.
+    var isHeld: Bool {
+        get async {
+            guard started > finished else { return false }
+            return await gate.waiters == 1
+        }
     }
+
+    func open() { gate.open() }
+
+    var hasReturned: Bool { finished >= started }
 }
 
 /// The reload rule: "reload this page when a live-update counter ticks". Seam: `LiveReload` with a fake tick (a
@@ -46,14 +33,14 @@ private final class HeldReload {
 @MainActor
 final class LiveReloadTests: XCTestCase {
 
-    private var sleeper = HeldSleep()
+    private var sleeper = ManualClock()
     private var live: LiveReload!
     private var ran: [String] = []
 
     override func setUp() {
         super.setUp()
-        sleeper = HeldSleep()
-        live = LiveReload(sleep: { [sleeper] in await sleeper.sleep($0) })
+        sleeper = ManualClock()
+        live = LiveReload(sleep: { [sleeper] in await sleeper.sleepQuietly($0) })
         ran = []
     }
 
@@ -64,13 +51,19 @@ final class LiveReloadTests: XCTestCase {
         super.tearDown()
     }
 
+    /// Lets the held reload go and waits until it has returned.
+    private func finish(_ reload: HeldReload, file: StaticString = #filePath, line: UInt = #line) async {
+        reload.open()
+        await waitUntil(message: "the held reload never returned", file: file, line: line) { reload.hasReturned }
+    }
+
     /// A tick whose wait is crossed and whose reload is running, held until the test finishes it.
     private func startHeldReload() async -> HeldReload {
         let held = HeldReload()
         live.tick { await held.run() }
-        await waitUntil(message: "the tick registered no wait") { sleeper.waitingCount == 1 }
+        await waitUntil(message: "the tick registered no wait") { sleeper.parked == 1 }
         sleeper.releaseAll()
-        await waitUntil(message: "the reload never started") { held.isHeld }
+        await waitUntil(message: "the reload never started") { await held.isHeld }
         return held
     }
 
@@ -94,9 +87,9 @@ final class LiveReloadTests: XCTestCase {
 
     func testATickReloadsOnceTheDebounceHasPassed() async {
         tick()
-        await waitUntil(message: "the tick never began its wait") { sleeper.waitingCount == 1 }
+        await waitUntil(message: "the tick never began its wait") { sleeper.parked == 1 }
         XCTAssertTrue(ran.isEmpty, "the reload ran before the debounce passed")
-        XCTAssertEqual(sleeper.durations, [.milliseconds(400)])
+        XCTAssertEqual(sleeper.requested, [.milliseconds(400)])
 
         sleeper.releaseAll()
         await settle()
@@ -105,7 +98,7 @@ final class LiveReloadTests: XCTestCase {
 
     func testABurstOfTicksReloadsOnce() async {
         for _ in 0..<5 { tick() }
-        await waitUntil(message: "five ticks should have begun five waits") { sleeper.waitingCount == 5 }
+        await waitUntil(message: "five ticks should have begun five waits") { sleeper.requested.count == 5 }
 
         sleeper.releaseAll()
         await settle()
@@ -114,9 +107,9 @@ final class LiveReloadTests: XCTestCase {
 
     func testANewTickRestartsTheWaitSoTheOlderOneNeverReloads() async {
         tick("old")
-        await waitUntil { sleeper.waitingCount == 1 }
+        await waitUntil { sleeper.parked == 1 }
         tick("new")
-        await waitUntil { sleeper.waitingCount == 2 }
+        await waitUntil { sleeper.requested.count == 2 }
 
         sleeper.releaseAll()
         await settle()
@@ -124,10 +117,10 @@ final class LiveReloadTests: XCTestCase {
     }
 
     func testTheDebounceIsInjectable() async {
-        let quick = LiveReload(debounce: .milliseconds(7), sleep: { [sleeper] in await sleeper.sleep($0) })
+        let quick = LiveReload(debounce: .milliseconds(7), sleep: { [sleeper] in await sleeper.sleepQuietly($0) })
         quick.tick {}
-        await waitUntil { sleeper.waitingCount == 1 }
-        XCTAssertEqual(sleeper.durations, [.milliseconds(7)])
+        await waitUntil { sleeper.parked == 1 }
+        XCTAssertEqual(sleeper.requested, [.milliseconds(7)])
         quick.cancel()
     }
 
@@ -139,16 +132,16 @@ final class LiveReloadTests: XCTestCase {
         for name in ["a", "b", "c"] { tick(name) }
         for _ in 0..<5 { await Task.yield() }   // a wrongly started wait registers on the first yield
 
-        held.finish()
+        await finish(held)
         await settle()
-        XCTAssertEqual(sleeper.durations.count, 1, "a tick during a reload must not start a new wait")
+        XCTAssertEqual(sleeper.requested.count, 1, "a tick during a reload must not start a new wait")
         XCTAssertEqual(held.started, 1)
         XCTAssertEqual(ran, ["c"], "three ticks during one reload coalesce into exactly one more, the latest")
     }
 
     func testNoTicksDuringAReloadMeansNoSecondReload() async {
         tick()
-        await waitUntil { sleeper.waitingCount == 1 }
+        await waitUntil { sleeper.parked == 1 }
         sleeper.releaseAll()
         await settle()
         XCTAssertEqual(ran, ["reload"])
@@ -156,12 +149,12 @@ final class LiveReloadTests: XCTestCase {
 
     func testATickAfterAReloadFinishedWaitsAndReloadsAgain() async {
         tick("first")
-        await waitUntil { sleeper.waitingCount == 1 }
+        await waitUntil { sleeper.parked == 1 }
         sleeper.releaseAll()
         await settle()
 
         tick("second")
-        await waitUntil(message: "the second tick never began a wait") { sleeper.durations.count == 2 }
+        await waitUntil(message: "the second tick never began a wait") { sleeper.requested.count == 2 }
         XCTAssertEqual(ran, ["first"], "the second reload skipped its debounce")
         sleeper.releaseAll()
         await settle()
@@ -172,7 +165,7 @@ final class LiveReloadTests: XCTestCase {
 
     func testCancelDropsAPendingReload() async {
         tick()
-        await waitUntil { sleeper.waitingCount == 1 }
+        await waitUntil { sleeper.parked == 1 }
         live.cancel()
         sleeper.releaseAll()
         await settle()
@@ -184,7 +177,7 @@ final class LiveReloadTests: XCTestCase {
         tick("late")
 
         live.cancel()
-        held.finish()
+        await finish(held)
         await settle()
         XCTAssertTrue(ran.isEmpty, "the follow-up ran after cancel")
     }
@@ -195,25 +188,25 @@ final class LiveReloadTests: XCTestCase {
         let old = HeldReload()
         let newer = HeldReload()
         live.tick { await old.run() }
-        await waitUntil { sleeper.waitingCount == 1 }
+        await waitUntil { sleeper.parked == 1 }
         sleeper.releaseAll()
-        await waitUntil(message: "the first reload never started") { old.isHeld }
+        await waitUntil(message: "the first reload never started") { await old.isHeld }
         live.cancel()
 
         live.tick { await newer.run() }
-        await waitUntil { sleeper.waitingCount == 1 }
+        await waitUntil { sleeper.parked == 1 }
         sleeper.releaseAll()
-        await waitUntil(message: "the newer reload never started") { newer.isHeld }
+        await waitUntil(message: "the newer reload never started") { await newer.isHeld }
         tick("during newer")
 
-        old.finish()
+        await finish(old)
         for _ in 0..<5 { await Task.yield() }
         XCTAssertTrue(ran.isEmpty, "the cancelled reload ran the newer run's follow-up")
         tick("later")
         for _ in 0..<5 { await Task.yield() }
-        XCTAssertEqual(sleeper.durations.count, 2, "the cancelled reload ended the newer run, so a tick began a new wait")
+        XCTAssertEqual(sleeper.requested.count, 2, "the cancelled reload ended the newer run, so a tick began a new wait")
 
-        newer.finish()
+        await finish(newer)
         await settle()
         XCTAssertEqual(ran, ["later"], "the newer run's ticks coalesce into one follow-up, the latest")
     }
@@ -223,8 +216,8 @@ final class LiveReloadTests: XCTestCase {
         live.cancel()
 
         tick("after")
-        await waitUntil(message: "the tick after cancel began no wait of its own") { sleeper.waitingCount == 1 }
-        held.finish()
+        await waitUntil(message: "the tick after cancel began no wait of its own") { sleeper.parked == 1 }
+        await finish(held)
         sleeper.releaseAll()
         await settle()
         XCTAssertEqual(ran, ["after"])
@@ -232,10 +225,10 @@ final class LiveReloadTests: XCTestCase {
 
     func testATickAfterCancelStartsFresh() async {
         tick("before")
-        await waitUntil { sleeper.waitingCount == 1 }
+        await waitUntil { sleeper.parked == 1 }
         live.cancel()
         tick("after")
-        await waitUntil { sleeper.waitingCount == 2 }
+        await waitUntil { sleeper.requested.count == 2 }
         sleeper.releaseAll()
         await settle()
         XCTAssertEqual(ran, ["after"])
@@ -248,14 +241,14 @@ final class LiveReloadTests: XCTestCase {
         let page = PageLoad<String>(noun: "thing", loaded: "kept")
 
         live.tick { await page.load { throw Down() } }
-        await waitUntil { sleeper.waitingCount == 1 }
+        await waitUntil { sleeper.parked == 1 }
         sleeper.releaseAll()
         await settle()
         XCTAssertEqual(page.value, "kept", "a failed reload dropped the content")
         XCTAssertNil(page.phase.failureText)
 
         live.tick { await page.load { "fresh" } }
-        await waitUntil { sleeper.waitingCount == 1 }
+        await waitUntil { sleeper.parked == 1 }
         sleeper.releaseAll()
         await settle()
         XCTAssertEqual(page.value, "fresh", "a tick after a failed reload did not reload")

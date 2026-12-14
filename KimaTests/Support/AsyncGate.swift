@@ -8,6 +8,8 @@ actor AsyncGate {
         if isOpen { return }
         await withCheckedContinuation { waiting.append($0) }
     }
+    /// Callers parked in `wait` now.
+    var waiters: Int { waiting.count }
     nonisolated func open() { Task { await release() } }
     private func release() {
         isOpen = true

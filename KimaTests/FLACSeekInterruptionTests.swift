@@ -55,7 +55,7 @@ final class FLACSeekInterruptionTests: FLACClockTestCase {
     /// KVO reads waiting or playing while it does (both seen, 2026-11-22), then the player settles
     /// back to stopped.
     private func playerEchoesTheLastPlay() {
-        engine.player.rate = 1
+        engine.startIfStopped()   // the engine's own start: the player runs, the engine's intent is untouched
         engine.applyTimeControlStatus(.waitingToPlayAtSpecifiedRate)
         engine.applyTimeControlStatus(.playing)
         engine.player.pause()

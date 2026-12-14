@@ -4,12 +4,8 @@ import XCTest
 /// The playlist page's load: the page's own failure line, the list kept on screen when a reload fails, and an
 /// optimistic edit that a failed save puts right by reloading. Seam: `PlaylistDetailViewModel` over `StubURLProtocol`.
 @MainActor
-final class PlaylistDetailLoadTests: XCTestCase {
-
-    override func tearDown() { StubURLProtocol.reset() }
-
-    private static let host = URL(string: "https://playlist-load.test")!
-    private var client: KimaAPIClient { .stubbed(baseURL: Self.host) }
+final class PlaylistDetailLoadTests: StubHostTestCase {
+    override class var hostName: String { "playlist-load.test" }
 
     private static func playlistJSON(name: String, tracks: [String]) -> Data {
         let items = tracks.map {

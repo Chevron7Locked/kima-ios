@@ -16,20 +16,20 @@ set -uo pipefail
 cd "$(git rev-parse --show-toplevel)" || exit 2
 
 # Scope honesty: bare invocation is the whole scheme — KimaUITests ride along, and many of
-# those classes need production :3030. When UI tests are in scope, probe :3030 up front so a
+# those classes need production. When UI tests are in scope, probe it up front so a
 # red can be classified BEFORE the run rather than after 40 minutes of it: while prod is
 # down, data-backed classes fail environmentally, not as regressions (CLAUDE.md §Server contract).
 if grep -q -- '-only-testing:' <<< "$*"; then
     ui_in_scope=$(grep -qi -- 'KimaUITests' <<< "$*" && echo 1 || echo 0)
 else
-    echo "scope: FULL SCHEME — KimaUITests included (many need prod :3030); unit-only: -only-testing:KimaTests"
+    echo "scope: FULL SCHEME — KimaUITests included (many need production); unit-only: -only-testing:KimaTests"
     ui_in_scope=1
 fi
 if [ "$ui_in_scope" = 1 ]; then
-    if curl -so /dev/null --connect-timeout 5 "${KIMA_PROD_URL:-https://listen.chevron7.io:3030}/api/health"; then
-        echo "prod :3030: up"
+    if curl -so /dev/null --connect-timeout 5 "${KIMA_PROD_URL:-https://listen.chevron7.io}/api/health"; then
+        echo "production: up"
     else
-        echo "WARNING: prod :3030 unreachable — data-backed KimaUITests classes will fail environmentally, not as regressions" >&2
+        echo "WARNING: production unreachable — data-backed KimaUITests classes will fail environmentally, not as regressions" >&2
     fi
 fi
 

@@ -82,11 +82,11 @@ trap finish EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 case $(scripts/sim-keyboard.sh "$UDID" get) in
-    1)  if scripts/sim-keyboard.sh "$UDID" off; then
-            keyboard_was_on=1
+    1)  # Flag first: a signal during the call, or a half-applied call, must still put it back.
+        keyboard_was_on=1
+        if scripts/sim-keyboard.sh "$UDID" off; then
             echo "hardware keyboard: detached for this run, reattached after"
         else
-            keyboard_was_on=1  # the call may have half-applied: put it back either way
             echo "warning: could not detach the hardware keyboard on $UDID: keyboard UI tests will fail while it is connected" >&2
         fi ;;
     0)  ;;

@@ -16,12 +16,16 @@ case "$action" in get|on|off) ;; *) echo "usage: scripts/sim-keyboard.sh <udid> 
 
 out=build/sim-keyboard
 mkdir -p "$out" || exit 1
+# Compile to a temp name and mv into place: a clang killed mid-write must not leave a partial
+# executable newer than its source, which the freshness check below would never rebuild.
 if [ ! -x "$out/get" ] || [ scripts/sim-keyboard/get.c -nt "$out/get" ]; then
     xcrun --sdk iphonesimulator clang -arch arm64 -mios-simulator-version-min=15.0 \
-        scripts/sim-keyboard/get.c -o "$out/get" >&2 || exit 1
+        scripts/sim-keyboard/get.c -o "$out/get.tmp.$$" >&2 \
+        && mv -f "$out/get.tmp.$$" "$out/get" || { rm -f "$out/get.tmp.$$"; exit 1; }
 fi
 if [ ! -x "$out/set" ] || [ scripts/sim-keyboard/set.m -nt "$out/set" ]; then
-    xcrun clang -fobjc-arc -framework Foundation scripts/sim-keyboard/set.m -o "$out/set" >&2 || exit 1
+    xcrun clang -fobjc-arc -framework Foundation scripts/sim-keyboard/set.m -o "$out/set.tmp.$$" >&2 \
+        && mv -f "$out/set.tmp.$$" "$out/set" || { rm -f "$out/set.tmp.$$"; exit 1; }
 fi
 
 current() { xcrun simctl spawn "$udid" "$PWD/$out/get" 2>/dev/null; }

@@ -31,6 +31,13 @@ class KeychainLoginTestCase: XCTestCase {
         savedLogin.restore()
     }
 
+    /// Stores `server` as the signed-in address with a live access token and no refresh token, so a 401
+    /// propagates instead of looping.
+    func signIn(to server: KimaServer, token: String = "live-token") {
+        UserDefaults.standard.set(server.baseURL.absoluteString, forKey: ServerURLStore.key)
+        XCTAssertTrue(KeychainStore.setCredential(token, for: KeychainStore.accessToken, server: server))
+    }
+
     /// Hook for suites that start loops: stop what you started here and let in-flight requests
     /// settle. Runs before the reset and restore; does nothing by default.
     func quiesce() async {}

@@ -55,8 +55,7 @@ final class PodcastDetailEpisodeTests: StubHostTestCase {
     // MARK: - Oldest-first paging
 
     func testOldestSortPagesFromTheServer() async {
-        UserDefaults.standard.set("oldest", forKey: "kima.podcast.sort.k2")
-        defer { UserDefaults.standard.removeObject(forKey: "kima.podcast.sort.k2") }
+        sortOldestFirst(podcast: "k2")
         func ep(_ id: String, _ date: String) -> String {
             #"{"id":"\#(id)","title":"\#(id)","duration":1,"publishedAt":"\#(date)"}"#
         }

@@ -68,7 +68,7 @@ final class PodcastDetailViewModel {
         if let seeded { seed(from: seeded) }
     }
 
-    private static func sortKey(_ id: String) -> String { "kima.podcast.sort.\(id)" }
+    nonisolated static func sortKey(_ id: String) -> String { "kima.podcast.sort.\(id)" }
 
     // MARK: - Load (dual-mode)
 

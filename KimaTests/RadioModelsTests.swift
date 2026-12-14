@@ -2,10 +2,6 @@ import XCTest
 @testable import Kima
 
 final class RadioModelsTests: XCTestCase {
-    private func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
-        try JSONDecoder().decode(T.self, from: Data(json.utf8))
-    }
-
     func testMoodStationInfoDecodes() throws {
         let station = try decode(
             MoodStationInfo.self,

@@ -12,9 +12,7 @@ final class LaunchResumeTests: KeychainLoginTestCase {
 
     override func setUpWithError() throws {
         try super.setUpWithError()   // HTTP reset, login snapshot, clean slate, hard writability assert
-        UserDefaults.standard.set(server.baseURL.absoluteString, forKey: ServerURLStore.key)
-        XCTAssertTrue(KeychainStore.setCredential("live-token", for: KeychainStore.accessToken, server: server))
-        // No refresh token is stored: a 401 propagates instead of looping (the -kima-jwt rule).
+        signIn(to: server)
     }
 
     func testResumeWithLiveSessionLandsAuthenticated() async {

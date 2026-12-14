@@ -3,10 +3,6 @@ import XCTest
 
 /// Server shapes for podcast discovery: categories, charts, for-you, listening, next episode, preview.
 final class PodcastDiscoveryDecodingTests: XCTestCase {
-    private func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
-        try JSONDecoder().decode(T.self, from: Data(json.utf8))
-    }
-
     private let item = #"""
     {"id":"100","itunesId":"100","title":"Show","author":"A","description":"About","coverUrl":null,"feedUrl":null,
      "genres":["Improv"],"categoryIds":[1495],"episodeCount":0,"chartRank":1,"isExternal":true}

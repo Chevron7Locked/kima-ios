@@ -1,4 +1,5 @@
 import Foundation
+import XCTest
 @testable import Kima
 
 extension Track {
@@ -48,5 +49,18 @@ extension PodcastPreview {
         let cover = coverUrl.map { #","coverUrl":"\#($0)""# } ?? ""
         return try JSONDecoder().decode(PodcastPreview.self, from: Data(
             #"{"title":"\#(title)","author":"\#(author)"\#(cover),"isSubscribed":false}"#.utf8))
+    }
+}
+
+extension XCTestCase {
+    func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
+        try JSONDecoder().decode(T.self, from: Data(json.utf8))
+    }
+
+    /// Lists podcast `id`'s episodes oldest first, for this test only.
+    func sortOldestFirst(podcast id: String) {
+        let key = PodcastDetailViewModel.sortKey(id)
+        UserDefaults.standard.set(PodcastEpisodeSort.oldest.rawValue, forKey: key)
+        addTeardownBlock { UserDefaults.standard.removeObject(forKey: key) }
     }
 }

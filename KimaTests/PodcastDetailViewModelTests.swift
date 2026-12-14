@@ -124,8 +124,7 @@ final class PodcastDetailViewModelTests: StubHostTestCase {
     }
 
     func testSubscribeFromPreviewSeedsTheListAsksSimilarAndPagesTheOldestFirstList() async throws {
-        UserDefaults.standard.set("oldest", forKey: "kima.podcast.sort.itunes-123")
-        defer { UserDefaults.standard.removeObject(forKey: "kima.podcast.sort.itunes-123") }
+        sortOldestFirst(podcast: "itunes-123")
         let ep = #"{"id":"e1","title":"e1","duration":1,"publishedAt":"2026-01-01T00:00:00.000Z"}"#
         let detail = #"{"id":"k1","title":"t","author":"a","autoDownloadEpisodes":false,"episodeTotal":3,"episodes":["# + ep + "]}"
         let page = #"{"episodes":["# + ep + #"],"total":3}"#
@@ -284,8 +283,7 @@ final class PodcastDetailViewModelTests: StubHostTestCase {
     }
 
     func testRefreshPagesTheOldestFirstListAgain() async {
-        UserDefaults.standard.set("oldest", forKey: "kima.podcast.sort.k2")
-        defer { UserDefaults.standard.removeObject(forKey: "kima.podcast.sort.k2") }
+        sortOldestFirst(podcast: "k2")
         let detail = #"{"id":"k2","title":"t","author":"a","autoDownloadEpisodes":false,"episodeTotal":3,"episodes":[]}"#
         let page = #"{"episodes":[{"id":"e1","title":"e1","duration":1,"publishedAt":"2026-01-01T00:00:00.000Z"}],"total":3}"#
         StubURLProtocol.handler = { req in

@@ -23,8 +23,7 @@ extension PodcastDetailViewModelTests {
     }
 
     func testARedirectPagesTheOldestFirstListAgainstTheKimaId() async {
-        UserDefaults.standard.set("oldest", forKey: "kima.podcast.sort.itunes-123")
-        defer { UserDefaults.standard.removeObject(forKey: "kima.podcast.sort.itunes-123") }
+        sortOldestFirst(podcast: "itunes-123")
         let preview = previewJSON(subscribedId: "k1")
         let detail = #"{"id":"k1","title":"t","author":"a","autoDownloadEpisodes":false,"episodeTotal":3,"episodes":[]}"#
         let page = #"{"episodes":[{"id":"e1","title":"e1","duration":1,"publishedAt":"2026-01-01T00:00:00.000Z"}],"total":3}"#
@@ -45,8 +44,7 @@ extension PodcastDetailViewModelTests {
     }
 
     func testAFailedRedirectDoesNotPageTheOldestFirstList() async {
-        UserDefaults.standard.set("oldest", forKey: "kima.podcast.sort.itunes-123")
-        defer { UserDefaults.standard.removeObject(forKey: "kima.podcast.sort.itunes-123") }
+        sortOldestFirst(podcast: "itunes-123")
         stub(redirect: "gone")
         let vm = PodcastDetailViewModel(id: "itunes-123")
         await vm.load(client: client)

@@ -57,8 +57,7 @@ final class PodcastDetailSupersededTests: StubHostTestCase {
     // MARK: - Tests
 
     func testAnOlderRedirectThatLandsLastLeavesTheNewerLoadsListsAndActiveId() async {
-        UserDefaults.standard.set("oldest", forKey: "kima.podcast.sort.itunes-123")
-        defer { UserDefaults.standard.removeObject(forKey: "kima.podcast.sort.itunes-123") }
+        sortOldestFirst(podcast: "itunes-123")
         let preview = Data(#"{"title":"p","author":"a","isSubscribed":true,"subscribedPodcastId":"k1"}"#.utf8)
         serve(held: "/api/podcasts/k1", heldBody: detail("k1", episodes: ["o1", "o2"], total: 2),
               old: { $0 == "/api/podcasts/preview/itunes-123" ? (200, preview) : nil },
@@ -83,8 +82,7 @@ final class PodcastDetailSupersededTests: StubHostTestCase {
     }
 
     func testAnOlderDirectLoadThatLandsLastLeavesTheNewerLoadsListsAndFetchesNoSimilarShows() async {
-        UserDefaults.standard.set("oldest", forKey: "kima.podcast.sort.k1")
-        defer { UserDefaults.standard.removeObject(forKey: "kima.podcast.sort.k1") }
+        sortOldestFirst(podcast: "k1")
         serve(held: "/api/podcasts/k1", heldBody: detail("k1", episodes: ["o1", "o2"], total: 2),
               old: { _ in nil },
               new: { path in

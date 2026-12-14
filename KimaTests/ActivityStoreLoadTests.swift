@@ -202,18 +202,23 @@ final class ActivityStoreLoadTests: StubHostTestCase {
             req.url?.path.hasSuffix("/cancel") == true ? (200, Self.ok) : (200, Self.importJSON(["j1"]))
         }
         let store = ActivityStore()
-        await store.cancelImport(id: "j1", client: client)
+        let toast = ToastCenter()
+        await store.cancelImport(id: "j1", client: client, toast: toast)
         XCTAssertEqual(paths, ["/api/spotify/import/j1/cancel", "/api/spotify/imports"])
         XCTAssertEqual(store.imports.map(\.id), ["j1"])
+        XCTAssertNil(toast.current)
     }
 
-    func testAFailedCancelStillReadsTheListAgain() async {
+    func testAFailedCancelStillReadsTheListAgainAndToastsTheError() async {
         StubURLProtocol.handler = { req in
             req.url?.path.hasSuffix("/cancel") == true ? (500, Data()) : (200, Self.importJSON(["j1"]))
         }
         let store = ActivityStore()
-        await store.cancelImport(id: "j1", client: client)
+        let toast = ToastCenter()
+        await store.cancelImport(id: "j1", client: client, toast: toast)
         XCTAssertEqual(paths, ["/api/spotify/import/j1/cancel", "/api/spotify/imports"])
+        XCTAssertEqual(toast.current?.message, "couldn't cancel the import. try again.")
+        XCTAssertEqual(toast.current?.style, .error)
     }
 
     // MARK: - Overlapping loads
@@ -266,7 +271,7 @@ final class ActivityStoreLoadTests: StubHostTestCase {
         let store = ActivityStore()
         let tick = Task { await store.loadImports(client: client) }
         await waitUntil(message: "the tick's read began") { reads.seen >= 1 }
-        await store.cancelImport(id: "j1", client: client)
+        await store.cancelImport(id: "j1", client: client, toast: ToastCenter())
         XCTAssertEqual(store.imports.map(\.id), ["cancelled"], "the follow-up read did not land while the first was held")
         release.signal()
         await tick.value

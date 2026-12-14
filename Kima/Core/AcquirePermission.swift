@@ -15,6 +15,9 @@ final class AcquirePermission {
     /// The one wording for a member who can't start downloads (the web's ACQUIRE_LOCKED_LABEL).
     static let lockedLabel = "downloads are operator-only"
 
+    /// The one wording for a download that failed to start, on every screen that starts one.
+    static let startFailureMessage = "couldn't start the download. try again."
+
     @ObservationIgnored private var checkedAt: Date?
 
     /// The toast for a failed download: the operator-only wording when the server refused it (403),

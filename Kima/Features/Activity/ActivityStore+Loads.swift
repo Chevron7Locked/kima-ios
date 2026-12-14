@@ -41,9 +41,11 @@ extension ActivityStore {
         }
     }
 
-    /// Cancels an import, then reads the list again whether or not the cancel went through.
-    func cancelImport(id: String, client: KimaAPIClient) async {
-        _ = try? await client.cancelImport(id: id)
+    /// Cancels an import, then reads the list again whether or not the cancel went through. A cancel the server
+    /// refuses or that never arrives says so with a toast; the import just keeps going.
+    func cancelImport(id: String, client: KimaAPIClient, toast: ToastCenter) async {
+        let ok = (try? await client.cancelImport(id: id)) ?? false
+        if !ok { toast.show("couldn't cancel the import. try again.", style: .error) }
         await loadImports(client: client)
     }
 }

@@ -50,4 +50,14 @@ final class AcquirePermissionTests: XCTestCase {
         XCTAssertFalse(permission.canAcquire)
         XCTAssertTrue(permission.isLocked)
     }
+
+    func testAFailedStartSaysTheOneSharedThingUnlessTheServerRefusedIt() {
+        XCTAssertEqual(AcquirePermission.startFailureMessage, "couldn't start the download. try again.")
+        XCTAssertEqual(AcquirePermission.failureMessage(APIError.http(status: 500, body: nil),
+                                                        fallback: AcquirePermission.startFailureMessage),
+                       "couldn't start the download. try again.")
+        XCTAssertEqual(AcquirePermission.failureMessage(APIError.http(status: 403, body: nil),
+                                                        fallback: AcquirePermission.startFailureMessage),
+                       AcquirePermission.lockedLabel)
+    }
 }

@@ -288,7 +288,7 @@ final class SearchViewModel {
                 if let notice = reply.nothingFetched { toast.show(notice.message, style: .info) }
             } catch {
                 soulseekLog.error("Soulseek download failed: \(error.localizedDescription, privacy: .public)")
-                toast.show(AcquirePermission.failureMessage(error, fallback: "couldn't start download — try again."),
+                toast.show(AcquirePermission.failureMessage(error, fallback: AcquirePermission.startFailureMessage),
                            style: .error)
             }
             self?.downloadingKeys.remove(key)

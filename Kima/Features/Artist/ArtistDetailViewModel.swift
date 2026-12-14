@@ -228,7 +228,7 @@ final class ArtistDetailViewModel {
                 toast.show("downloading \(artist.name)", style: .success)
             }
         } catch {
-            toast.show(AcquirePermission.failureMessage(error, fallback: "couldn't start the download. try again."),
+            toast.show(AcquirePermission.failureMessage(error, fallback: AcquirePermission.startFailureMessage),
                        style: .error)
         }
     }

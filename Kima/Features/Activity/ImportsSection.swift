@@ -10,6 +10,7 @@ private let activeStatuses: Set<String> = [
 /// Imports tab body. Lightweight: active imports with cancel, past imports (read-only rows).
 struct ImportsSection: View {
     @Environment(AppEnvironment.self) private var env
+    @Environment(ToastCenter.self) private var toast
 
     @State private var cancellingIds: Set<String> = []
 
@@ -85,7 +86,7 @@ struct ImportsSection: View {
         guard !cancellingIds.contains(id) else { return }
         cancellingIds.insert(id)
         defer { cancellingIds.remove(id) }
-        await env.activity.cancelImport(id: id, client: env.client)
+        await env.activity.cancelImport(id: id, client: env.client, toast: toast)
     }
 }
 

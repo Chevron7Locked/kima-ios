@@ -61,7 +61,7 @@ final class ReleasesViewModel {
             )
             return (response.message ?? "download queued for \(release.title)", false)
         } catch {
-            return (AcquirePermission.failureMessage(error, fallback: "couldn't start download"), true)
+            return (AcquirePermission.failureMessage(error, fallback: AcquirePermission.startFailureMessage), true)
         }
     }
 }

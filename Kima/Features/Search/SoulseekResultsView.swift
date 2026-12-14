@@ -150,9 +150,10 @@ struct SoulseekResultsView: View {
                         .tracking(0.1)
                         .padding(.horizontal, KimaSpacing.sm)
                         .padding(.vertical, KimaSpacing.xs)
-                        .background(selected ? KimaColor.surface : .clear, in: Capsule())
-                        .overlay(
-                            Capsule().strokeBorder(selected ? KimaColor.hairline : .clear, lineWidth: 1)
+                        .kimaOutlinedFill(
+                            selected ? KimaColor.surface : .clear,
+                            in: Capsule(),
+                            edge: selected ? KimaColor.hairline : .clear
                         )
                 }
                 .buttonStyle(.plain)

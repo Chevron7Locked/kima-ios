@@ -71,11 +71,7 @@ struct ScrobblingSection: View {
                     .foregroundStyle(KimaColor.textPrimary)
                     .accessibilityIdentifier("scrobbling-token")
                     .padding(KimaSpacing.md)
-                    .background(KimaColor.surfaceRaised, in: RoundedRectangle(cornerRadius: KimaRadius.card))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: KimaRadius.card)
-                            .strokeBorder(KimaColor.hairline, lineWidth: 1)
-                    )
+                    .kimaOutlinedFill(KimaColor.surfaceRaised, in: RoundedRectangle(cornerRadius: KimaRadius.card))
                     Text("create one at listenbrainz.org → settings → reset token")
                         .font(KimaType.caption)
                         .foregroundStyle(KimaColor.textFaint)

@@ -41,14 +41,10 @@ struct CollectionToolbarView: View {
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(filterLit ? KimaColor.brand : KimaColor.textSecondary)
                     .frame(width: KimaLayout.minTouchTarget, height: KimaLayout.minTouchTarget)
-                    .background(
+                    .kimaOutlinedFill(
                         filterLit ? KimaColor.brand.opacity(0.12) : KimaColor.surface,
-                        in: RoundedRectangle(cornerRadius: KimaRadius.card, style: .continuous)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: KimaRadius.card, style: .continuous)
-                            .strokeBorder(filterLit ? KimaColor.brand.opacity(0.4) : KimaColor.hairline,
-                                          lineWidth: 1)
+                        in: RoundedRectangle(cornerRadius: KimaRadius.card, style: .continuous),
+                        edge: filterLit ? KimaColor.brand.opacity(0.4) : KimaColor.hairline
                     )
                     .overlay(alignment: .topTrailing) {
                         if hasNonDefaultRefinements {

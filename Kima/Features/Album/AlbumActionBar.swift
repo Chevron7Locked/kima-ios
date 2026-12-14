@@ -102,8 +102,7 @@ struct AlbumActionBarView: View {
                 .foregroundStyle(KimaColor.textPrimary)
                 .padding(.horizontal, KimaSpacing.xl)
                 .padding(.vertical, KimaSpacing.md)
-                .background(KimaColor.fillQuiet, in: Capsule())
-                .overlay(Capsule().strokeBorder(KimaColor.hairline, lineWidth: 1))
+                .kimaOutlinedFill(KimaColor.fillQuiet, in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("download album")

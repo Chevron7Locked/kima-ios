@@ -59,8 +59,7 @@ struct StationChipGround: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: KimaRadius.card, style: .continuous)
         content
-            .background(KimaColor.fillQuiet, in: shape)
-            .overlay(shape.strokeBorder(KimaColor.hairline, lineWidth: 1))
+            .kimaOutlinedFill(KimaColor.fillQuiet, in: shape)
             .contentShape(shape)
     }
 }

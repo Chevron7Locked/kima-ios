@@ -66,8 +66,7 @@ struct DiscoverHeroSection: View {
                         .foregroundStyle(KimaColor.textMuted)
                         .padding(.horizontal, KimaSpacing.sm)
                         .padding(.vertical, KimaSpacing.xs)
-                        .background(KimaColor.surface, in: Capsule())
-                        .overlay(Capsule().strokeBorder(KimaColor.hairline, lineWidth: 1))
+                        .kimaOutlinedFill(KimaColor.surface, in: Capsule())
                     }
                 }
             }
@@ -112,8 +111,11 @@ struct DiscoverActionBar: View {
                     .foregroundStyle(KimaColor.danger.opacity(0.8))
                     .padding(.horizontal, KimaSpacing.lg)
                     .frame(height: 44)
-                    .background(KimaColor.danger.opacity(0.08), in: Capsule())
-                    .overlay(Capsule().strokeBorder(KimaColor.danger.opacity(0.25), lineWidth: 1))
+                    .kimaOutlinedFill(
+                        KimaColor.danger.opacity(0.08),
+                        in: Capsule(),
+                        edge: KimaColor.danger.opacity(0.25)
+                    )
                 }
                 .buttonStyle(.plain)
             }
@@ -163,8 +165,7 @@ struct DiscoverHowItWorks: View {
         }
         .padding(KimaSpacing.xl)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(KimaColor.surface, in: RoundedRectangle(cornerRadius: KimaRadius.card))
-        .overlay(RoundedRectangle(cornerRadius: KimaRadius.card).strokeBorder(KimaColor.hairline, lineWidth: 1))
+        .kimaOutlinedFill(KimaColor.surface, in: RoundedRectangle(cornerRadius: KimaRadius.card))
         .padding(.horizontal, KimaSpacing.lg)
     }
 }
@@ -230,8 +231,7 @@ struct DiscoverUnavailableSection: View {
                 }
             }
         }
-        .background(KimaColor.surface, in: RoundedRectangle(cornerRadius: KimaRadius.card))
-        .overlay(RoundedRectangle(cornerRadius: KimaRadius.card).strokeBorder(KimaColor.hairline, lineWidth: 1))
+        .kimaOutlinedFill(KimaColor.surface, in: RoundedRectangle(cornerRadius: KimaRadius.card))
         .padding(.horizontal, KimaSpacing.lg)
     }
 }

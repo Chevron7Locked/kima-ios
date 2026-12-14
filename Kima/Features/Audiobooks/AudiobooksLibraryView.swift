@@ -184,8 +184,7 @@ struct AudiobooksLibraryView: View {
                     .foregroundStyle(vm.groupBySeries ? KimaColor.textPrimary : KimaColor.textSecondary)
                     .padding(.horizontal, KimaSpacing.md)
                     .padding(.vertical, KimaSpacing.sm)
-                    .background(vm.groupBySeries ? KimaColor.fillQuiet : Color.clear, in: Capsule())
-                    .overlay(Capsule().strokeBorder(KimaColor.hairline, lineWidth: 1))
+                    .kimaOutlinedFill(vm.groupBySeries ? KimaColor.fillQuiet : Color.clear, in: Capsule())
                     .kimaHitTarget(growsLayout: false)
             }
             .buttonStyle(.plain)

@@ -141,17 +141,18 @@ struct PlaylistsListView: View {
                     .submitLabel(.done)
                     .onSubmit { createNameFocused = false }
                     .padding(.horizontal, KimaSpacing.md).frame(height: 44)
-                    .background(KimaColor.surface, in: RoundedRectangle(cornerRadius: KimaRadius.card))
-                    .overlay(RoundedRectangle(cornerRadius: KimaRadius.card).strokeBorder(KimaColor.hairline, lineWidth: 1))
+                    .kimaOutlinedFill(KimaColor.surface, in: RoundedRectangle(cornerRadius: KimaRadius.card))
 
                 Button { vm.makePublic.toggle() } label: {
                     Text(vm.makePublic ? "public" : "private")
                         .font(KimaType.meta)
                         .foregroundStyle(vm.makePublic ? KimaColor.textPrimary : KimaColor.textMuted)
                         .padding(.horizontal, KimaSpacing.sm).frame(height: 44)
-                        .background(KimaColor.surface, in: RoundedRectangle(cornerRadius: KimaRadius.card))
-                        .overlay(RoundedRectangle(cornerRadius: KimaRadius.card)
-                            .strokeBorder(vm.makePublic ? KimaColor.hairlineStrong : KimaColor.hairline, lineWidth: 1))
+                        .kimaOutlinedFill(
+                            KimaColor.surface,
+                            in: RoundedRectangle(cornerRadius: KimaRadius.card),
+                            edge: vm.makePublic ? KimaColor.hairlineStrong : KimaColor.hairline
+                        )
                 }
                 .buttonStyle(.plain)
 
@@ -246,7 +247,6 @@ private extension View {
     /// The bar's quiet outlined pill (import, hidden): surface fill, hairline edge.
     func playlistsQuietPill() -> some View {
         padding(.horizontal, KimaSpacing.md).padding(.vertical, KimaSpacing.sm)
-            .background(KimaColor.surface, in: RoundedRectangle(cornerRadius: KimaRadius.card))
-            .overlay(RoundedRectangle(cornerRadius: KimaRadius.card).strokeBorder(KimaColor.hairline, lineWidth: 1))
+            .kimaOutlinedFill(KimaColor.surface, in: RoundedRectangle(cornerRadius: KimaRadius.card))
     }
 }

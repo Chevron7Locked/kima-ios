@@ -46,9 +46,7 @@ struct ImportBottomBar: View {
                     .font(KimaType.metaStrong).tracking(0)
                     .foregroundStyle(KimaColor.textMuted)
                     .padding(.horizontal, KimaSpacing.md).frame(height: 36)
-                    .background(KimaColor.surface, in: RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8)
-                        .strokeBorder(KimaColor.hairline, lineWidth: 1))
+                    .kimaOutlinedFill(KimaColor.surface, in: RoundedRectangle(cornerRadius: 8))
             }
             .buttonStyle(.plain)
             .disabled(vm.urlText.trimmingCharacters(in: .whitespaces).isEmpty || vm.isBusy)

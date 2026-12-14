@@ -104,10 +104,9 @@ struct PlaylistPickerSheet: View {
                     PlaylistPickerRow(playlist: playlist) {
                         Task { await model.add(to: playlist, toast: toast) }
                     }
-                    .background(KimaColor.surface, in: RoundedRectangle(cornerRadius: KimaRadius.card, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: KimaRadius.card, style: .continuous)
-                            .strokeBorder(KimaColor.hairline, lineWidth: 1)
+                    .kimaOutlinedFill(
+                        KimaColor.surface,
+                        in: RoundedRectangle(cornerRadius: KimaRadius.card, style: .continuous)
                     )
                 }
             }

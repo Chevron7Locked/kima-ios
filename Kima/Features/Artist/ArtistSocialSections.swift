@@ -60,8 +60,7 @@ struct ArtistAvailableAlbumsSection: View {
                             .foregroundStyle(KimaColor.textMuted)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, KimaSpacing.xs)
-                            .background(KimaColor.surface, in: Capsule())
-                            .overlay(Capsule().strokeBorder(KimaColor.hairline, lineWidth: 1))
+                            .kimaOutlinedFill(KimaColor.surface, in: Capsule())
                             .kimaHitTarget(growsLayout: false)
                         }
                         .buttonStyle(.plain)

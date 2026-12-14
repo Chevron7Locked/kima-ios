@@ -65,10 +65,10 @@ struct KimaSearchField<Leading: View>: View {
         }
         .padding(.horizontal, KimaSpacing.md)
         .frame(height: KimaLayout.minTouchTarget)
-        .background(KimaColor.surface, in: RoundedRectangle(cornerRadius: KimaRadius.card, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: KimaRadius.card, style: .continuous)
-                .strokeBorder(focused ? KimaColor.hairlineStrong : KimaColor.hairline, lineWidth: 1)
+        .kimaOutlinedFill(
+            KimaColor.surface,
+            in: RoundedRectangle(cornerRadius: KimaRadius.card, style: .continuous),
+            edge: focused ? KimaColor.hairlineStrong : KimaColor.hairline
         )
         .onChange(of: focused) { _, f in if isFocused?.wrappedValue != f { isFocused?.wrappedValue = f } }
         .onChange(of: isFocused?.wrappedValue ?? false) { _, f in if focused != f { focused = f } }

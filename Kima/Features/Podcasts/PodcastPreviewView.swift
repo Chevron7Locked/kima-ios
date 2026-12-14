@@ -118,8 +118,7 @@ struct PodcastPreviewView: View {
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(KimaColor.textPrimary)
                     .frame(width: 36, height: 36)
-                    .background(KimaColor.discGlass, in: Circle())
-                    .overlay(Circle().strokeBorder(KimaColor.hairline, lineWidth: 1))
+                    .kimaOutlinedFill(KimaColor.discGlass, in: Circle())
                 VStack(alignment: .leading, spacing: KimaSpacing.xs) {
                     Text("play first episode")
                         .font(KimaType.bodyStrong)

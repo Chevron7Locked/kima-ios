@@ -22,8 +22,7 @@ struct KimaTag: View {
         .lineLimit(1)
         .padding(.horizontal, KimaSpacing.sm)
         .padding(.vertical, KimaSpacing.xs)
-        .background(fill, in: Capsule())
-        .overlay { Capsule().strokeBorder(tone == .strong ? KimaColor.hairlineStrong : KimaColor.hairline, lineWidth: 1) }
+        .kimaOutlinedFill(fill, in: Capsule(), edge: tone == .strong ? KimaColor.hairlineStrong : KimaColor.hairline)
         .fixedSize()
     }
 
@@ -74,7 +73,6 @@ struct KimaStatTile: View {
         }
         .frame(maxWidth: .infinity)
         .padding(KimaSpacing.md)
-        .background(KimaColor.surface, in: RoundedRectangle(cornerRadius: KimaRadius.card))
-        .overlay(RoundedRectangle(cornerRadius: KimaRadius.card).strokeBorder(KimaColor.hairline, lineWidth: 1))
+        .kimaOutlinedFill(KimaColor.surface, in: RoundedRectangle(cornerRadius: KimaRadius.card))
     }
 }

@@ -225,9 +225,7 @@ struct MetadataEditorView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(KimaSpacing.lg)
-        .background(KimaColor.fillQuiet, in: RoundedRectangle(cornerRadius: KimaRadius.card))
-        .overlay(RoundedRectangle(cornerRadius: KimaRadius.card)
-            .strokeBorder(KimaColor.hairline, lineWidth: 1))
+        .kimaOutlinedFill(KimaColor.fillQuiet, in: RoundedRectangle(cornerRadius: KimaRadius.card))
     }
 
     // MARK: - Footer

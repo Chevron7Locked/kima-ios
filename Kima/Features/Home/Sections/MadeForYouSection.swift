@@ -102,8 +102,7 @@ struct MadeForYouSection: View {
             .foregroundStyle(KimaColor.textPrimary)
             .padding(.horizontal, KimaSpacing.sm)
             .padding(.vertical, KimaSpacing.xs)
-            .background(KimaColor.surface, in: Capsule())
-            .overlay(Capsule().strokeBorder(KimaColor.hairlineStrong, lineWidth: 1))
+            .kimaOutlinedFill(KimaColor.surface, in: Capsule(), edge: KimaColor.hairlineStrong)
             // 44pt-tall hit area around the small pill without growing the header row.
             .padding(.vertical, KimaSpacing.md)
             .contentShape(Rectangle())
@@ -131,8 +130,7 @@ struct MadeForYouSection: View {
                 }
             }
             .frame(width: 30, height: 26)
-            .background(KimaColor.surface, in: Capsule())
-            .overlay(Capsule().strokeBorder(KimaColor.hairline, lineWidth: 1))
+            .kimaOutlinedFill(KimaColor.surface, in: Capsule())
             // 44pt hit area around the small capsule without growing the header row.
             .padding(.horizontal, KimaSpacing.sm)
             .padding(.vertical, KimaSpacing.md)

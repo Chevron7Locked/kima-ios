@@ -231,8 +231,7 @@ struct DiscoverView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(KimaSpacing.md)
-        .background(KimaColor.surface.opacity(0.5), in: RoundedRectangle(cornerRadius: KimaRadius.card))
-        .overlay(RoundedRectangle(cornerRadius: KimaRadius.card).strokeBorder(KimaColor.hairline, lineWidth: 1))
+        .kimaOutlinedFill(KimaColor.surface.opacity(0.5), in: RoundedRectangle(cornerRadius: KimaRadius.card))
     }
 
     // MARK: - Actions

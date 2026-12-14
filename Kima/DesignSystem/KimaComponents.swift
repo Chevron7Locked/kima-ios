@@ -49,8 +49,11 @@ struct KimaIconDiscButton: View {
                 }
             }
             .frame(width: 36, height: 36)
-            .background(room?.glass ?? KimaColor.surface, in: Circle())
-            .overlay(Circle().strokeBorder(isOn ? KimaColor.brand.opacity(0.6) : room?.rim ?? KimaColor.hairline, lineWidth: 1))
+            .kimaOutlinedFill(
+                room?.glass ?? KimaColor.surface,
+                in: Circle(),
+                edge: isOn ? KimaColor.brand.opacity(0.6) : room?.rim ?? KimaColor.hairline
+            )
             .kimaHitTarget(growsLayout: false)
         }
         .buttonStyle(.plain)
@@ -168,10 +171,10 @@ private struct KimaFieldModifier: ViewModifier {
             .foregroundStyle(KimaColor.textPrimary)
             .tint(KimaColor.brand)
             .padding(KimaSpacing.lg)
-            .background(KimaColor.surfaceRaised, in: RoundedRectangle(cornerRadius: KimaRadius.card))
-            .overlay(
-                RoundedRectangle(cornerRadius: KimaRadius.card)
-                    .strokeBorder(focused ? KimaColor.brand.opacity(0.4) : KimaColor.hairline, lineWidth: 1)
+            .kimaOutlinedFill(
+                KimaColor.surfaceRaised,
+                in: RoundedRectangle(cornerRadius: KimaRadius.card),
+                edge: focused ? KimaColor.brand.opacity(0.4) : KimaColor.hairline
             )
     }
 }

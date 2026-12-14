@@ -45,8 +45,7 @@ struct PlaylistGridCard: View {
                 .font(.system(size: 12))
                 .foregroundStyle(playlist.isHidden == true ? KimaColor.textPrimary : KimaColor.textMuted)
                 .frame(width: 28, height: 28)
-                .background(KimaColor.discGlass, in: Circle())
-                .overlay(Circle().strokeBorder(KimaColor.hairline, lineWidth: 1))
+                .kimaOutlinedFill(KimaColor.discGlass, in: Circle())
                 .kimaHitTarget(growsLayout: false)
         }
         .buttonStyle(.plain)

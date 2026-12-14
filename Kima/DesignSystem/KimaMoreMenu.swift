@@ -26,8 +26,7 @@ struct KimaMoreMenu<Content: View>: View {
                 }
             }
             .frame(width: 36, height: 36)
-            .background(room?.glass ?? KimaColor.surface, in: Circle())
-            .overlay(Circle().strokeBorder(room?.rim ?? KimaColor.hairline, lineWidth: 1))
+            .kimaOutlinedFill(room?.glass ?? KimaColor.surface, in: Circle(), edge: room?.rim ?? KimaColor.hairline)
             .kimaHitTarget()
         }
         .accessibilityLabel(label)

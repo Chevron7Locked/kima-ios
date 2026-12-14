@@ -99,8 +99,7 @@ struct KimaSidebar: View {
                 .font(.system(size: 11, weight: .bold))
                 .foregroundStyle(KimaColor.textMuted)
                 .frame(width: 30, height: 30)
-                .background(KimaColor.surfaceRaised, in: Circle())
-                .overlay(Circle().strokeBorder(KimaColor.hairline, lineWidth: 1))
+                .kimaOutlinedFill(KimaColor.surfaceRaised, in: Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(isCollapsed ? "expand sidebar" : "collapse sidebar")
@@ -251,8 +250,7 @@ struct KimaSidebar: View {
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(KimaColor.textSecondary)
                     .frame(width: 34, height: 34)
-                    .background(KimaColor.surfaceRaised, in: Circle())
-                    .overlay(Circle().strokeBorder(KimaColor.hairline, lineWidth: 1))
+                    .kimaOutlinedFill(KimaColor.surfaceRaised, in: Circle())
 
                 if env.events.unreadCount > 0 {
                     KimaCountBadge(count: env.events.unreadCount, dotAbove: 0)

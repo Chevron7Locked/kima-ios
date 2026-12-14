@@ -65,10 +65,9 @@ struct PlaybackSection: View {
                             .monospacedDigit()
                             .accessibilityIdentifier("queue-limit-field")
                             .padding(KimaSpacing.md)
-                            .background(KimaColor.surfaceRaised, in: RoundedRectangle(cornerRadius: KimaRadius.card))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: KimaRadius.card)
-                                    .strokeBorder(KimaColor.hairline, lineWidth: 1)
+                            .kimaOutlinedFill(
+                                KimaColor.surfaceRaised,
+                                in: RoundedRectangle(cornerRadius: KimaRadius.card)
                             )
                             .frame(maxWidth: 140)
                         Button(queueSaving ? "saving…" : "save") { commitQueueLimit() }

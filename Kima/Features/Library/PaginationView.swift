@@ -43,10 +43,10 @@ struct PaginationView: View {
                 .fixedSize()
                 .padding(.horizontal, KimaSpacing.lg)
                 .padding(.vertical, KimaSpacing.md)
-                .background(KimaColor.surface, in: RoundedRectangle(cornerRadius: KimaRadius.card, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: KimaRadius.card, style: .continuous)
-                        .strokeBorder(KimaColor.hairline, lineWidth: 2)
+                .kimaOutlinedFill(
+                    KimaColor.surface,
+                    in: RoundedRectangle(cornerRadius: KimaRadius.card, style: .continuous),
+                    edgeWidth: 2
                 )
 
                 Spacer()
@@ -102,10 +102,9 @@ private struct PagButton: View {
             .padding(.horizontal, KimaSpacing.md)
             .frame(minWidth: KimaLayout.minTouchTarget)
             .frame(height: 44)
-            .background(KimaColor.surface, in: RoundedRectangle(cornerRadius: KimaRadius.card, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: KimaRadius.card, style: .continuous)
-                    .strokeBorder(KimaColor.hairline, lineWidth: 1)
+            .kimaOutlinedFill(
+                KimaColor.surface,
+                in: RoundedRectangle(cornerRadius: KimaRadius.card, style: .continuous)
             )
             .opacity(isEnabled ? 1 : 0.35)
         }

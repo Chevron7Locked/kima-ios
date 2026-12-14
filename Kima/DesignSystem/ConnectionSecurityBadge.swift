@@ -59,8 +59,12 @@ struct ConnectionSecurityBadge: View {
         }
         .padding(.horizontal, KimaSpacing.sm)
         .padding(.vertical, KimaSpacing.xs)
-        .background(KimaColor.caution.opacity(0.10), in: Capsule())
-        .overlay(Capsule().strokeBorder(KimaColor.caution.opacity(0.22), lineWidth: 0.5))
+        .kimaOutlinedFill(
+            KimaColor.caution.opacity(0.10),
+            in: Capsule(),
+            edge: KimaColor.caution.opacity(0.22),
+            edgeWidth: 0.5
+        )
     }
 }
 

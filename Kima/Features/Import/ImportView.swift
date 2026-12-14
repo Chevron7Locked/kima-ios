@@ -81,9 +81,7 @@ struct ImportView: View {
                     .onSubmit { focusedField = nil }
                     .padding(.horizontal, KimaSpacing.md)
                     .frame(height: 44)
-                    .background(KimaColor.surface, in: RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8)
-                        .strokeBorder(KimaColor.hairline, lineWidth: 1))
+                    .kimaOutlinedFill(KimaColor.surface, in: RoundedRectangle(cornerRadius: 8))
                     .disabled(vm.isBusy || vm.isDone)
 
                 if !vm.isBusy && !vm.isDone {
@@ -96,12 +94,11 @@ struct ImportView: View {
                             .fixedSize()   // the label sets the width; a fixed 48pt clipped it
                             .padding(.horizontal, KimaSpacing.md)
                             .frame(height: 44)
-                            .background(
+                            .kimaOutlinedFill(
                                 vm.canStartPreview ? KimaColor.brand : KimaColor.surface,
-                                in: RoundedRectangle(cornerRadius: 8)
+                                in: RoundedRectangle(cornerRadius: 8),
+                                edge: vm.canStartPreview ? Color.clear : KimaColor.hairline
                             )
-                            .overlay(RoundedRectangle(cornerRadius: 8)
-                                .strokeBorder(vm.canStartPreview ? Color.clear : KimaColor.hairline, lineWidth: 1))
                     }
                     .buttonStyle(.plain)
                     .disabled(!vm.canStartPreview)
@@ -169,9 +166,7 @@ struct ImportView: View {
                     .submitLabel(.done)
                     .onSubmit { focusedField = nil }
                     .padding(.horizontal, KimaSpacing.md).frame(height: 44)
-                    .background(KimaColor.surface, in: RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8)
-                        .strokeBorder(KimaColor.hairline, lineWidth: 1))
+                    .kimaOutlinedFill(KimaColor.surface, in: RoundedRectangle(cornerRadius: 8))
                     .disabled(vm.isBusy)
             }
 
@@ -216,8 +211,10 @@ struct ImportView: View {
                 .font(KimaType.caption).foregroundStyle(KimaColor.textMuted).lineLimit(3)
         }
         .padding(KimaSpacing.md)
-        .background(KimaColor.danger.opacity(0.07), in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10)
-            .strokeBorder(KimaColor.danger.opacity(0.2), lineWidth: 1))
+        .kimaOutlinedFill(
+            KimaColor.danger.opacity(0.07),
+            in: RoundedRectangle(cornerRadius: 10),
+            edge: KimaColor.danger.opacity(0.2)
+        )
     }
 }

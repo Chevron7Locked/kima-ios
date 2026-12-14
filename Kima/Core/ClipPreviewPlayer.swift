@@ -69,11 +69,9 @@ final class ClipPreviewPlayer {
         yieldWhenMainGoesAudible(mainPlayer)
     }
 
-    /// The one yield rule for every preview page: main playback becoming audible —
-    /// `isAudibleNow`, fetching included — silences this clip before the first byte lands, and
-    /// never resumes main: the new thing won. Re-arm loop per CarPlayNowPlaying's playback
-    /// tracking; each arm takes a fresh token so a superseded or stopped clip's callback dies at
-    /// the guard instead of double-arming.
+    /// Silences the clip when main playback becomes audible (`isAudibleNow`, fetching included) and never resumes main:
+    /// the new thing won. Re-arms like CarPlayNowPlaying's playback tracking; each arm takes a fresh token so a
+    /// superseded or stopped clip's callback dies at the guard instead of double-arming.
     private func yieldWhenMainGoesAudible(_ player: PlaybackController) {
         yieldToken += 1
         let token = yieldToken

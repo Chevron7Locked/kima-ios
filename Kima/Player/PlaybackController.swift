@@ -24,8 +24,8 @@ final class PlaybackController {
     /// The play order (GLOSSARY). Only `PlayOrder.swift` and `PlaybackController*.swift` change it; everything else
     /// reads it (`private(set)` cannot span extension files, so a grep holds the rule). Debug hooks and tests place a
     /// queue through `+Seed.swift` and seed the shuffle through `init(orderGenerator:)`. One stored property: any
-    /// change, even `rearmRepeatOne()` on a load, re-fires every reader of the read-only views below (queue sheet,
-    /// transport controls, now-playing bar, vibe map, sync coordinator); harmless, they re-read cheap values.
+    /// change, even `rearmRepeatOne()` on a load, re-fires every reader of the views below; harmless, they re-read
+    /// cheap values.
     var order: PlayOrder
     var queue: [Track] { order.queue }
     var currentIndex: Int { order.currentIndex }

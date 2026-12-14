@@ -50,10 +50,8 @@ extension PlaybackController {
     /// Run `change` on the playing audiobook's session and return its value with the session after
     /// it. Nil when no audiobook is playing. The loaded file is the session's one mutable state, so
     /// `playbackType` is written back only when it moved: a seek within the file leaves the observed
-    /// value alone, while a file change re-notifies every reader. Each player view, the regular
-    /// now-playing bar, the podcast rows, `IssueReportSheet` and `CarPlayHome` re-evaluate a cheap
-    /// body, and `CarPlayNowPlaying` re-runs its idempotent `configure`, once per file change, as
-    /// they do on every podcast episode change.
+    /// value alone, while a file change re-notifies every reader (player views, now-playing bar, podcast
+    /// rows, CarPlay), each re-evaluating a cheap body once per file change, as on every episode change.
     func updateBook<Value>(_ change: (inout BookSession) -> Value) -> (value: Value, session: BookSession)? {
         guard case .audiobook(var session) = playbackType else { return nil }
         let before = session.loadedFileIndex

@@ -229,13 +229,9 @@ final class VibeMapRenderer: NSObject, MTKViewDelegate {
         }
         attrBuffer = attrs.withUnsafeBytes { device.makeBuffer(bytes: $0.baseAddress!, length: max(1, $0.count)) }
         let ones = [Float](repeating: 1, count: max(1, f.count))
-        // Six slots. The CPU writes slot `emphIndex` at the top of the update, before this
-        // frame's command buffer is gated, and up to three command buffers are in flight with
-        // three drawables outstanding — with three slots the write landed on a slot a
-        // submitted frame could still be reading.
-        // "The CPU can write to uniforms at any time and the GPU can read from it … you can
-        // trample over the values by overwriting them before the GPU is done reading them"
-        // (Foundations of Game Engine Development, Vol. 3, quoted in docs/reviews/metal-audit.md).
+        // Six slots: the CPU writes slot `emphIndex` before this frame's command buffer is gated, while up to three
+        // command buffers are in flight with three drawables outstanding; three slots would let that write land on a
+        // slot a submitted frame is still reading.
         emphBuffers = (0..<6).compactMap { _ in
             ones.withUnsafeBytes { device.makeBuffer(bytes: $0.baseAddress!, length: $0.count) }
         }

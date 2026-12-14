@@ -1,11 +1,8 @@
 import Foundation
 
-// MARK: - Stream source
-// The one module that answers playable URLs: minting the short-lived stream ticket,
-// caching it until near its half-life, keeping soon-to-play tracks warm, and dropping cached
-// tickets when credentials rotate all live here, and the renewal timing exists in exactly this
-// file. Player paths and page preview rows ask for a playable URL — nobody outside this module
-// ever sees a ticket or assembles a stream URL.
+// The one module that answers playable URLs: it mints the short-lived stream ticket, caches it until near its
+// half-life, keeps soon-to-play tracks warm and drops cached tickets when credentials rotate. Nobody outside it
+// sees a ticket or assembles a stream URL.
 
 /// The stream source's clock: wall time and real sleeps in production; tests inject virtual time
 /// so the renewal schedule is asserted, not waited out (same posture as `SSEManager.backoffDelay`).
@@ -176,11 +173,10 @@ final class StreamSource {
 
     // MARK: - Ticket mint
 
-    /// The raw short-lived stream ticket, minted or taken from the cache. Private:
-    /// every answer above builds on it, and nothing outside this module sees a ticket or assembles
-    /// a `?token=` URL. On a 404 (server without the ticket endpoint) returns the login JWT, the
-    /// only stream credential that server accepts; on any other failure returns nil, and callers
-    /// must not substitute the login JWT.
+    /// The raw short-lived stream ticket, minted or taken from the cache. Private: nothing outside this module sees a
+    /// ticket or assembles a `?token=` URL. On a 404 (server without the ticket endpoint) returns the login JWT, the
+    /// only stream credential that server accepts; on any other failure returns nil, and callers must not substitute
+    /// the login JWT.
     private func ticket() async -> String? {
         struct StreamTicketResponse: Decodable {
             let ticket: String

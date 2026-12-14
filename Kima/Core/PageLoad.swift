@@ -19,8 +19,8 @@ import Observation
 ///   load in flight (a local write is the newest truth, deliberately, even a retry's list); `edit` does not (it
 ///   patches the content a read will replace anyway).
 ///
-/// Observation: `phase` is the one observed property, so every write (a load, a failure, an `edit`, a `show`) re-fires every
-/// reader of `phase` and of what a page derives from it (`value`). Those readers are the page's own view body and
+/// Observation: `phase` is the one observed property, so every write (a load, a failure, an `edit`, a `show`) re-fires
+/// every reader of `phase` and of what a page derives from it (`value`). Those readers are the page's own view body and
 /// `KimaPhaseScreen`, which re-render with the page anyway; none sits on a hot path.
 @MainActor
 @Observable
@@ -37,11 +37,9 @@ final class PageLoad<Value: Sendable> {
         case failed
         /// The task was cancelled mid-load: `phase` is untouched.
         case cancelled
-        /// A newer `load` (or a `show`) began before this one finished: its result was dropped and `phase` is
-        /// untouched. A case of its own, not `.cancelled`: a caller can tell "my task was cancelled" from "a newer
-        /// load answers for this page", and a superseded task is usually not cancelled at all (it is the one a view
-        /// is awaiting). When both hold, `.superseded` wins. A caller that must not read a dropped result as a
-        /// failure returns on it, as StatsViewModel does; one that acts on `.loaded` alone does nothing for it.
+        /// A newer `load` (or a `show`) began first: its result was dropped and `phase` is untouched. Not `.cancelled`:
+        /// a superseded task is usually not cancelled (a view is awaiting it); when both hold, `.superseded` wins. A
+        /// caller that must not read a dropped result as a failure returns on it.
         case superseded
     }
 

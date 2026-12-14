@@ -2,12 +2,8 @@ import Foundation
 import Observation
 import os
 
-// MARK: - Card playback
-//
-// The library grid's "play from a card" path, split out of CollectionViewModel (431 lines, six
-// jobs in one file). This is the split, not a rewrite: same code, same names, same call sites.
-// `startingIds` stays a stored property on the class — Swift does not allow stored properties
-// in extensions — and the grids read it to spin the right badges.
+// The library grid's play-from-a-card path. `startingIds` stays a stored property on the class (extensions cannot
+// hold stored properties); the grids read it to spin the right badges.
 
 /// One line per card play, so a tap that plays nothing can be told apart from a tap that played
 /// the wrong music. `api-timing` proves a request ran; it cannot say why a tap produced none.
@@ -15,16 +11,10 @@ private let cardPlayLog = Logger(subsystem: "com.chevron7locked.kima", category:
 
 extension CollectionViewModel {
 
-    /// Play from the library grid: this artist's own music, newest owned album first, disc then
-    /// track inside it.
-    ///
-    /// Not the "popular" list: global popularity carries rows for tracks the user does not own,
-    /// which have no stream to play. Not radio either: radio is seeded from the similarity
-    /// graph, so tapping one artist can queue another artist's music.
-    ///
-    /// The queue comes from `getArtistPlayTracks`: one small request, ordered by the server. The
-    /// artist page carries the same tracks inside a payload measured at 1,012,720 bytes for an
-    /// artist with 101 albums, which takes seconds to fetch.
+    /// Play from the library grid: this artist's own music, newest owned album first, disc then track inside it.
+    /// Not the "popular" list (global popularity includes tracks the user does not own, which have no stream), and not
+    /// radio (seeded from the similarity graph, so it can queue another artist's music). The queue comes from
+    /// `getArtistPlayTracks`, ordered by the server.
     func playArtist(id: String, using client: KimaAPIClient, player: PlaybackController, toast: ToastCenter) async {
         guard !startingIds.contains(id) else {
             cardPlayLog.debug("artist \(id, privacy: .public) already starting — tap ignored")

@@ -1,15 +1,12 @@
 import Foundation
 
-// MARK: - PlaybackController tap dispatch
-//
 // The one place a content hero's tap is decided. A page hands over its membership rule (which
-// tracks are its own) and the tap; whether that means resume, pause or start fresh is decided
-// here — identity dispatches, never appearance (ADR 0001). Pages keep no branch of their own:
-// a future change to this rule lands in this file.
+// tracks are its own) and the tap; resume, pause or start fresh is decided here, by identity, never
+// appearance (ADR 0001). Pages keep no branch of their own.
 //
-// The membership questions dispatch consumes — one per kind: `ownsSession(forTrackIds:)`,
+// The membership questions dispatch consumes, one per kind: `ownsSession(forTrackIds:)`,
 // `ownsSession(where:)`, `ownsPodcastSession(_:)`, `isAudiobookLoaded(_:)`. A new membership
-// question greps this list first and joins it, so the family keeps one version of each.
+// question joins this list, so the family keeps one version of each.
 
 extension PlaybackController {
 
@@ -51,23 +48,20 @@ extension PlaybackController {
         }
     }
 
-    /// The awaited form of the book question, for pages whose start action must fetch before it
-    /// can play (CarPlay's book rows re-fetch detail so `progress` is populated): the same one
-    /// decision through the same core. When the controller chooses start, the awaited action
-    /// runs after dispatch returns; an owned tap never reaches it — a surface that cannot wipe
-    /// your position by re-fetching what it already holds (the double-tap guard).
+    /// The awaited form of the book question, for pages whose start action must fetch before it can
+    /// play (CarPlay's book rows re-fetch detail so `progress` is populated): the same one decision
+    /// through the same core. An owned tap never reaches `start`, so a double tap cannot re-fetch the
+    /// loaded book and wipe its position.
     func handleHeroTap(bookId: String, start: () async -> Void) async {
         var startsFresh = false
         dispatchHeroTap(owned: isAudiobookLoaded(bookId)) { startsFresh = true }
         if startsFresh { await start() }
     }
 
-    /// A book's tap when the caller holds only its id (the continue-listening card, CarPlay's rows):
-    /// the awaited form above with the fetch as its start action, so the loaded book is never
-    /// fetched again. Not owned → fetches full detail first (`playAudiobook` needs the fetched
-    /// `progress` to resume at the saved place) then plays from `resumeAt` or that place. When the
-    /// book cannot be fetched the player sets `bookOpenFailedNotice` itself, so every opener shows
-    /// the same message; the Bool is for a caller with its own surface (CarPlay's alert).
+    /// A book's tap when the caller holds only its id (continue-listening card, CarPlay's rows): the
+    /// awaited form above with the fetch as its start action, so the loaded book is never fetched again.
+    /// `playAudiobook` needs the fetched `progress` to resume at the saved place. A failed fetch sets
+    /// `bookOpenFailedNotice` itself; the Bool is for a caller with its own surface (CarPlay's alert).
     func openBook(id: String, client: KimaAPIClient, resumeAt: Double? = nil) async -> Bool {
         var loadFailed = false
         await handleHeroTap(bookId: id) {

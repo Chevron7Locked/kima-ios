@@ -2,15 +2,14 @@ import Foundation
 import Security
 import CryptoKit
 
-/// Thin URLSession adapter over the ServerTrust module: it extracts what a real server-trust challenge
-/// presents into the values the module reasons about, hands them over, and translates the single answer
-/// back into URLSession's disposition. No trust decision lives here — that is what lets the whole cert
-/// story be unit-tested with synthetic challenges against the module. The completion handler is called
-/// exactly once on every path: two guard returns plus one call from the module's completion.
+/// Thin URLSession adapter over the ServerTrust module: it extracts what a server-trust challenge presents into the
+/// values the module reasons about, hands them over, and translates the single answer back into URLSession's
+/// disposition. No trust decision lives here, so the cert story is unit-tested with synthetic challenges against the
+/// module. The completion handler is called exactly once: from the guard for non-server-trust challenges, or from
+/// the module's completion.
 ///
-/// Also carries the redirect hygiene shared by the API, SSE and image sessions (credentials are
-/// stripped from redirects that cross a security boundary). Stateless; each session retains its own,
-/// all state lives in the module behind `trust`.
+/// Also carries the redirect hygiene shared by the API, SSE and image sessions. All state lives in the module behind
+/// `trust`.
 final class ServerTrustDelegate: NSObject, URLSessionDelegate, URLSessionTaskDelegate, @unchecked Sendable {
     let trust: ServerTrust
 

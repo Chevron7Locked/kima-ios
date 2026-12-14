@@ -41,12 +41,10 @@ final class ArtistDetailViewModel {
 
     // MARK: - Load
 
-    /// Load artist data, trying the library endpoint first then falling back to discovery.
-    /// `name` is passed by callers that have the full artist so a backend 5xx can fall back to discovery by name;
-    /// a numeric library id 404s on the discovery route. Navigation routes carry only the id, so it is optional.
-    /// A reload (re-entry, an edit) keeps the shown artist when it fails and says nothing: it neither retries nor
-    /// falls back, so a failed re-entry cannot swap the library artist for a discovery one. The page has no
-    /// pull-to-refresh, so no reload of it toasts.
+    /// Load artist data, trying the library endpoint first, then discovery. `name` comes from callers that have the
+    /// full artist so a backend 5xx can fall back to discovery by name (a numeric library id 404s on the discovery
+    /// route); navigation routes carry only the id. A reload keeps the shown artist when it fails and says nothing: it
+    /// neither retries nor falls back, so a failed re-entry cannot swap the library artist for a discovery one.
     func load(id: String, name: String? = nil, using client: KimaAPIClient) async {
         // Read before the await: whether a page is shown is a fact about the load that is starting.
         let reloading = page.value != nil

@@ -2,16 +2,10 @@ import MediaPlayer
 import SwiftUI
 import UIKit
 
-// MARK: - KimaVolumeControl
-//
 // System-volume control. iOS publishes no volume setter: the only write path is MPVolumeView's own
-// slider, so this shows the real MPVolumeView — Apple's documented volume control — inside the
-// player's layout, styled through its public image setters (setMinimumVolumeSliderImage /
-// setMaximumVolumeSliderImage / setVolumeThumbImage), never subclassed. Only the slider's value
-// is touched, for mute.
-//
-// Apple's documentation notes the simulator cannot set volume: dragging the slider and the mute
-// toggle are only exercisable on a device.
+// slider, so this shows the real MPVolumeView, styled through its public image setters and never
+// subclassed. Only the slider's value is touched, for mute. The simulator cannot set volume, so
+// dragging and mute are only exercisable on a device.
 //
 // While dragging, the local value leads and KVO echoes are dropped (~0.4 s after release) so they
 // don't fight the finger.

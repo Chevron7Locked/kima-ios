@@ -42,14 +42,12 @@ extension PlaybackController {
             }
         }
 
-        /// How far this state's glyph sits off true center in its layout box — the one nudge
-        /// answer both transport controls honor (ADR 0001), weighted per glyph and multiplied by
-        /// each control's own scale factor. Measured from SF Symbol semibold ink centroids: the
-        /// play triangle's mass is ~5.6% of its box width left of center, the retry arrow ~3.0% —
-        /// about half — pause is symmetric, and a fetch renders a spinner, not a glyph (reproduce:
-        /// `scripts/glyph-centroids.swift`). Keyed off
-        /// `systemImage` so a state that reuses a glyph inherits its centering; view bodies must
-        /// not hand-compare glyphs for an offset.
+        /// How far this state's glyph sits off true center in its layout box: the one nudge answer both
+        /// transport controls honor (ADR 0001), weighted per glyph and multiplied by each control's own scale
+        /// factor. Measured from SF Symbol semibold ink centroids (`scripts/glyph-centroids.swift`): the play
+        /// triangle's mass is ~5.6% of its box width left of center, the retry arrow ~3.0%; pause is symmetric
+        /// and a fetch renders a spinner. Keyed off `systemImage` so a state that reuses a glyph inherits its
+        /// centering; view bodies must not hand-compare glyphs for an offset.
         var opticalNudgeWeight: Double {
             switch systemImage {
             case "play.fill":       return 1
@@ -62,13 +60,11 @@ extension PlaybackController {
         var accessibilityValue: String { self == .waiting ? "loading" : "" }
     }
 
-    /// The one answer both transport controls render: pause while audible — sound out, or bytes on
-    /// the way — the retry arrow over a dead item, and a fetch never shows the play glyph a tap
-    /// would contradict (ADR 0001). Reads go in `togglePlayPause()`'s precedence (playing first) so
-    /// display can never disagree with dispatch; every engine error path clears `isPlaying` before
-    /// setting `.error`, so that order is an invariant, not a race. The silent tail names its
-    /// resting kind so downstream surfaces (the lock screen) map without touching engine
-    /// mirrors.
+    /// The one answer both transport controls render: pause while audible (sound out, or bytes on the
+    /// way), the retry arrow over a dead item, and never the play glyph a tap would contradict
+    /// (ADR 0001). Reads go in `togglePlayPause()`'s precedence (playing first) so display can never
+    /// disagree with dispatch: the engine never shows `.error` with `isPlaying` set, as each error path
+    /// clears it in the same main-actor turn and the session claim fails before the player runs.
     var transportDisplayState: TransportDisplayState {
         if isPlaying { return .playing }
         if engineStatus == .error { return .retry }
@@ -156,11 +152,10 @@ extension PlaybackController {
         currentPodcastEpisode?.id == Self.podcastSampleEpisodeId(for: itunesId)
     }
 
-    /// Whether this show's first-episode sample is what main playback has sound from — the
-    /// preview page's row question. A sample *is* main playback (it plays through the main
-    /// player, saving nothing), so it gets the honest audible answer: pause held through fetch
-    /// and buffer, never a mid-fetch blink to play (ADR 0001). The light is the dispatch answer
-    /// conjoined with engine truth, so display and tap agree by construction in every window.
+    /// Whether this show's first-episode sample is what main playback has sound from, the preview
+    /// page's row question. A sample plays through the main player (saving nothing), so it gets the
+    /// honest audible answer: pause held through fetch and buffer, never a mid-fetch blink to play
+    /// (ADR 0001). As for `isAudible(podcastId:)`, it is the dispatch answer conjoined with engine truth.
     func isAudibleSample(of itunesId: String) -> Bool {
         isAudibleNow && ownsSampleSession(of: itunesId)
     }

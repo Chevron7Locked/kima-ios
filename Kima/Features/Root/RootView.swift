@@ -123,11 +123,9 @@ struct RootView: View {
         if let request = pairingRouter.take() { pairing = PresentedPairing(request: request) }
     }
 
-    /// Builds the shell's `AppEnvironment` from the address this process talks to
-    /// (`ServerURLStore.current`, so the DEBUG test override is honoured). Returns nil only if the
-    /// address is missing, which cannot happen while the session is `.authenticated`
-    /// (SessionStore.didAuthenticate() guards on the URL). If it somehow does, the base-color
-    /// placeholder stays visible until the user signs out.
+    /// Builds the shell's `AppEnvironment` from `ServerURLStore.current` (which honours the DEBUG test override).
+    /// Returns nil only when the address is missing, which `SessionStore.didAuthenticate()` rules out for an
+    /// `.authenticated` session; the base-color placeholder then stays until sign-out.
     private func makeAppEnvironment() -> AppEnvironment? {
         guard let urlString = ServerURLStore.current,
               let url = URL(string: urlString) else { return nil }

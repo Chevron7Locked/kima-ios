@@ -28,20 +28,16 @@ enum PlaylistAddSource: Equatable, Identifiable, Sendable {
 // MARK: - PlaylistPickerModel
 
 /// App-wide Add-to-Playlist flow, held on `AppEnvironment` as `env.playlistPicker` so any surface can call
-/// `present(.tracks([track]))` without passing closures down the view tree. `AppShellView` observes `source`
-/// and hosts the sheet; setting `source` to `nil` tears it down.
+/// `present(.tracks([track]))`. `AppShellView` hosts the sheet off `source`; nil tears it down. The model owns
+/// everything behind the sheet: the playlist list, resolving `source` to track ids, the batched
+/// `POST /playlists/:id/items/batch`, create-then-add, the summary toast and the double-tap guard.
 ///
-/// The model owns the whole flow behind the sheet: loading the playlist list, resolving `source` to track
-/// ids (`KimaAPIClient.resolveTracks(for:)`, shared with every add-to-queue surface), sending the ids to
-/// `POST /playlists/:id/items/batch` in order, create-then-add, the summary toast and the double-tap guard.
-/// `PlaylistPickerSheet` renders this state and forwards taps. Presenting a different source starts a new
-/// flow: a load still running for the old one writes nothing into it, and an add still running for it
-/// finishes (its tracks and summary were fixed when it began) but does not close the new sheet. `isAdding`
-/// is not reset by a new flow, so only one add runs at a time.
+/// Presenting a different source starts a new flow: a load still running for the old one writes nothing, and an
+/// add still running finishes (its tracks and summary were fixed when it began) but does not close the new sheet.
+/// `isAdding` is not reset by a new flow, so only one add runs at a time.
 ///
-/// Observation: the flow state is stored properties of one `@Observable`, so a write re-fires every reader.
-/// The readers are `PlaylistPickerSheet` (all of it) and `AppShellView`'s sheet binding (`source` only);
-/// every other surface only calls `present`, so the re-fires are harmless.
+/// Observation: flow state is stored properties of one `@Observable`, so a write re-fires every reader:
+/// `PlaylistPickerSheet` and `AppShellView`'s sheet binding (`source` only). Other surfaces only call `present`.
 @MainActor
 @Observable
 final class PlaylistPickerModel {

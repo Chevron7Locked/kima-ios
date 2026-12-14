@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The top of a detail page whose art leads: the art edge to edge from the top of the screen, dissolving into the
-/// page's room (`kimaCoverRoom`), the page's name and lines over the fade, its actions below. Square on iPhone; 4:3
-/// on regular width, so on iPad the art doesn't fill the screen. It stretches on a pull-down.
+/// page's room (`kimaCoverRoom`), the page's name and lines over the fade, its actions below. Square on iPhone, 4:3
+/// on regular width so the art stays short of the screen's height. It stretches on a pull-down.
 /// `art` is the bare art (`fillsContainer` art fills the frame); the hero sizes, crops and fades it.
 /// `onArtTap` makes the art a button (open the cover full screen). Without `actions`, the page lays its own action
 /// row under the hero.

@@ -27,16 +27,12 @@ struct TracksResponse: Codable, Sendable {
     let limit: Int?
 }
 
-/// Envelope for GET /api/library/artists/:id/play-tracks — the ordered play queue for one artist.
+/// Envelope for GET /api/library/artists/:id/play-tracks: the ordered play queue for one artist, without the
+/// discography and audio features `getArtist` carries.
 ///
-/// The lean answer to a play tap: no audioFeatures, no MusicBrainz discography, no album fields the
-/// player never reads. `getArtist` answers the same tap with 1,012,720 bytes for an artist with 101
-/// albums; this returns the same queue in a few kilobytes.
-///
-/// The server owns the order — owned albums by effective year (`displayYear ?? year`, missing last)
-/// descending, title ascending as the tie-break, then disc number (untagged disc counts as disc one)
-/// and track number — so clients consume it as given. `artist` carries the name so a failed tap can
-/// be labelled without fetching the artist page first.
+/// The server owns the order (owned albums by `displayYear ?? year` descending, title ascending as the tie-break,
+/// then disc number, untagged counting as disc one, and track number): consume it as given. `artist` names the
+/// artist for the empty-queue toast.
 struct ArtistPlayTracksResponse: Codable, Sendable {
     struct ArtistRef: Codable, Sendable {
         let id: String

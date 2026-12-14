@@ -68,7 +68,7 @@ extension KimaAPIClient {
     // MARK: - Browse / Featured Playlists
 
     /// GET /api/browse/all → extracts `.playlists` (Deezer-sourced featured playlists).
-    /// Other keys (`radios`, `genres`) are decoded but discarded by BrowseAllAPIResponse.
+    /// The other keys (`radios`, `genres`) are not decoded.
     func getFeaturedPlaylists() async throws -> [HomePlaylistPreview] {
         let response: BrowseAllAPIResponse = try await get("/browse/all", authed: true)
         return response.playlists

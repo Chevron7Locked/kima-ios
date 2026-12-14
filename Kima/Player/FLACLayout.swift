@@ -1,12 +1,8 @@
 import Foundation
 
 /// What a FLAC file says about itself, read from its metadata blocks: enough to find the frame that
-/// holds a given moment and to write a header for a file that starts at that frame.
-///
-/// Why this exists: Apple's player seeks a FLAC by a byte estimate and reports the requested time
-/// while decoding from wherever the estimate landed, seconds away, so the lyrics and the scrubber
-/// read a clock that isn't what's heard. A FLAC whose frames start mid-track plays from its first
-/// frame exactly, so the engine never asks the player to seek a FLAC (see `FLACStream.start(at:from:)`).
+/// holds a given moment and to write a header for a file that starts at that frame. Why a FLAC is
+/// never seeked, but restarted at a frame: see `PlaybackEngine+Seek.swift` (`FLACStream.start(at:from:)`).
 struct FLACLayout: Equatable {
     struct SeekPoint: Equatable {
         let sample: Int

@@ -66,11 +66,10 @@ extension PlaybackEngine {
             if wasNotPlaying { onPlaying?() }
 
         case .waitingToPlayAtSpecifiedRate:
-            // Avoid overwriting .loading — let item-status KVO advance us to .buffering
-            // only once we have a confirmed item in flight. A paused or blocked engine buffers only
-            // when the user runs it (`runPlayer`), never on the player's word: right after an item
-            // swap it reports waiting at rate 0, and AVPlayer can re-report an earlier play's rate
-            // after a pause, so a KVO read then sees waiting at rate 1.
+            // Don't overwrite .idle or .loading: item-status KVO advances those to .buffering once an item is in
+            // flight. A paused or blocked engine buffers only when the user runs it (`runPlayer`), never on the
+            // player's word: right after an item swap it reports waiting at rate 0, and AVPlayer can re-report an
+            // earlier play's rate after a pause, so a KVO read then sees waiting at rate 1.
             if status != .idle && status != .loading && !status.isPausedOrBlocked {
                 status = .buffering
             }
@@ -259,9 +258,8 @@ extension PlaybackEngine {
 
     /// Runs the player for the user: their play, or a call that ends with a resume. A stopped engine
     /// waits for audio from here (`.buffering`, and the stall watchdog armed); its KVO won't say so.
-    /// Readers of the `.buffering` write: the controller's transport and audible state (the player
-    /// views, clip previews, CarPlay), the long-form speed and autoplay checks, and the watchdog.
-    /// Each reads it as a play in flight, which it is; `pause()` undoes it if no KVO comes first.
+    /// Every reader of `.buffering` takes it as a play in flight, which it is; `pause()` undoes it if no
+    /// KVO comes first.
     func runPlayer() {
         if status.isPausedOrBlocked { status = .buffering }
         player.play()

@@ -4,10 +4,7 @@ import os.log
 
 // MARK: - Loading and the computing poll
 //
-// Split out of VibeMapViewModel (346 lines, one class, six jobs). Methods only: every stored
-// property stays in the class, because Swift does not allow stored properties in extensions.
-// Same code, same names, same order of calls; the private helpers these used are now internal
-// so a second file can reach them.
+// Methods only: every stored property stays in VibeMapViewModel (extensions cannot hold stored properties).
 
 extension VibeMapViewModel {
 

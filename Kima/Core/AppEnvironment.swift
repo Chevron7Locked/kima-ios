@@ -17,12 +17,11 @@ extension Notification.Name {
     static let kimaPodcastUnsubscribed = Notification.Name("kima.podcastUnsubscribed")
 }
 
-/// Authenticated-scope dependency container, one per user session. RootView creates it on `.authenticated`
-/// and clears it on sign-out so a new server gets a fresh one. Constructing it is inert: no
-/// network activity, no global mutation — previews that build one stay offline. The signed-in session's
-/// network lifecycle lives in `bootstrap`: RootView calls `bootstrap.start()` once the bag exists and
-/// `bootstrap.stop()` on `.unauthenticated` BEFORE setting it to nil, so every loop stops on the main
-/// actor first (see SSEManager.swift for why deinit can't do it).
+/// Authenticated-scope dependency container, one per user session. RootView builds it on `.authenticated` (or joins
+/// the live one CarPlay published) and clears it on sign-out so a new server gets a fresh one. Construction is inert:
+/// no network activity, no global mutation, so previews stay offline. The network lifecycle lives in `bootstrap`:
+/// RootView calls `bootstrap.start()` once it exists and `bootstrap.stop()` BEFORE releasing it, so every loop stops
+/// on the main actor first (see SSEManager.swift for why deinit can't).
 @MainActor
 @Observable
 final class AppEnvironment {

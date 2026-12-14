@@ -97,13 +97,12 @@ enum KimaMetaLineBuilder {
     }
 
     /// The chain-argument spelling (`buildOptional(buildBlock(buildExpression(...)))`): the
-    /// concrete overload exact-matches the `Fact` the chain already produced, so `V` never
-    /// enters inference at the call site at all. The compiler demands BOTH signatures, so the
-    /// overloads' shared shape lives in `joined`; the three `*Body` calls are per-signature
-    /// plumbing (`V` must stay consumed inside a builder method).
-    /// NOT `buildOptional<Fact>(view)`: an explicit specialization does not bypass the
-    /// concrete overload's exact match — that delegation is infinite recursion, compiled
-    /// cleanly by build-for-testing and crashed at runtime by the two `if`-fact tests.
+    /// concrete overload exact-matches the `Fact` the chain already produced, so `V` never enters
+    /// inference at the call site. The compiler demands BOTH signatures, so their shared shape lives
+    /// in `joined`; the three `*Body` calls are per-signature plumbing (`V` must stay consumed inside
+    /// a builder method).
+    /// NOT `buildOptional<Fact>(view)`: an explicit specialization still exact-matches this overload,
+    /// so that delegation is infinite recursion (it compiles; it crashes at runtime).
     static func buildOptional(_ view: Fact?) -> Fact {
         joined(bare: AnyView(bareBody(view)),
                leading: AnyView(leadingBody(view)),

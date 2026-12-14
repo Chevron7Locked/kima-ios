@@ -148,9 +148,8 @@ final class VibeMapViewModel {
 
     // MARK: - Data loading
     //
-    // load / backgroundRevalidate / stopPolling / startPolling and the poll constants live in
-    // VibeMapViewModel+Polling.swift; the poll task and the computing flag stay here (Swift allows no
-    // stored properties in extensions).
+    // Loading and polling live in VibeMapViewModel+Polling.swift; the poll task and the computing flag stay here
+    // (extensions cannot hold stored properties).
 
     /// True while the server answers 202 `{computing:true}` (the map is being laid out).
     /// Drives the "mapping your library…" copy over the plain loading spinner.

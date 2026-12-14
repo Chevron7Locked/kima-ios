@@ -51,11 +51,9 @@ final class PodcastDetailViewModel {
         self.episodeSort = raw.flatMap(PodcastEpisodeSort.init(rawValue:)) ?? .newest
         let seeded: Podcast? = {
         #if DEBUG
-            // UI-test hook (DebugPodcastSeed, "-kima-fake-podcast"): the seeded detail page renders from
-            // local fixture JSON, no server call — the launch args point the client at a refused port, so
-            // a page that fetched would hang or error. The page starts loaded as .subscribed, so the view's
-            // loadIfNeeded (which loads only while loading or failed) skips the fetch and draws hero, action
-            // bar, continue stack and episode list straight from the seed.
+            // UI-test hook (DebugPodcastSeed, "-kima-fake-podcast"): the page renders from fixture JSON with no server
+            // call (the launch args point the client at a refused port). It starts loaded as .subscribed, so
+            // `loadIfNeeded` skips the fetch.
             if DebugPodcastSeed.isActive, id == DebugPodcastSeed.seedId,
                let seedData = DebugPodcastSeed.podcastJson.data(using: .utf8) {
                 return try? JSONDecoder().decode(Podcast.self, from: seedData)
@@ -234,11 +232,10 @@ final class PodcastDetailViewModel {
 
     // MARK: - Pull-to-refresh
 
-    /// GET /api/podcasts/:id/refresh (the server checks the feed for new episodes), then re-fetches detail and
-    /// re-seeds the paging accumulators. `seed` resets allEpisodes, episodeTotal, reachedEnd and the oldest-first
-    /// pages together, so accumulated pages are REPLACED — never appended to a stale list. A failed refresh keeps
-    /// the page as it is and toasts "couldn't refresh this podcast" (web's copy). Preview mode is a no-op. The lists
-    /// are replaced only by the refresh that lands: a load or refresh that superseded this one keeps its own.
+    /// GET /api/podcasts/:id/refresh (the server checks the feed for new episodes), then re-fetches detail and `seed`s
+    /// again: allEpisodes, episodeTotal, reachedEnd and the oldest-first pages are replaced together, never appended to
+    /// a stale list, and only by the refresh that lands. A failed refresh keeps the page and toasts "couldn't refresh
+    /// this podcast" (web's copy). A no-op in preview mode.
     func refresh(client: KimaAPIClient, toast: ToastCenter) async {
         guard subscribedPodcast != nil else { return }
         let podcastId = activeId

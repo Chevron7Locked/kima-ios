@@ -3,18 +3,11 @@ import os.log
 
 private let prewarmLog = Logger(subsystem: "com.chevron7locked.kima", category: "vibe-prewarm")
 
-/// The map's five render pipeline states, built off the main thread when the signed-in shell
-/// appears — and one device lookup shared by the layer, the renderer and this pre-warm.
+/// The map's five render pipeline states, built off the main thread when the signed-in shell appears, plus one
+/// device lookup shared by the layer, the renderer and this pre-warm.
 ///
-/// Building a pipeline state costs real processing time, and Apple's guidance is to pay it at
-/// launch, not in the frame path: *"Creating a pipeline state takes valuable processing time, so
-/// all of the above should be a [one-time cost] … allocate at launch"* (Delivering Optimized
-/// Metal Apps and Games, WWDC19 606; quoted in docs/reviews/metal-audit.md). Before this, the
-/// five states were created inside the renderer's init, i.e. on the main thread at the moment
-/// the map opens (observed once at 82 ms cold on an M3 Ultra, 1.3-1.5 ms warm — see the audit).
-///
-/// The renderer takes these when they are ready and builds its own when they are not, so
-/// opening the map before the pre-warm finishes is fine: nothing waits here.
+/// Building a pipeline state costs real time (tens of ms cold), so it is paid at launch, not when the map opens.
+/// The renderer takes these when ready and builds its own when not: nothing waits here.
 enum VibeMapPrewarm {
     /// Shared so the view, the renderer and the pre-warm describe the same hardware.
     static let device: MTLDevice? = MTLCreateSystemDefaultDevice()

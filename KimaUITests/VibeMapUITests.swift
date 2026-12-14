@@ -280,7 +280,7 @@ final class VibeMapUITests: XCTestCase {
     /// under the lifted panel and come back in place, the panel's field and action sit above the
     /// keyboard, and at least three results show.
     private func assertKeyboardLeavesTheTopBarInPlace(rail: String, field fieldId: String, action: String,
-                                                      shot name: String) throws {
+                                                      shot name: String) {
         waitForMap()
         let close = app.buttons["vibe-close"]
         let closeY = close.frame.minY, chipY = chips.firstMatch.frame.minY
@@ -288,10 +288,11 @@ final class VibeMapUITests: XCTestCase {
         let field = app.textFields[fieldId]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
-        // A simulator with the Mac's keyboard connected shows no on-screen keyboard (XCUITest still finds one,
-        // parked off screen), so nothing lifts and there is nothing to check: the chips rightly stay in view.
-        try XCTSkipUnless(keyboardComesOnScreen(),
-                          "no on-screen keyboard: the simulator has a hardware keyboard connected (I/O > Keyboard)")
+        // scripts/test.sh detaches the simulator's hardware keyboard for the run; one left attached (a run
+        // straight from Xcode) shows no on-screen keyboard, and a field that never takes focus shows none either.
+        guard keyboardComesOnScreen() else {
+            return XCTFail("the keyboard never rose: the field lost focus, or the simulator has a hardware keyboard connected (I/O > Keyboard)")
+        }
         field.typeText("synthetic 5")
         XCTAssertTrue(app.buttons.matching(identifier: "vibe-finder-result").firstMatch.waitForExistence(timeout: 5))
         let shot = XCTAttachment(screenshot: app.screenshot())
@@ -320,14 +321,14 @@ final class VibeMapUITests: XCTestCase {
     }
 
     @MainActor
-    func testBlendKeyboardLeavesTheTopBarInPlace() throws {
-        try assertKeyboardLeavesTheTopBarInPlace(rail: "vibe-rail-blend", field: "vibe-blend-search", action: "vibe-blend-go",
+    func testBlendKeyboardLeavesTheTopBarInPlace() {
+        assertKeyboardLeavesTheTopBarInPlace(rail: "vibe-rail-blend", field: "vibe-blend-search", action: "vibe-blend-go",
                                              shot: "blend-keyboard")
     }
 
     @MainActor
-    func testSongPathKeyboardLeavesTheTopBarInPlace() throws {
-        try assertKeyboardLeavesTheTopBarInPlace(rail: "vibe-rail-songpath", field: "vibe-path-start",
+    func testSongPathKeyboardLeavesTheTopBarInPlace() {
+        assertKeyboardLeavesTheTopBarInPlace(rail: "vibe-rail-songpath", field: "vibe-path-start",
                                              action: "vibe-path-generate", shot: "songpath-keyboard")
     }
 }

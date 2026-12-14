@@ -9,6 +9,9 @@
 # (-only-testing:KimaTests) records its tree for the pre-commit hook (scripts/kimatests-green.sh).
 # Destination: the UDID pinned by .git/hooks/pre-commit, booted here and left booted;
 # override with KIMA_TEST_UDID=<udid> (xcrun simctl list devices available).
+# A device with the Mac's keyboard connected (I/O > Keyboard) shows no on-screen keyboard, which
+# fails the UI tests that type: for the run only, that device's hardware keyboard is detached,
+# and put back after (also on Ctrl-C or kill). Only that device; see scripts/sim-keyboard.sh.
 set -uo pipefail
 cd "$(git rev-parse --show-toplevel)" || exit 2
 
@@ -56,15 +59,51 @@ xcodegen generate >/dev/null || { echo "xcodegen generate failed" >&2; exit 2; }
 xcrun simctl bootstatus "$UDID" -b >/dev/null 2>&1 || echo "warning: could not pre-boot $UDID; xcodebuild will boot it" >&2
 # Run start, for scripts/crash-report.py: only crash reports newer than this are this run's.
 since=$(mktemp "${TMPDIR:-/tmp}/kima-test-since.XXXXXX") || exit 2
-trap 'rm -f "$since"' EXIT
+# The hardware keyboard goes off only when it is on, and back on only if this run turned it off, so a
+# device that was already detached is never touched. A failed read leaves it alone with a warning.
+keyboard_was_on=0
+restore_keyboard() {
+    [ "$keyboard_was_on" = 1 ] || return 0
+    keyboard_was_on=0
+    scripts/sim-keyboard.sh "$UDID" on || echo "warning: could not reattach the hardware keyboard on $UDID (I/O > Keyboard)" >&2
+}
+# xcodebuild runs in the background and the shell waits on it, so a signal runs the handler now
+# (bash defers traps behind a foreground child) instead of after the whole run.
+xcodebuild_pid=""
+finish() {
+    if [ -n "$xcodebuild_pid" ]; then
+        kill -TERM "$xcodebuild_pid" 2>/dev/null
+        wait "$xcodebuild_pid" 2>/dev/null
+    fi
+    rm -f "$since"
+    restore_keyboard
+}
+trap finish EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+case $(scripts/sim-keyboard.sh "$UDID" get) in
+    1)  if scripts/sim-keyboard.sh "$UDID" off; then
+            keyboard_was_on=1
+            echo "hardware keyboard: detached for this run, reattached after"
+        else
+            keyboard_was_on=1  # the call may have half-applied: put it back either way
+            echo "warning: could not detach the hardware keyboard on $UDID: keyboard UI tests will fail while it is connected" >&2
+        fi ;;
+    0)  ;;
+    *)  echo "warning: could not read the hardware keyboard state of $UDID; leaving it alone" >&2 ;;
+esac
 
 # The transcript goes to $LOG, never stdout: a full run is ~100KB, and an agent that pipes
 # that away to save context loses the exit code with it. Green prints one count line;
 # red prints its own failure tail below. Read $LOG (also build/last-test.log) for the transcript.
 xcodebuild -project Kima.xcodeproj -scheme Kima \
     -destination "platform=iOS Simulator,id=$UDID" \
-    test "$@" >"$LOG" 2>&1
+    test "$@" >"$LOG" 2>&1 &
+xcodebuild_pid=$!
+wait "$xcodebuild_pid"
 status=$?
+xcodebuild_pid=""
+restore_keyboard
 
 # The run's last count line, whatever follows the count (failures, skips): the gate and the
 # green line read the same match. "Executed 0 tests" never matches, so it is never green.

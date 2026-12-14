@@ -5,22 +5,12 @@ import XCTest
 /// This records one real listen on the signed-in account's history. The play queue is saved first and put back after.
 final class PlayReportUITests: XCTestCase {
     private let app = XCUIApplication()
-    private var queueSaved = false
 
     override func setUpWithError() throws {
         continueAfterFailure = false
-        let line = serverState("snapshot", "queue")
-        guard line.hasPrefix("saved:") else { throw XCTSkip("play queue not saved first, so not changed: \(line)") }
-        queueSaved = true
+        try keepServerState("queue", named: "play queue")
         app.launchArguments = ["-kima-open", "stats"]
         app.launch()
-    }
-
-    override func tearDown() {
-        app.terminate()
-        guard queueSaved else { return }
-        let line = serverState("restore", "queue")
-        XCTAssertTrue(line.hasPrefix("restored:"), "play queue not put back: \(line)")
     }
 
     @MainActor

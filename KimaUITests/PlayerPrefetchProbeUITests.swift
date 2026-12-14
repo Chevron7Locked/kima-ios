@@ -5,25 +5,12 @@ import XCTest
 ///   xcrun simctl spawn booted log show --last 2m \
 ///     --predicate 'subsystem == "com.chevron7locked.kima"' --style compact | rg KIMA_AUDIO
 /// Playing saves each episode's place on the server, so setUp saves the first podcast's places through the app's
-/// DEBUG hook and tearDown puts them back, also after a failure. It plays unplayed episodes, whose added places are
+/// DEBUG hook and teardown puts them back, also after a failure. It plays unplayed episodes, whose added places are
 /// removed exactly; an episode that had a place gets it back with a new last-played time.
 final class PlayerPrefetchProbeUITests: XCTestCase {
-    private var saved = false
-
     override func setUpWithError() throws {
         continueAfterFailure = false
-        let line = serverState("snapshot", "podcast-progress")
-        guard line.hasPrefix("saved:") else {
-            throw XCTSkip("episode places not saved first, so nothing played: \(line)")
-        }
-        saved = true
-    }
-
-    override func tearDown() {
-        XCUIApplication().terminate()
-        guard saved else { return }
-        let line = serverState("restore", "podcast-progress")
-        XCTAssertTrue(line.hasPrefix("restored:"), "episode places not put back: \(line)")
+        try keepServerState("podcast-progress", named: "episode places")
     }
 
     @MainActor

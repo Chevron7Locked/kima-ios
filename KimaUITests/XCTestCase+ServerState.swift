@@ -16,6 +16,20 @@ extension XCTestCase {
         return line
     }
 
+    /// Snapshots `keys`; when the test ends, also after a failure, closes the app and puts them back. Skips the test
+    /// when the snapshot fails, so nothing changes that could not be put back. Returns the snapshot line.
+    @discardableResult
+    func keepServerState(_ keys: String, named what: String) throws -> String {
+        let line = serverState("snapshot", keys)
+        guard line.hasPrefix("saved:") else { throw XCTSkip("\(what) not saved first, so not changed: \(line)") }
+        addTeardownBlock {
+            XCUIApplication().terminate()
+            let restored = self.serverState("restore", keys)
+            XCTAssertTrue(restored.hasPrefix("restored:"), "\(what) not put back: \(restored)")
+        }
+        return line
+    }
+
     /// The number after `key ` in a snapshot line, e.g. 10000 from "saved: queue-limit 10000; …".
     func snapshotNumber(_ line: String, _ key: String) -> Int? {
         let part = line.components(separatedBy: "; ").first { $0.contains("\(key) ") }

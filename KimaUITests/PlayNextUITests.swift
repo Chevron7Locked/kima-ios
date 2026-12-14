@@ -6,19 +6,9 @@ import XCTest
 /// first and put back after.
 final class PlayNextUITests: XCTestCase {
 
-    private var queueSaved = false
-
     override func setUpWithError() throws {
         continueAfterFailure = false
-        let line = serverState("snapshot", "queue")
-        guard line.hasPrefix("saved:") else { throw XCTSkip("play queue not saved first, so not changed: \(line)") }
-        queueSaved = true
-    }
-
-    override func tearDown() {
-        guard queueSaved else { return }
-        let line = serverState("restore", "queue")
-        XCTAssertTrue(line.hasPrefix("restored:"), "play queue not put back: \(line)")
+        try keepServerState("queue", named: "play queue")
     }
 
     @MainActor

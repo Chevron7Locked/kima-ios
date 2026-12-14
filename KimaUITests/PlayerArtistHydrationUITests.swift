@@ -7,21 +7,11 @@ import XCTest
 /// Each test plays, so the account's saved queue is saved first and put back after.
 final class PlayerArtistHydrationUITests: XCTestCase {
     private var app: XCUIApplication!
-    private var queueSaved = false
 
     override func setUpWithError() throws {
         continueAfterFailure = true
-        let line = serverState("snapshot", "queue")
-        guard line.hasPrefix("saved:") else { throw XCTSkip("play queue not saved first, so not changed: \(line)") }
-        queueSaved = true
+        try keepServerState("queue", named: "play queue")
         app = XCUIApplication()
-    }
-
-    override func tearDown() {
-        guard queueSaved else { return }
-        app?.terminate()
-        let line = serverState("restore", "queue")
-        XCTAssertTrue(line.hasPrefix("restored:"), "play queue not put back: \(line)")
     }
 
     private func attach(_ name: String) {

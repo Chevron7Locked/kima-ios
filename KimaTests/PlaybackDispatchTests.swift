@@ -296,6 +296,7 @@ final class PlaybackDispatchTests: StubHostTestCase {
         XCTAssertTrue(opened)
         XCTAssertEqual(paths, ["/api/audiobooks/bk1"])
         XCTAssertTrue(c.isAudiobookLoaded("bk1"), "the fetched book is now the session")
+        XCTAssertNil(c.playerNotice, "a book that opened says nothing")
     }
 
     /// The fetch fails: nothing starts, the caller is told, and the session before is untouched.
@@ -309,5 +310,30 @@ final class PlaybackDispatchTests: StubHostTestCase {
         XCTAssertFalse(opened)
         XCTAssertFalse(c.isAudiobookLoaded("bk1"))
         XCTAssertEqual(paths, ["/api/audiobooks/bk1"])
+    }
+
+    /// The player owns the message, so every opener (the card, CarPlay) shows the same notice
+    /// without setting it itself.
+    func testOpeningABookThatCannotBeFetchedSetsThePlayerNotice() async throws {
+        let c = PlaybackController.scripted()
+        c.seedQueue([try Track.fixture("a")])
+        StubURLProtocol.handler = { _ in (500, Data()) }
+
+        _ = await c.openBook(id: "bk1", client: client)
+
+        XCTAssertEqual(c.playerNotice, PlaybackController.bookOpenFailedNotice)
+    }
+
+    /// The loaded book resumes with no fetch, so there is nothing to fail and nothing to say.
+    func testOpeningThePausedLoadedBookSetsNoNotice() async throws {
+        let c = PlaybackController.scripted()
+        c.playbackType = .audiobook(BookSession(bookId: "bk1", totalDuration: 100,
+            files: [AudiobookTrack(index: 1, startOffset: 0, duration: 100)]))
+        c.scriptedEngine.show(EngineScene(status: .paused))
+        StubURLProtocol.handler = { _ in (500, Data()) }
+
+        _ = await c.openBook(id: "bk1", client: client)
+
+        XCTAssertNil(c.playerNotice)
     }
 }

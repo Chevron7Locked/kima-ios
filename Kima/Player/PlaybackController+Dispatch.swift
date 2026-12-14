@@ -65,13 +65,15 @@ extension PlaybackController {
     /// A book's tap when the caller holds only its id (the continue-listening card, CarPlay's rows):
     /// the awaited form above with the fetch as its start action, so the loaded book is never
     /// fetched again. Not owned → fetches full detail first (`playAudiobook` needs the fetched
-    /// `progress` to resume at the saved place) then plays from `resumeAt` or that place. False
-    /// when the book could not be fetched; the caller says so.
+    /// `progress` to resume at the saved place) then plays from `resumeAt` or that place. When the
+    /// book cannot be fetched the player sets `bookOpenFailedNotice` itself, so every opener shows
+    /// the same message; the Bool is for a caller with its own surface (CarPlay's alert).
     func openBook(id: String, client: KimaAPIClient, resumeAt: Double? = nil) async -> Bool {
         var loadFailed = false
         await handleHeroTap(bookId: id) {
             guard let book = try? await client.getAudiobook(id: id) else {
                 loadFailed = true
+                playerNotice = Self.bookOpenFailedNotice
                 return
             }
             await playAudiobook(book, client: client, resumeAt: resumeAt)

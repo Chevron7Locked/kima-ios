@@ -52,12 +52,10 @@ extension AudiobooksLibraryView {
 
     /// The book's own session decides, not what is sounding: a loaded book, paused or playing, pauses or
     /// resumes in place (`openBook`, ADR 0001). Otherwise fetches the full book (tracks, chapters; a
-    /// continue-listening item is only a summary) and plays it; a failed fetch says so.
+    /// continue-listening item is only a summary) and plays it; a failed fetch sets the player's notice.
     private func resume(_ item: AudiobookContinueItem) {
         Task { @MainActor in
-            if await !env.player.openBook(id: item.id, client: env.client) {
-                env.player.playerNotice = PlaybackController.bookOpenFailedNotice
-            }
+            _ = await env.player.openBook(id: item.id, client: env.client)
         }
     }
 }

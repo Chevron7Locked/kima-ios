@@ -49,15 +49,13 @@ struct SearchIdlePrompt: View {
 
     private func entryRow(for filter: SearchFilter) -> some View {
         HStack(spacing: KimaSpacing.lg) {
-            ZStack {
-                Circle()
-                    .fill(KimaColor.surface)
-                    .frame(width: 52, height: 52)
-                    .overlay(Circle().strokeBorder(KimaColor.hairline, lineWidth: 1))
-                Image(systemName: filter.icon)
-                    .font(.system(size: 19, weight: .medium))
-                    .foregroundStyle(KimaColor.textSecondary)
-            }
+            SearchGlyphDisc(
+                systemName: filter.icon,
+                diameter: 52,
+                glyphSize: 19,
+                weight: .medium,
+                tint: KimaColor.textSecondary
+            )
 
             VStack(alignment: .leading, spacing: KimaSpacing.xs) {
                 Text(filter.label)
@@ -89,15 +87,7 @@ struct SearchNoResultsView: View {
 
     var body: some View {
         VStack(spacing: KimaSpacing.lg) {
-            ZStack {
-                Circle()
-                    .fill(KimaColor.surface)
-                    .frame(width: 72, height: 72)
-                    .overlay(Circle().strokeBorder(KimaColor.hairline, lineWidth: 1))
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 26, weight: .light))
-                    .foregroundStyle(KimaColor.textMuted)
-            }
+            SearchGlyphDisc(systemName: "magnifyingglass")
 
             VStack(spacing: KimaSpacing.sm) {
                 Text("no results for \u{201c}\(query)\u{201d}")

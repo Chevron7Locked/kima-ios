@@ -210,15 +210,7 @@ struct SoulseekResultsView: View {
 
     private var emptyState: some View {
         VStack(spacing: KimaSpacing.lg) {
-            ZStack {
-                Circle()
-                    .fill(KimaColor.surface)
-                    .frame(width: 72, height: 72)
-                    .overlay(Circle().strokeBorder(KimaColor.hairline, lineWidth: 1))
-                Image(systemName: "antenna.radiowaves.left.and.right")
-                    .font(.system(size: 26, weight: .light))
-                    .foregroundStyle(KimaColor.textMuted)
-            }
+            SearchGlyphDisc(systemName: "antenna.radiowaves.left.and.right")
 
             VStack(spacing: KimaSpacing.sm) {
                 Text(vm.isSoulseekSearching ? "searching…" : "no results. try a shorter search.")

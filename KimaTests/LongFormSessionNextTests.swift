@@ -1,7 +1,7 @@
 import XCTest
 @testable import Kima
 
-/// What plays after a podcast episode (ticket 50), through the long-form session's seam: a manual clock for the
+/// What plays after a podcast episode, through the long-form session's seam: a manual clock for the
 /// deadline and the late-answer window, a gate that holds the server's answer, and the intents the session gives.
 /// No test waits out a real delay: each waits for the session to be asleep, then moves time.
 /// The rig and the server stub are in LongFormNextTestCase.

@@ -1,7 +1,7 @@
 import XCTest
 @testable import Kima
 
-/// The scan job (ticket 47): the one place that decides how a library scan is followed and when it has
+/// The scan job: the one place that decides how a library scan is followed and when it has
 /// ended, for the first-run screen and More's sync row. Seam: the job over `StubURLProtocol`, with its
 /// waits recorded (`RecordedSleeps`) so the 2 s and 10 s intervals are read, not waited out.
 @MainActor

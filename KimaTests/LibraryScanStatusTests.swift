@@ -1,7 +1,7 @@
 import XCTest
 @testable import Kima
 
-/// Ticket 31: a 404 on `GET /library/scan/status/:jobId` means the scan ended (server 1.13.1 removes
+/// A 404 on `GET /library/scan/status/:jobId` means the scan ended (server 1.13.1 removes
 /// a finished job as it is read; web `useScanStatus` reads it completed). The rule lives in the one
 /// status read the scan job polls through; what the job does with each answer is `ScanJobTests`'.
 @MainActor

@@ -1,7 +1,7 @@
 import XCTest
 @testable import Kima
 
-/// Quick import (ticket 34): `status == "failed"` means the server refused the import before
+/// Quick import: `status == "failed"` means the server refused the import before
 /// queueing it, and `message` says why. Seam: `ImportViewModel.startQuickImport` over a stubbed
 /// client; the refusal is read off the reply, as web's `importRefusal` does.
 @MainActor

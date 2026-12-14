@@ -32,7 +32,7 @@ final class PlaylistPickerBatchTests: PlaylistPickerTestCase {
         XCTAssertEqual(batchedIds.map(\.count), [500, 500])
     }
 
-    // The behaviour as it stood in the sheet, pinned first (ticket 48): a chunk that throws stops the
+    // A chunk that throws stops the
     // loop, and the chunks before it were already sent (and stay added on the server). The user sees the same error as for
     // any failed add, the sheet stays open to retry, and the model is free for another tap.
     func testAChunkThatFailsPartwayStopsTheLoopKeepsTheSheetOpenAndSaysSo() async throws {

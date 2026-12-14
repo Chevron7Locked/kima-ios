@@ -35,8 +35,8 @@ extension AppShellView {
         // UI-test hook (DebugPodcastSeed): a seeded podcast page + session, with no server and no audio.
         // "-kima-fake-podcast paused|playing|waiting|stopped" starts the engine in that true state with a
         // matching podcast session, so the transport mirrors can be probed against the page's derived
-        // displays (the build-20 bug: hero/rows key on session identity, not engine state) and the lock
-        // screen's published state read back (ticket 03). syncHook nils like -kima-fake-queue.
+        // displays (the hero and rows key on session identity, not engine state) and the lock
+        // screen's published state read back. syncHook nils like -kima-fake-queue.
         if DebugPodcastSeed.isActive,
            let seedData = DebugPodcastSeed.queueJson.data(using: .utf8),
            let seedEpisodes = try? JSONDecoder().decode([Episode].self, from: seedData),
@@ -51,9 +51,9 @@ extension AppShellView {
             switch DebugPodcastSeed.mode {
             case "playing":
                 player.engine.debugShow(EngineScene(status: .playing, isPlaying: true))
-            case "waiting":   // the fetch window: bytes wanted, none out yet (ticket 03's mislabel window)
+            case "waiting":   // the fetch window: bytes wanted, none out yet
                 player.engine.debugShow(.waiting)
-            case "stopped":   // session held, engine resting: ticket 01's silent tail
+            case "stopped":   // session held, engine resting (the silent tail)
                 player.engine.debugShow(.stopped)
             default:          // "paused"
                 player.engine.debugShow(.paused)

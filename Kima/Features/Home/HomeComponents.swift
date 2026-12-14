@@ -11,7 +11,7 @@ struct HomeHeroView: View {
 
     /// The on-device "dispatch" line, loaded once when Home appears. When present it REPLACES
     /// the stats subline; when nil (iOS <26, Apple Intelligence off, or generation failed) the
-    /// stats subline shows exactly as before — never blank, never a spinner.
+    /// stats subline stays — never blank, never a spinner.
     @State private var dispatch: String?
     /// Slow breathe on the dispatch's accent "signal" dot — the on-air / live-signal cue.
     @State private var dispatchBreathe = false

@@ -1,7 +1,7 @@
 import XCTest
 @testable import Kima
 
-/// At an episode's end the controller carries out what the session decides (ticket 50): play the server's next
+/// At an episode's end the controller carries out what the session decides: play the server's next
 /// episode, fall back to the list, stop. The decision itself (the deadline, the epoch rule, the lookup's freshness) is
 /// LongFormSessionNextTests'; these prove the controller does what the intent says, and that a slow answer holds
 /// up nothing. Time is a manual clock and the slow answer a gate: nothing here waits out a real delay.

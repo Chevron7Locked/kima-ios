@@ -1,7 +1,7 @@
 import XCTest
 @testable import Kima
 
-/// The import preview's "to download" tile (ticket 41): the songs a source can fetch, not every song
+/// The import preview's "to download" tile: the songs a source can fetch, not every song
 /// the library lacks. Seam: `ImportPreview` decoded from the server's JSON.
 final class ImportPreviewSongsToDownloadTests: XCTestCase {
     private typealias Fixture = ImportPreviewFixtures

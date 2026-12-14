@@ -1,6 +1,6 @@
 import Foundation
 
-// MARK: - PlaybackController tap dispatch (ticket 06)
+// MARK: - PlaybackController tap dispatch
 //
 // The one place a content hero's tap is decided. A page hands over its membership rule (which
 // tracks are its own) and the tap; whether that means resume, pause or start fresh is decided
@@ -55,7 +55,7 @@ extension PlaybackController {
     /// can play (CarPlay's book rows re-fetch detail so `progress` is populated): the same one
     /// decision through the same core. When the controller chooses start, the awaited action
     /// runs after dispatch returns; an owned tap never reaches it — a surface that cannot wipe
-    /// your position by re-fetching what it already holds (ticket 07's double-tap guard).
+    /// your position by re-fetching what it already holds (the double-tap guard).
     func handleHeroTap(bookId: String, start: () async -> Void) async {
         var startsFresh = false
         dispatchHeroTap(owned: isAudiobookLoaded(bookId)) { startsFresh = true }
@@ -91,7 +91,7 @@ extension PlaybackController {
     }
 }
 
-// MARK: - Row tap (ticket 57)
+// MARK: - Row tap
 //
 // The one place a track row's tap is decided, beside the hero dispatch and in its style: a page
 // hands over its ownership rule and its actions, never a branch. Identity decides what a tap

@@ -1,7 +1,7 @@
 import XCTest
 @testable import Kima
 
-/// The base of the long-form session tests (ticket 50): the rig, the server's answers and the
+/// The base of the long-form session tests: the rig, the server's answers and the
 /// teardown that keeps a held answer or a save on its way out of the next test.
 /// The show "p" plays e2 from the newest-first list [e3, e2, e1], so the list's next row is the OLDER e1 and the
 /// server's answer, e3, tells the two apart.

@@ -27,7 +27,7 @@ final class ArtistDetailPlayAllTests: XCTestCase {
     }
 
     /// The host this class's own requests go to: another test's player still minting a stream
-    /// ticket on stub.test can't land in the counts (ticket 21).
+    /// ticket on stub.test can't land in the counts.
     private static let host = URL(string: "https://play-all.test")!
     private var requests: [URLRequest] { StubURLProtocol.requests.filter { $0.url?.host == Self.host.host } }
 

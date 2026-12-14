@@ -175,7 +175,7 @@ final class DiscoverViewModelTests: XCTestCase {
         vm.stopPolling()
     }
 
-    // MARK: - parity gaps (ticket 40): the watch limit, a 409, a failed read after generate
+    // MARK: - parity gaps: the watch limit, a 409, a failed read after generate
 
     func testAGenerationWithNoWeekIsStillWatchedPastTheTimeout() async {
         serve { #"{"active":false,"generating":true}"# }

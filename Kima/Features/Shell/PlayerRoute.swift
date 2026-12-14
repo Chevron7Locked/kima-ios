@@ -12,7 +12,7 @@ enum PlayerRoute: Equatable, Sendable {
 
 /// Exact-host parser shared by the URL handler and the debug arg. Returns nil for
 /// anything it does not own (share links keep flowing to validateShareDeepLink
-/// untouched; unknown hosts are dropped exactly as before).
+/// untouched; unknown hosts are dropped).
 func parsePlayerRoute(from url: URL) -> PlayerRoute? {
     guard url.scheme == "kima" else { return nil }
     // kima://queue and kima://sleep-timer both arrive as host (or path for the

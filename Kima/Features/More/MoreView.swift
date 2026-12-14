@@ -35,7 +35,7 @@ struct MoreView: View {
     @State private var searchAudiobook: MoreAudiobookNav?
 
     @State private var destination: MoreDestination?
-    /// Stats asked for from outside More (the full player, what's new) while a menu screen is open:
+    /// Stats asked for from outside More (the full player's stats button) while a menu screen is open:
     /// pushed from inside that screen, so it stacks on top and back returns to it.
     @State private var statsOnTop = false
     @State private var scanJob = ScanJob()

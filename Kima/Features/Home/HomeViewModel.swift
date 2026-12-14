@@ -120,8 +120,8 @@ final class HomeViewModel {
 
     // MARK: - Mixes actions
 
-    /// Silently re-fetches the mixes rail — after the mood mixer saves a mix, or after the
-    /// what's-new panel clears the saved mood mix. On error the existing rail stays.
+    /// Silently re-fetches the mixes rail — after the mood mixer saves a mix.
+    /// On error the existing rail stays.
     func reloadMixes(using client: KimaAPIClient) async {
         do { mixesPhase = .loaded(try await client.getMixes()) }
         catch { /* keep existing data on transient errors */ }

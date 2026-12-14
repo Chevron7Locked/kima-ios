@@ -8,7 +8,7 @@ import Foundation
 // or behind the sound after every skip. A FLAC that starts at a frame boundary plays from that
 // frame exactly, so a FLAC is never seeked: the engine swaps in a stream that starts at the frame
 // holding the target (`FLACTailLoader`) and counts the track's time from that frame's sample.
-// Other formats seek the item as before.
+// Other formats seek the item directly.
 
 /// The current load's FLAC seek state. Reset by every load.
 struct FLACSeekState {

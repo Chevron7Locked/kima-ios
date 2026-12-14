@@ -181,7 +181,7 @@ final class PlaybackAudibleTests: XCTestCase {
         XCTAssertEqual(c.transportDisplayState, .blocked)
     }
 
-    /// The silent tail maps honestly for downstream (ticket 03): a held session reads .paused,
+    /// The silent tail maps honestly for downstream: a held session reads .paused,
     /// nothing loaded — or staged but not started — reads .stopped. Both show play; a tap starts sound.
     func testTransportSilentTailMapsEngineRestingStates() throws {
         let c = controller()
@@ -221,7 +221,7 @@ final class PlaybackAudibleTests: XCTestCase {
         }
     }
 
-    /// The optical-centering decision both discs honor (ticket 19), measured from SF Symbol
+    /// The optical-centering decision both discs honor, measured from SF Symbol
     /// semibold ink centroids vs layout-box center: play.fill's mass sits ~5.6% of its box left
     /// of center, arrow.clockwise ~3.0% — about half — and pause is balanced. One rule, weighted
     /// per glyph; each control multiplies by its own scale factor instead of hand-comparing
@@ -242,7 +242,7 @@ final class PlaybackAudibleTests: XCTestCase {
         }
     }
 
-    // MARK: - Podcast: audible episode + session ownership (build-20's shape)
+    // MARK: - Podcast: audible episode + session ownership
 
     /// The detail page's two reads: rows light the audibly playing episode only, and the hero
     /// dispatches on owns-session — display and dispatch never trade truths.
@@ -259,7 +259,7 @@ final class PlaybackAudibleTests: XCTestCase {
         XCTAssertEqual(c.audiblePodcastEpisodeId, "ep1")    // steady through buffering
     }
 
-    // MARK: - isAudibleSample(of:): the preview page's sample row (ticket 04)
+    // MARK: - isAudibleSample(of:): the preview page's sample row
 
     /// The sample row asks one question — is this show's sample what main playback is sounding
     /// from? Samples *are* main playback (they play through the main player, saving nothing), so

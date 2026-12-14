@@ -14,7 +14,7 @@ private let prewarmLog = Logger(subsystem: "com.chevron7locked.kima", category: 
 /// the map opens (observed once at 82 ms cold on an M3 Ultra, 1.3-1.5 ms warm — see the audit).
 ///
 /// The renderer takes these when they are ready and builds its own when they are not, so
-/// opening the map before the pre-warm finishes behaves exactly as before: nothing waits here.
+/// opening the map before the pre-warm finishes is fine: nothing waits here.
 enum VibeMapPrewarm {
     /// Shared so the view, the renderer and the pre-warm describe the same hardware.
     static let device: MTLDevice? = MTLCreateSystemDefaultDevice()

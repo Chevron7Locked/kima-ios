@@ -9,7 +9,7 @@ final class CredentialServerTests: KeychainLoginTestCase {
     private let old = KimaServer(baseURL: URL(string: "https://kima-old.invalid")!)
     private let new = KimaServer(baseURL: URL(string: "https://kima-new.invalid:3443")!)
     // No setUp: the shared posture seeds a clean slate (no credentials, no stored address) and
-    // hard-asserts Keychain writability — ticket 10's ruling: a host that cannot write the
+    // hard-asserts Keychain writability: a host that cannot write the
     // Keychain goes red, never skips.
 
     func testCredentialIsReadOnlyForTheServerItWasSavedFor() {

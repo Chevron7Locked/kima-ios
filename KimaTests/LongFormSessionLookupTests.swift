@@ -1,7 +1,7 @@
 import XCTest
 @testable import Kima
 
-/// The answer to "what plays next" asked when an episode became ready (ticket 50), kept for ten minutes and used
+/// The answer to "what plays next" asked when an episode became ready, kept for ten minutes and used
 /// at the end. Same seam as LongFormSessionNextTests.
 @MainActor
 final class LongFormSessionLookupTests: LongFormNextTestCase {

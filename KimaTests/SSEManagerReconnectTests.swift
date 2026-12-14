@@ -10,7 +10,7 @@ import XCTest
 /// the test's job — production's owner (AppEnvironment) has neither duty here.
 nonisolated(unsafe) private var startedManagers: [SSEManager] = []
 
-/// One stub host per manager (ticket 21). The teardown comment documents a cancelled
+/// One stub host per manager. The teardown comment documents a cancelled
 /// manager's last in-flight request landing after the next test's reset — under whole-suite
 /// load that window widens from "documented" to "expected", and a stray counted as this
 /// test's own turns a working reconnect into a red assertion no deadline can save. Scoping
@@ -22,21 +22,20 @@ private func nextStubServer() -> KimaServer {
     return KimaServer(baseURL: URL(string: "https://stub-\(stubHostCount).test")!)
 }
 
-/// Wait budget for conditions produced by stub round-trips (ticket 21), replacing the
-/// default 2 s that ticket 20's pre-commit run watched lose once to whole-suite pressure.
+/// Wait budget for conditions produced by stub round-trips, replacing the
+/// default 2 s, which lost once to whole-suite pressure.
 /// Measured 2026-11-16: every wait in this class lands ~15 ms after start, idle and inside a
 /// quiet full-suite run alike — but each hop of the reconnect loop needs a main-actor turn,
 /// so CPU starvation stretches all hops together. Deterministic reproduction, kept here so
-/// these numbers stay re-derivable rather than folklore (ticket 19's centroid script is the
-/// precedent): start `Task { @MainActor in let end = Date().addingTimeInterval(3); while
+/// these numbers stay re-derivable rather than folklore: start `Task { @MainActor in let end = Date().addingTimeInterval(3); while
 /// Date() < end {} }` beside the manager — it reds the 2 s default with `[]` vs
 /// `["tk-1", "tk-2"]` and greens this budget under identical starvation; time arrivals by
 /// wrapping `StubURLProtocol.handler` to see where a real overrun goes. No finite budget
 /// survives an unbounded stall; the measurement buys ~650× margin and keeps a true failure
-/// bounded — ticket 15's retro forbids unbounded waits.
+/// bounded: no wait here is unbounded.
 private let stubRoundtripTimeout: TimeInterval = 10
 
-/// The reconnect loop (ticket 09) under unit test, driven through the session-factory seam:
+/// The reconnect loop under unit test, driven through the session-factory seam:
 /// `SSEManager(sessions: StubSessionFactory())` plus a stubbed client means the ticket mint and
 /// the stream GET both answer from canned responses — backoff growth, ticket-per-connection,
 /// terminal auth and the hung-socket timeouts stop being coverage-by-production-server.
@@ -110,7 +109,7 @@ final class SSEManagerReconnectTests: XCTestCase {
 
     /// A handler where the mint answers with a fresh ticket per call — except the first
     /// `mintFailures`, which fail transiently — and the stream answers `streamStatus` with
-    /// `streamBody`. The ticket sequence is keyed by host (ticket 21): tests assert ticket
+    /// `streamBody`. The ticket sequence is keyed by host: tests assert ticket
     /// VALUES (`tk-1`, `tk-2`), and a stray mint from an earlier cancelled manager can still
     /// reach this handler after it's installed — one shared counter would shift this
     /// manager's numbering without that mint ever entering the host-scoped counts.
@@ -180,8 +179,8 @@ final class SSEManagerReconnectTests: XCTestCase {
     /// 401 loop against a real server. Watched as the settled first two stream GETs.
     /// The wait rides `stubRoundtripTimeout`, not the folklore default: this condition needs
     /// four stub round-trips and every hop needs a main-actor turn, which is exactly what
-    /// whole-suite CPU starvation stretches — ticket 20's pre-commit run saw the 2 s default
-    /// lose here once (ticket 21).
+    /// whole-suite CPU starvation stretches — a pre-commit run saw the 2 s default
+    /// lose here once.
     func testDroppedStreamReconnectsWithAFreshTicket() async {
         stubStream()   // mint answers tk-n; the stream answers 200 and closes at once
         let (_, server) = startedManager(backoffDelay: { _ in })   // instant retry: reconnects arrive without waits
@@ -230,7 +229,7 @@ final class SSEManagerReconnectTests: XCTestCase {
 
     // MARK: - Hung-socket timeouts
 
-    /// Where the hung-socket story is tested (ticket 09): `requestTimeout` 600 s is the max gap
+    /// Where the hung-socket story is tested: `requestTimeout` 600 s is the max gap
     /// between bytes — longer than the server's SSE keepalive, so only genuine silence trips it,
     /// and that error is what sets the reconnect loop going; `resourceTimeout` 86 400 s forces a
     /// clean reconnect once a day however healthy the socket looks. Finite values are the point:

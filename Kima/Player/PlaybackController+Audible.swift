@@ -67,7 +67,7 @@ extension PlaybackController {
     /// would contradict (ADR 0001). Reads go in `togglePlayPause()`'s precedence (playing first) so
     /// display can never disagree with dispatch; every engine error path clears `isPlaying` before
     /// setting `.error`, so that order is an invariant, not a race. The silent tail names its
-    /// resting kind so downstream surfaces (lock screen, ticket 03) map without touching engine
+    /// resting kind so downstream surfaces (the lock screen) map without touching engine
     /// mirrors.
     var transportDisplayState: TransportDisplayState {
         if isPlaying { return .playing }

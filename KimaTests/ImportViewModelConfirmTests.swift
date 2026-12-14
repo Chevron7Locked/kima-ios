@@ -1,7 +1,7 @@
 import XCTest
 @testable import Kima
 
-/// The full import's confirm step (tickets 34, 35). Seam: `ImportViewModel.confirmImport` over a
+/// The full import's confirm step. Seam: `ImportViewModel.confirmImport` over a
 /// stubbed client, driven from a preview the view model polled itself; requests are read off the
 /// stub transport.
 @MainActor
@@ -48,7 +48,7 @@ final class ImportViewModelConfirmTests: XCTestCase {
         XCTAssertEqual(jobId, "j")
     }
 
-    // MARK: - Albums no source can fetch (ticket 35)
+    // MARK: - Albums no source can fetch
 
     private func sentIds() -> [String] {
         StubURLProtocol.posts(to: "/spotify/import").first?["albumMbidsToDownload"] as? [String] ?? []

@@ -1,7 +1,7 @@
 import XCTest
 @testable import Kima
 
-/// The words the two screens show for each state of the scan job (ticket 47): the first-run screen's
+/// The words the two screens show for each state of the scan job: the first-run screen's
 /// `SyncProgressViewModel` and More's sync row. What the job decides is `ScanJobTests`'.
 @MainActor
 final class ScanJobScreensTests: ScanJobTestCase {

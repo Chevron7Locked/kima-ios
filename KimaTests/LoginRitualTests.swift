@@ -1,7 +1,7 @@
 import XCTest
 @testable import Kima
 
-/// The establish-session ritual, tested once at its interface (ticket 11). The four steps run
+/// The establish-session ritual, tested once at its interface. The four steps run
 /// in one order — store the credential, best-effort store the refresh token, erase other
 /// servers' logins, persist the server address — and a failed credential store leaves nothing
 /// else written. Sinks are recorded here; production sinks (real Keychain + stored address)

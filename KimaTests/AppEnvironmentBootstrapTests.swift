@@ -8,7 +8,7 @@ import XCTest
 /// neither duty here.
 nonisolated(unsafe) private var startedEnvs: [AppEnvironment] = []
 
-/// The bootstrap split (ticket 12): constructing the environment bag must be inert, and one
+/// The bootstrap split: constructing the environment bag must be inert, and one
 /// start on the bootstrap module must open — and one stop close — the signed-in session's whole
 /// network lifecycle. Seam: `AppEnvironment(server:sessions:)` in, `bootstrap.start()/stop()`,
 /// everything observed as requests recorded by the stub adapter — a login against a fake host
@@ -88,7 +88,7 @@ final class AppEnvironmentBootstrapTests: KeychainLoginTestCase {
         _ = env   // silence unused — the env's liveness IS the subject
     }
 
-    /// One call opens what init used to open across five statements: the ticket keeper mints,
+    /// One call opens the lifecycle: the ticket keeper mints,
     /// sync hydrates, the event stream takes its own ticket and connects, and the notification
     /// list refreshes. Nothing else starts a signed-in session's lifecycle.
     func testStartOpensTheWholeLifecycle() async {

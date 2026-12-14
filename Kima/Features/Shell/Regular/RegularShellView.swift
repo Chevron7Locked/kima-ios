@@ -89,7 +89,7 @@ struct RegularShellView: View {
         .background(KimaColor.base)
         .onChange(of: env.router.selectedTab) { _, tab in syncSelection(fromTab: tab) }
         .onChange(of: selection) { _, item in syncTab(fromSelection: item) }
-        // Stats asked for from the full player or a what's-new window opens the stats section.
+        // Stats asked for from the full player opens the stats section.
         .task { consumeStatsRequest() }
         .onChange(of: env.router.statsRequest) { _, want in
             if want { consumeStatsRequest() }

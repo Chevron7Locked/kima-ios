@@ -2,11 +2,10 @@ import XCTest
 import MediaPlayer
 @testable import Kima
 
-/// The lock screen publishes what you hear (ticket 03, ADR 0001): the published playback state
+/// The lock screen publishes what you hear (ADR 0001): the published playback state
 /// derives from `transportDisplayState`, never a bare engine-identity read. One seam — drive the
-/// engine truth on the controller, run the publish, read back the real system value. The build-20
-/// bug's last surviving surface was here: during a fetch window the lock screen offered play
-/// while a tap paused.
+/// engine truth on the controller, run the publish, read back the real system value. During a fetch window the lock screen must not offer play
+/// while a tap pauses.
 @MainActor
 final class NowPlayingPublishTests: XCTestCase {
 
@@ -92,8 +91,8 @@ final class NowPlayingPublishTests: XCTestCase {
         XCTAssertEqual(MPNowPlayingInfoCenter.default().playbackState, .paused)
     }
 
-    /// A resting session publishes stopped — the silent tail named by ticket 01's derivation reads
-    /// as what it is, not as a paused transport. The old two-valued publish could not say this.
+    /// A resting session publishes stopped — the silent tail reads
+    /// as what it is, not as a paused transport.
     func testStoppedSessionPublishesStopped() async throws {
         let c = try seededMusic()
         c.scriptedEngine.show(EngineScene(status: .paused))

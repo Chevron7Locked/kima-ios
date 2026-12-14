@@ -132,7 +132,7 @@ final class NowPlayingController {
     }
 
     /// Hands `info` to the system with the current item's artwork, if it has loaded. The published
-    /// playback state maps from the one derived display value (ticket 03, ADR 0001) — the glyph
+    /// playback state maps from the one derived display value (ADR 0001) — the glyph
     /// vocabulary translation lives here, downstream, so the audible extension never imports
     /// MediaPlayer and no surface re-derives from engine identity.
     private func publish(_ info: [String: Any], displayState: PlaybackController.TransportDisplayState) {

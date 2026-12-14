@@ -1,7 +1,7 @@
 import XCTest
 @testable import Kima
 
-/// The lock screen's one change point (ticket 56): each kind of change of what is loaded, what is audible, the speed
+/// The lock screen's one change point: each kind of change of what is loaded, what is audible, the speed
 /// or the playhead publishes once, however many writes it took, and a write that moves none of them publishes nothing.
 /// Each step settles before it counts, so a count is the publishes of that step alone.
 @MainActor

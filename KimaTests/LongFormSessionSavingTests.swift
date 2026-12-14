@@ -3,9 +3,8 @@ import UIKit
 import os
 @testable import Kima
 
-/// When a long-form session saves progress (ticket 50), through the session's own seam: a manual clock for the timer,
-/// a private notification center for the resign, the stub client for the saves. The save points are the same as
-/// before the session owned them: every 15 s while playing, on pause, on resign, and at the end.
+/// When a long-form session saves progress, through the session's own seam: a manual clock for the timer,
+/// a private notification center for the resign, the stub client for the saves. The save points are: every 15 s while playing, on pause, on resign, and at the end.
 @MainActor
 final class LongFormSessionSavingTests: LongFormNextTestCase {
     override func setUp() {

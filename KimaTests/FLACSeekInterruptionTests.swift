@@ -27,7 +27,7 @@ final class FLACSeekInterruptionTests: FLACClockTestCase {
     /// AVPlayer can re-report the rate of a play from before the call, after the call's pause
     /// (its own notification, on the main queue), then settle back to 0. A time-control KVO read in
     /// that blip sees waiting at rate 1. The engine stays stopped through it, and the skip's ready
-    /// doesn't start it (ticket 27: under load this played mid-call).
+    /// doesn't start it (under load this played mid-call).
     func testAStaleRateDuringACallLeavesTheSkipStopped() async throws {
         await playing()
         beginInterruption()

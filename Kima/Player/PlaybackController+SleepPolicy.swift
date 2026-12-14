@@ -35,9 +35,9 @@ extension PlaybackController {
                 seek(to: 0)
             }
         case .audiobook:
-            handleAudiobookFileEnded(autoplay: false)    // last file → finishAudiobook, as today
+            handleAudiobookFileEnded(autoplay: false)    // last file → finishAudiobook
         case .podcastEpisode:
-            handlePodcastEpisodeEnded(autoplay: false)   // last episode → pauses, as today
+            handlePodcastEpisodeEnded(autoplay: false)   // last episode → pauses
         }
         return true
     }

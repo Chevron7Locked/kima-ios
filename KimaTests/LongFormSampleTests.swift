@@ -2,7 +2,7 @@ import XCTest
 @testable import Kima
 
 /// ADR 0002: a sample is main playback with three exceptions, one test each, driven through the session the entry
-/// point built; and a real episode started after a sample has none of them (ticket 49). The next-episode answer
+/// point built; and a real episode started after a sample has none of them. The next-episode answer
 /// itself is PodcastNextEpisodeTests'.
 @MainActor
 final class LongFormSampleTests: LongFormSessionTestCase {

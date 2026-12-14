@@ -2,7 +2,7 @@ import Foundation
 import XCTest
 @testable import Kima
 
-/// A long-form session on its own, as its seam shows it (ticket 50): a manual clock, a private notification center,
+/// A long-form session on its own, as its seam shows it: a manual clock, a private notification center,
 /// the stub client, and a stand-in for the player that the session reads (`reading`) and whose intents it carries
 /// out the way the controller does (an episode that plays becomes what is playing, on a new load). No controller, no
 /// engine, no real time: every wait is for something the session did.

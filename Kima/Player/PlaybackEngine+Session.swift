@@ -60,7 +60,7 @@ extension PlaybackEngine {
     }
 
     #if DEBUG
-    /// Test-isolation seam (ticket 06 addendum): retire the observers that face the host — the
+    /// Test-isolation seam: retire the observers that face the host — the
     /// interruption and route-change tokens and the time-control KVO — so a test driving audio
     /// in the shared simulator host can't have the engine's mirrors moved under its assertions.
     /// `PlaybackController.silent()` in the test support calls this; host-audio quiet is the

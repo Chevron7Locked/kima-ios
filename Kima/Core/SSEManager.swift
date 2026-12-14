@@ -34,7 +34,7 @@ final class SSEManager {
     @ObservationIgnored var libraryRefreshSpacing: Duration = .seconds(10)
 
     /// The reconnect loop's pause before the next attempt. Injectable so tests can watch the
-    /// backoff schedule without waiting out wall-clock seconds (ticket 09); the default is the
+    /// backoff schedule without waiting out wall-clock seconds; the default is the
     /// real cancellable sleep — a cancelled stream wakes here and the loop's checks end it.
     @ObservationIgnored var backoffDelay: @Sendable (Duration) async -> Void = {
         try? await Task.sleep(for: $0)

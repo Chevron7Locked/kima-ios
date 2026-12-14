@@ -1,7 +1,7 @@
 import XCTest
 @testable import Kima
 
-/// The one row-tap decision (ticket 57): each page hands its ownership rule and its actions to
+/// The one row-tap decision: each page hands its ownership rule and its actions to
 /// the controller, and what a tap does is decided beside the hero dispatch, never on the page.
 /// The rules differ per page because the data differs; each is pinned owned and unowned. The
 /// rule is pure (`RowTapRule.action`), so most of this needs no controller; the adapter tests

@@ -29,7 +29,7 @@ final class FLACSeekFallbackTests: FLACClockTestCase {
     /// Waits until the skip's restarted stream has asked the server for its bytes; call it after
     /// `playingWithTheRestartAt60`, which finds the byte. A refused restart is given up on about 5 to
     /// 50 ms after it starts, so `isRestartedStream` is true for less than a 10 ms poll can be trusted
-    /// to catch under load (ticket 61: the wait timed out 3 in 150 runs, each time the window was about
+    /// to catch under load (the wait timed out 3 in 150 runs, each time the window was about
     /// 5 ms). The request stays in the record, and it can only come after the restart.
     private func waitForTheRestart(file: StaticString = #filePath, line: UInt = #line) async {
         await waitUntil(5, message: "the skip never restarted the stream", file: file, line: line) {
@@ -39,7 +39,7 @@ final class FLACSeekFallbackTests: FLACClockTestCase {
 
     /// The whole track plays on from somewhere past the top after the skip to 60, not from the top. It
     /// takes the item's own seek, which in this FLAC (no seek table) lands seconds off the skip, either
-    /// way. Measured (ticket 28): 70.6 s most runs, 37.6 s about 1 in 60 under CPU load; both are real
+    /// way. Measured: 70.6 s most runs, 37.6 s about 1 in 60 under CPU load; both are real
     /// audio. The top reads under 1 s here, so 20 s splits the two cleanly.
     private func assertPlaysOnPastTheTop(file: StaticString = #filePath, line: UInt = #line) async throws {
         let heard = try await heard()
@@ -81,7 +81,7 @@ final class FLACSeekFallbackTests: FLACClockTestCase {
     /// watchdog puts the whole track back too, rather than the ladder's rebuild-and-restart loop.
     /// Only the restart's window is cut to 1 s: a window takes the limit when it arms, so the whole
     /// track's gets the app's 15 s. It turns ready ~33 ms after the fallback; under load that took
-    /// over 1 s, and a shared 1 s limit gave it up as stalled (ticket 42, reproduced by starving the
+    /// over 1 s, and a shared 1 s limit gave it up as stalled (reproduced by starving the
     /// main actor 1.5 s at the fallback). A fallback that never plays is the next test's.
     func testARestartedStreamThatStallsFallsBackToTheWholeTrack() async throws {
         try await playingWithTheRestartAt60(.hang)

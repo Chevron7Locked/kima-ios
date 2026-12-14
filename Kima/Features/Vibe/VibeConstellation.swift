@@ -72,7 +72,7 @@ struct VibeConstellation: View {
 
     private struct StarBase { let px, py, pz, seed, energy: Double }
 
-    /// Samples `tracks` down to `maxStars` (same stride as before) and precomputes each star's flat
+    /// Samples `tracks` down to `maxStars` and precomputes each star's flat
     /// position, positional depth seed, and energy — the per-track inputs to the per-frame rotation
     /// in `render`. These are pure functions of `tr.x`/`tr.y`, static for the lifetime of a given
     /// `tracks` snapshot, so they're computed once here instead of via `sin()` every frame.

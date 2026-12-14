@@ -1,7 +1,7 @@
 import XCTest
 @testable import Kima
 
-/// The session-factory seam (ticket 08): one module hands out every URLSession the app uses, and
+/// The session-factory seam: one module hands out every URLSession the app uses, and
 /// two real adapters make it honest — production attaches the certificate trust delegate, and so
 /// does the test stub, so unit tests exercise the trust layer they ship behind instead of routing
 /// around it. Seam: `SessionFactory.makeSession` on each adapter; consumers are covered by their
@@ -70,7 +70,7 @@ final class SessionFactoryTests: XCTestCase {
     }
 
     /// The hole the factory closes under test: a stubbed client's long-timeout calls ride the
-    /// stub too — that session used to be minted privately, outside every injection.
+    /// stub too, not a session minted privately outside every injection.
     func testStubbedClientRoutesLongTimeoutCallsThroughTheStub() async throws {
         StubURLProtocol.reset()
         addTeardownBlock { StubURLProtocol.reset() }

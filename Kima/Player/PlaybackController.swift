@@ -99,7 +99,7 @@ final class PlaybackController {
     /// authenticated session.
     var apiClient: KimaAPIClient?
 
-    /// The session's stream-ticket module (ticket 13): every load path asks it for a playable
+    /// The session's stream-ticket module: every load path asks it for a playable
     /// URL and never sees a ticket. Set by AppEnvironment alongside `apiClient`; nil until then
     /// (previews, silent test hosts), which answers like a refused mint.
     var streamSource: StreamSource?

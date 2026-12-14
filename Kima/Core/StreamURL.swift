@@ -1,7 +1,7 @@
 import Foundation
 
 /// Builds `?token=` stream URLs for AVPlayer, which cannot send an auth header. Pure path/query
-/// shapes; the token comes from `StreamSource`, which answers finished playable URLs (ticket 13).
+/// shapes; the token comes from `StreamSource`, which answers finished playable URLs.
 enum StreamURL {
 
     /// Track stream URL — hits the server, triggering a server-side Play row (scrobble).

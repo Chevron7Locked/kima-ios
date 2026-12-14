@@ -2,7 +2,7 @@ import XCTest
 @testable import Kima
 
 /// The DEBUG launch hooks `SessionStore.resume()` reads from its launch arguments, proven in
-/// process instead of through UI runs (ticket 30). Each test starts from a stored login (an
+/// process instead of through UI runs. Each test starts from a stored login (an
 /// address plus an access and a refresh token for it) and checks what the hook leaves of it:
 /// the first hook to match wins, and the `-kima-server` / `-kima-jwt` seeding writes before any
 /// later hook runs, so order is behaviour.
@@ -56,8 +56,8 @@ final class LaunchHookTests: KeychainLoginTestCase {
         assertTheStoredLoginIsUntouched()
     }
 
-    /// Ticket 29's ordering bug: signed out sat after the seeding, so passing it with a server and
-    /// a token still wrote a login. It runs first now, so nothing passed with it writes.
+    /// Signed out runs before the seeding, so passing it with a server and
+    /// a token writes nothing.
     func testFakeSignedOutWithSeedingArgumentsWritesNothing() async {
         let session = await launch(with: ["-kima-fake-signed-out"] + seedingArguments)
         XCTAssertEqual(session.phase, .unauthenticated)

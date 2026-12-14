@@ -1,7 +1,7 @@
 import XCTest
 @testable import Kima
 
-/// The yield rule (ticket 05): one shared rule stops any playing preview the moment main playback
+/// The yield rule: one shared rule stops any playing preview the moment main playback
 /// becomes audible — including the fetching half. Seam: `ClipPreviewPlayer`'s public interface
 /// (toggle / stop / previewingId) driven against a real controller's engine mirrors, per the
 /// PlaybackAudibleTests idiom (the preview plays a real silent clip; main is the

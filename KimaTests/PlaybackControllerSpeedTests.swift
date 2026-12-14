@@ -1,7 +1,7 @@
 import XCTest
 @testable import Kima
 
-/// The controller says what speed is wanted and the engine holds it (ticket 54): a load carries it, a change of
+/// The controller says what speed is wanted and the engine holds it: a load carries it, a change of
 /// the saved speed of the playing kind reaches the engine, and nothing else does. Seam: the controller's public
 /// speed interface and `engine.speed`; the engine's own rule (a speed never starts playback) is in
 /// PlaybackEngineSpeedTests.

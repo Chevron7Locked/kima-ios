@@ -1,7 +1,7 @@
 import XCTest
 @testable import Kima
 
-/// Base for the add-to-playlist flow tests (ticket 48): the flow lives on `PlaylistPickerModel`,
+/// Base for the add-to-playlist flow tests: the flow lives on `PlaylistPickerModel`,
 /// and every test runs it over `StubURLProtocol`, so nothing leaves the machine.
 @MainActor
 class PlaylistPickerTestCase: XCTestCase {

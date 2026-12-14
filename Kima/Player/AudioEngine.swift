@@ -1,7 +1,7 @@
 import AVFoundation
 import Foundation
 
-// MARK: - The controller's side of the seam (tickets 54, 55)
+// MARK: - The controller's side of the seam
 // The controller reads the engine through `snapshot`, `speed` and `currentTime`, commands it through the methods
 // below, and acts on its callbacks. `AudioEngine` is that surface and nothing more: `PlaybackEngine` is its audio
 // adapter (one `AVPlayer`), and the tests' `ScriptedEngine` plays a script through the same seam with no audio.

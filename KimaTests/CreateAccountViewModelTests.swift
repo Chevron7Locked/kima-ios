@@ -1,8 +1,7 @@
 import XCTest
 @testable import Kima
 
-/// The account-creation path end to end at its own seam. Named behavior change (ticket 11):
-/// a created account now stores the refresh token like every other sign-in path, so it gets
+/// The account-creation path end to end at its own seam: a created account stores the refresh token like every other sign-in path, so it gets
 /// silent re-login from its first launch. Servers that don't send one yet still establish.
 @MainActor
 final class CreateAccountViewModelTests: KeychainLoginTestCase {

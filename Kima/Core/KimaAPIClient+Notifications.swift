@@ -21,7 +21,7 @@ struct DownloadRetryReply: Decodable, Equatable, NothingFetchedReply {
     let alreadyInLibrary: Bool?
     let alreadyQueued: Bool?
 
-    /// A reply that omits `success` is a start, as before.
+    /// A reply that omits `success` is a start.
     var started: Bool { success ?? true }
 
     /// The reply inside a refused retry's body (`APIError.http`), or nil when the body is not one JSON object.

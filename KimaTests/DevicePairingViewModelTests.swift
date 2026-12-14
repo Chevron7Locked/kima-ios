@@ -7,7 +7,7 @@ final class DevicePairingViewModelTests: KeychainLoginTestCase {
     private var linked = 0
 
     override func setUpWithError() throws {
-        try super.setUpWithError()   // snapshot, clean slate, hard writability assert (ticket 10 ruling)
+        try super.setUpWithError()   // snapshot, clean slate, hard writability assert
         linked = 0
     }
 

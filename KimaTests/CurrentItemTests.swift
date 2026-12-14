@@ -1,7 +1,7 @@
 import XCTest
 @testable import Kima
 
-/// What is loaded (ticket 56): one answer per kind (track, audiobook, episode, sample), the two metadata sources
+/// What is loaded: one answer per kind (track, audiobook, episode, sample), the two metadata sources
 /// merged into it, and nothing when nothing is. The controller's answer is read through the same resolver.
 @MainActor
 final class CurrentItemTests: XCTestCase {

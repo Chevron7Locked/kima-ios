@@ -1,7 +1,7 @@
 import XCTest
 @testable import Kima
 
-/// The seam's second adapter (ticket 55): a controller plays out "ready, playing, stall, error" through
+/// The seam's second adapter: a controller plays out "ready, playing, stall, error" through
 /// `ScriptedEngine`, and the adapter answers the controller's commands the way `PlaybackEngine` does. No audio
 /// plays and no timer runs: the story is in the test.
 @MainActor

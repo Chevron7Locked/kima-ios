@@ -79,7 +79,7 @@ final class FLACSeekClockTests: FLACClockTestCase {
         XCTAssertEqual(ends, 1)
     }
 
-    /// Anything but FLAC seeks the item as before: no restarted stream.
+    /// Anything but FLAC seeks the item itself: no restarted stream.
     func testAStreamThatIsNotFLACSeeksTheItem() async throws {
         let wav = try wavServer()
         try wav.start()

@@ -4,7 +4,7 @@ import MediaPlayer
 
 // MARK: - DebugLockScreenProbe
 
-/// UI-test probe for the *published* lock-screen state (ticket 03, `-kima-fake-podcast` only):
+/// UI-test probe for the *published* lock-screen state (`-kima-fake-podcast` only):
 /// reads `MPNowPlayingInfoCenter` back and renders what the system actually holds — the oracle is
 /// the published value itself, never a re-derivation from engine state. The XCUITest runner lives
 /// in another process; this is its window onto the one it can't reach. TimelineView keeps the

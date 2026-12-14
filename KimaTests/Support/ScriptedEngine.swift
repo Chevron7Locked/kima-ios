@@ -3,7 +3,7 @@ import Foundation
 import Observation
 @testable import Kima
 
-/// The seam's second adapter (ticket 55): an `AudioEngine` that plays a script and makes no sound. A test shows a
+/// The seam's second adapter: an `AudioEngine` that plays a script and makes no sound. A test shows a
 /// scene (`show`), then plays events through it (`ready`, `startPlaying`, `stall`, `fail`, `finish`, `tick`) and the
 /// controller sees what it sees from the real engine: the same snapshot, the same callbacks, in the same order. It
 /// answers the controller's commands the way `PlaybackEngine` does (a load lands and claims the player, `play` is

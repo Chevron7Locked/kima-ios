@@ -113,7 +113,7 @@ private struct ArtistPopularTracksSection: View {
     }
 }
 
-/// Number · art · title over one quiet line · duration. The line carries what the old extra columns did:
+/// Number · art · title over one quiet line · duration. The line carries
 /// "preview" for a track not in the library (a tap plays its 30-second clip) and the play count.
 private struct PopularTrackRow: View {
     let track: Track

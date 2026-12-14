@@ -6,7 +6,7 @@ import Observation
 /// It pauses main playback while a clip plays and gives it back only when the clip
 /// ends on its own; a manual stop or a screen change does not resume. The one yield rule:
 /// main playback going audible — the fetching half included, ADR 0001's `isAudibleNow` —
-/// silences the clip here, so no page watches for it (ticket 05).
+/// silences the clip here, so no page watches for it.
 @MainActor
 @Observable
 final class ClipPreviewPlayer {
@@ -69,7 +69,7 @@ final class ClipPreviewPlayer {
         yieldWhenMainGoesAudible(mainPlayer)
     }
 
-    /// The one yield rule for every preview page (ticket 05): main playback becoming audible —
+    /// The one yield rule for every preview page: main playback becoming audible —
     /// `isAudibleNow`, fetching included — silences this clip before the first byte lands, and
     /// never resumes main: the new thing won. Re-arm loop per CarPlayNowPlaying's playback
     /// tracking; each arm takes a fresh token so a superseded or stopped clip's callback dies at

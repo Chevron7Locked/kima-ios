@@ -1,11 +1,10 @@
 import Foundation
 @testable import Kima
 
-// The audio-test isolation seam (ticket 06 addendum): tests that drive real audio in the shared
+// The audio-test isolation seam: tests that drive real audio in the shared
 // simulator host take their controller from here, so host-audio quiet is the default — the engine
 // retires its own host-facing observers (`detachHostObservers`) instead of each test reaching
-// into the plumbing by hand. Lifted from ClipPreviewYieldTests, where two flake rounds came from
-// exactly that.
+// into the plumbing by hand.
 
 extension PlaybackController {
     /// A controller on the real `PlaybackEngine` whose host-audio noise is silenced: for the tests that need real

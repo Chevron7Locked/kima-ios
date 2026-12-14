@@ -1,7 +1,7 @@
 import XCTest
 @testable import Kima
 
-/// How a long-form session starts (ticket 49): each entry point's own setup, and what every one of them clears of
+/// How a long-form session starts: each entry point's own setup, and what every one of them clears of
 /// whatever played before. The sample's exceptions are in LongFormSampleTests.
 @MainActor
 final class LongFormSessionTests: LongFormSessionTestCase {
@@ -190,7 +190,7 @@ final class LongFormSessionTests: LongFormSessionTestCase {
         }
     }
 
-    /// Ticket 49 left open: an entry point whose setup cannot be built (the book's tracks cannot be fetched) must
+    /// An entry point whose setup cannot be built (the book's tracks cannot be fetched) must
     /// not have stopped what was playing.
     func testABookThatCannotBeOpenedLeavesTheSessionBeforeUntouched() async throws {
         let c = try controller()
@@ -208,7 +208,7 @@ final class LongFormSessionTests: LongFormSessionTestCase {
         XCTAssertTrue(c.scriptedEngine.wantsPlayback, "the failed start stopped what was playing")
     }
 
-    /// Ticket 49 left open: a recovery rebuild of a sample loads its snippet again, not an episode's stream.
+    /// A recovery rebuild of a sample loads its snippet again, not an episode's stream.
     func testARebuildOfASampleStreamsTheSnippetAgain() async throws {
         let c = try controller()
         try await start(.sample, on: c)

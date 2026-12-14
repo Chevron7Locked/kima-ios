@@ -3,9 +3,9 @@ import XCTest
 /// SMOKE — the end-to-end proof of the transport display contract (ADR 0001); run it whenever
 /// transport display derivation changes. The glyph matrix itself is unit-tested at the controller
 /// seam (`PlaybackAudibleTests`); this suite proves the real views render it in agreement.
-/// Podcast transport sync (the build-20 bug report): with a podcast session paused, nothing on the detail page
+/// Podcast transport sync: with a podcast session paused, nothing on the detail page
 /// may claim it is playing; with it playing, everything must say so. The mini player's transport disc mirrors
-/// engine state; the hero and episode rows derive their display from the session — this bug lives in that
+/// engine state; the hero and episode rows derive their display from the session — the display logic lives in that
 /// derivation. `-kima-fake-podcast` seeds the page and a true engine state with no server (`DebugPodcastSeed`).
 final class PodcastTransportUITests: XCTestCase {
     private let app = XCUIApplication()
@@ -63,7 +63,7 @@ final class PodcastTransportUITests: XCTestCase {
     }
 
     /// The published lock-screen / Control Center state, read back from the system's now-playing
-    /// center by the DEBUG probe (ticket 03). This is what the lock screen offers to a tap.
+    /// center by the DEBUG probe. This is what the lock screen offers to a tap.
     private var lockScreen: XCUIElement { app.staticTexts["lock-screen-published"] }
 
     /// The publish lands on launch; wait for the reading rather than race it (marker precedent:
@@ -74,7 +74,7 @@ final class PodcastTransportUITests: XCTestCase {
         waitForExpectations(timeout: 10)
     }
 
-    // MARK: - Lock screen (ticket 03): the published state is the derived one, not engine identity
+    // MARK: - Lock screen: the published state is the derived one, not engine identity
 
     /// The bug's last surface: during a fetch window the lock screen offered play while a tap
     /// paused. It must offer pause — published playing — while the app itself holds waiting.

@@ -2,7 +2,7 @@ import AVFoundation
 import XCTest
 @testable import Kima
 
-/// The shared setup for the long-form session tests (ticket 49): a controller whose stream host takes a connection and
+/// The shared setup for the long-form session tests: a controller whose stream host takes a connection and
 /// never answers (`HangingHost`), so a load stays pending, `pendingSeek` stays visible and recovery never starts; the
 /// three entry points behind one `start`, and the fixtures they take. The host is local on purpose: a pending load to
 /// an unroutable address blocked the main thread in the asset's dealloc for minutes under stress, and a host that

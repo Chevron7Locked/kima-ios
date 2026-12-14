@@ -12,7 +12,7 @@ import XCTest
 /// another must therefore wire those requests through a single shared client — which is also how
 /// production wires every path (one `env.client`).
 ///
-/// When a test scopes this record by identity — its own stub host, ticket 21 — scope every
+/// When a test scopes this record by identity — its own stub host — scope every
 /// observable channel with it: a handler counter that mints response bodies shifts assertions
 /// on content even while the host-filtered counts stay clean.
 final class StubURLProtocol: URLProtocol {
@@ -35,7 +35,7 @@ final class StubURLProtocol: URLProtocol {
 
     /// Requests whose path ends with `suffix`, with their bodies decoded as JSON objects.
     /// With `host`, only requests to that host — how a test scopes the record to its own
-    /// client when earlier tests' cancelled strays might still land (ticket 21).
+    /// client when earlier tests' cancelled strays might still land.
     static func posts(to suffix: String, host: String? = nil) -> [[String: Any]] {
         zip(requests, bodies).compactMap { req, body in
             guard req.url?.path.hasSuffix(suffix) == true else { return nil }
@@ -90,7 +90,7 @@ final class StubURLProtocol: URLProtocol {
     }
 }
 
-/// The test-stub adapter (ticket 08): production's posture by construction — one shared
+/// The test-stub adapter: production's posture by construction — one shared
 /// `makeSession` includes the trust delegate — with stub transports answering instead of the
 /// network. It cannot drift from what it claims to mirror; that is the point of two adapters
 /// over duplicated bodies.
@@ -120,7 +120,7 @@ extension XCTestCase {
 
 extension KimaAPIClient {
     /// A client answering from `StubURLProtocol`. Pass `baseURL` to put the client and an
-    /// SSE manager on one host, so request-record filters can scope to that pair (ticket 21).
+    /// SSE manager on one host, so request-record filters can scope to that pair.
     static func stubbed(credential: KimaCredential = .jwt("test"),
                         baseURL: URL = URL(string: "https://stub.test")!) -> KimaAPIClient {
         KimaAPIClient(server: KimaServer(baseURL: baseURL),

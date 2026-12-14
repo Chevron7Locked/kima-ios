@@ -1,7 +1,7 @@
 import XCTest
 @testable import Kima
 
-/// The one tap-dispatch entry point (ticket 06): every content hero hands its membership rule
+/// The one tap-dispatch entry point: every content hero hands its membership rule
 /// and the tap to the controller; resume-vs-pause-vs-start-over is decided there, never on the
 /// page (ADR 0001 — identity dispatches, never appearance). One test per content kind × the
 /// three decisions: paused-and-owned → resume, audible → pause, not-owned → start fresh.
@@ -209,7 +209,7 @@ final class PlaybackDispatchTests: StubHostTestCase {
     /// The awaited form of the book question, for pages whose start action must fetch first.
     /// Paused and owned: the tap resumes in place and the awaited start — the re-fetch that
     /// could restart the book at 0 over the listener's real place — is never reached. That is
-    /// CarPlay's double-tap guard (ticket 07) living in the dispatch, not on the surface.
+    /// CarPlay's double-tap guard living in the dispatch, not on the surface.
     func testAwaitedBookHeroTapResumesPausedOwnedBook() async throws {
         let c = PlaybackController.scripted()
         c.playbackType = .audiobook(BookSession(bookId: "bk1", totalDuration: 100,

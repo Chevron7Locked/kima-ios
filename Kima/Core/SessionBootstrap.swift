@@ -1,13 +1,13 @@
 import Foundation
 
 // MARK: - Session bootstrap
-// The signed-in session's network lifecycle, split out of AppEnvironment (ticket 12): the bag
+// The signed-in session's network lifecycle, split out of AppEnvironment: the bag
 // views read is inert to construct; this module owns when its streams and loops begin and end.
 // RootView calls `start()` once the environment exists and `stop()` on `.unauthenticated` before
 // releasing it — one call each, ordering guaranteed in here, not by a comment in the root view.
 
 /// Starts and stops the network lifecycle of one authenticated session: the stream source (which
-/// owns its warm-ticket keeper and rotation observer, ticket 13), playback-state polling, the event
+/// owns its warm-ticket keeper and rotation observer), playback-state polling, the event
 /// stream, and cover-art auth wiring. Lives as long as the `AppEnvironment` it serves; constructed
 /// inert like it.
 @MainActor

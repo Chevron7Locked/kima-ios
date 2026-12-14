@@ -1,7 +1,7 @@
 import XCTest
 @testable import Kima
 
-/// The engine's events reach the controller (ticket 54): each callback the controller acts on, fired the way the
+/// The engine's events reach the controller: each callback the controller acts on, fired the way the
 /// engine fires it, makes the controller do its part; and the controller's forwards of the snapshot show what the
 /// engine says. What the controller does with each event is the other suites' (recovery, queue, prefetch).
 @MainActor

@@ -1,7 +1,7 @@
 import XCTest
 @testable import Kima
 
-/// What a manual Soulseek download says when the server answers 200 with nothing started (ticket 36).
+/// What a manual Soulseek download says when the server answers 200 with nothing started.
 @MainActor
 final class SoulseekDownloadReplyTests: XCTestCase {
     override func setUp() { StubURLProtocol.reset() }

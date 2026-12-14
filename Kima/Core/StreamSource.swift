@@ -1,11 +1,11 @@
 import Foundation
 
 // MARK: - Stream source
-// The one module that answers playable URLs (ticket 13): minting the short-lived stream ticket,
+// The one module that answers playable URLs: minting the short-lived stream ticket,
 // caching it until near its half-life, keeping soon-to-play tracks warm, and dropping cached
 // tickets when credentials rotate all live here, and the renewal timing exists in exactly this
 // file. Player paths and page preview rows ask for a playable URL — nobody outside this module
-// ever sees a ticket or assembles a stream URL (ticket 14).
+// ever sees a ticket or assembles a stream URL.
 
 /// The stream source's clock: wall time and real sleeps in production; tests inject virtual time
 /// so the renewal schedule is asserted, not waited out (same posture as `SSEManager.backoffDelay`).

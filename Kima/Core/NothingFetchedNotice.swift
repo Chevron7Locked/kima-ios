@@ -1,8 +1,8 @@
 import Foundation
 
 /// Why a Soulseek download or a history retry answered 200 and fetched nothing: the file is already in the library, or
-/// another person's download is already fetching it. Port of web `lib/soulseekNotices.ts` `noticeNothingFetched`
-/// (ticket 36); `alreadyInLibrary` wins when a reply carries both.
+/// another person's download is already fetching it. Port of web `lib/soulseekNotices.ts` `noticeNothingFetched`;
+/// `alreadyInLibrary` wins when a reply carries both.
 enum NothingFetchedNotice: Equatable {
     case alreadyInLibrary
     case alreadyQueued

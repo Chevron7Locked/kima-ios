@@ -1,7 +1,7 @@
 import XCTest
 @testable import Kima
 
-/// Ticket 33: a cancel answered 200 is not proof the row is gone. Lidarr may still hold the
+/// A cancel answered 200 is not proof the row is gone. Lidarr may still hold the
 /// album (`deleted:false`), so the list is re-read, as the web client does after its delete.
 @MainActor
 final class ActiveDownloadsCancelTests: XCTestCase {

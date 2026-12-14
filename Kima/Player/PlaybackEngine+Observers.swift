@@ -52,7 +52,7 @@ extension PlaybackEngine {
         switch tcs {
         case .playing:
             // A paused or blocked engine plays only when the user runs it (`runPlayer`): playing
-            // reported while it's stopped is AVPlayer re-reporting an earlier play (ticket 27). Taking
+            // reported while it's stopped is AVPlayer re-reporting an earlier play. Taking
             // it would fire `onPlaying` and move the status out of paused without the user's play.
             if status.isPausedOrBlocked { break }
             // The swap is over once the new item plays; before it's ready the player can report a
@@ -70,7 +70,7 @@ extension PlaybackEngine {
             // only once we have a confirmed item in flight. A paused or blocked engine buffers only
             // when the user runs it (`runPlayer`), never on the player's word: right after an item
             // swap it reports waiting at rate 0, and AVPlayer can re-report an earlier play's rate
-            // after a pause, so a KVO read then sees waiting at rate 1 (ticket 27).
+            // after a pause, so a KVO read then sees waiting at rate 1.
             if status != .idle && status != .loading && !status.isPausedOrBlocked {
                 status = .buffering
             }

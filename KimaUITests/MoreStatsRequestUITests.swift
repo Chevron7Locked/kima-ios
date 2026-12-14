@@ -1,6 +1,6 @@
 import XCTest
 
-/// A stats request from outside More (the full player's stats button, what's new) while a More screen
+/// A stats request from outside More (the full player's stats button) while a More screen
 /// is open: Stats goes on top of it, and back returns to that screen. No server.
 final class MoreStatsRequestUITests: XCTestCase {
     private let app = XCUIApplication()

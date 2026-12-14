@@ -1,7 +1,7 @@
 import XCTest
 @testable import Kima
 
-/// GET /whats-new/update-status's shape: the about section's server row.
+/// The server's update-status reply: its shape, and the about section's server row.
 final class ServerUpdateStatusTests: XCTestCase {
     func testUpdateStatus() throws {
         let status = try JSONDecoder().decode(ServerUpdateStatus.self, from: Data(

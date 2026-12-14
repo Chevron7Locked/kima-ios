@@ -17,7 +17,7 @@ import Observation
 ///   and a superseded load asks no further fallback. A fetch step must not write page state itself: the guard
 ///   runs after the step returns, so a step's own side effects run for a superseded load too. `show` supersedes a
 ///   load in flight (a local write is the newest truth, deliberately, even a retry's list); `edit` does not (it
-///   patches the content a read will replace anyway, as it always has).
+///   patches the content a read will replace anyway).
 ///
 /// Observation: `phase` is the one observed property, so every write (a load, a failure, an `edit`, a `show`) re-fires every
 /// reader of `phase` and of what a page derives from it (`value`). Those readers are the page's own view body and

@@ -101,7 +101,7 @@ struct RootView: View {
                 guard appEnv == nil else { return }
                 // A second iPad window joins the live session instead of starting a second player.
                 appEnv = CarPlayLink.shared.environment ?? makeAppEnvironment()
-                // Building the bag is inert (ticket 12); this one call opens the session's network
+                // Building the bag is inert; this one call opens the session's network
                 // lifecycle — stream, ticket keeper, sync poll, art auth, rotation observer.
                 appEnv?.bootstrap.start()
                 // Share the SAME env (one PlaybackController) with the CarPlay scene, if any.

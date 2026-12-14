@@ -2,7 +2,7 @@ import XCTest
 @testable import Kima
 
 /// What a history retry does with the server's answer: the row goes only when the retry started, and a refusal says
-/// why in the server's own sentence (ticket 32).
+/// why in the server's own sentence.
 @MainActor
 final class HistoryRetryTests: XCTestCase {
     override func setUp() { StubURLProtocol.reset() }
@@ -88,7 +88,7 @@ final class HistoryRetryTests: XCTestCase {
         XCTAssertEqual(toast.current?.message, "download restarted")
     }
 
-    // Ticket 36: a 200 that fetched nothing says why, and only "queued by another user" keeps the row.
+    // A 200 that fetched nothing says why, and only "queued by another user" keeps the row.
 
     func testARetryAlreadyQueuedByAnotherUserKeepsTheRowAndSaysSo() async throws {
         let (store, toast) = try await runRetry(200, #"{"success":true,"alreadyQueued":true}"#)

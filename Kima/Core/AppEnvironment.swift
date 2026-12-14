@@ -18,7 +18,7 @@ extension Notification.Name {
 }
 
 /// Authenticated-scope dependency container, one per user session. RootView creates it on `.authenticated`
-/// and clears it on sign-out so a new server gets a fresh one. Constructing it is inert (ticket 12): no
+/// and clears it on sign-out so a new server gets a fresh one. Constructing it is inert: no
 /// network activity, no global mutation — previews that build one stay offline. The signed-in session's
 /// network lifecycle lives in `bootstrap`: RootView calls `bootstrap.start()` once the bag exists and
 /// `bootstrap.stop()` on `.unauthenticated` BEFORE setting it to nil, so every loop stops on the main
@@ -39,7 +39,7 @@ final class AppEnvironment {
     /// so all tabs and detail views share the same player state.
     let player: PlaybackController
 
-    /// The session's stream-ticket module (ticket 13): mints, caches to half-life, keeps warm
+    /// The session's stream-ticket module: mints, caches to half-life, keeps warm
     /// ahead of taps, drops on rotation — the player paths ask it for playable URLs. Built inert;
     /// `bootstrap` opens and closes its lifecycle with the session.
     let stream: StreamSource
@@ -126,10 +126,10 @@ final class AppEnvironment {
 
     /// The session's network lifecycle: one `start()` opens the stream source, the event stream,
     /// sync polling, and cover-art auth wiring; one `stop()` ends them in their safe order.
-    /// Constructing this bag starts nothing (ticket 12).
+    /// Constructing this bag starts nothing.
     let bootstrap: SessionBootstrap
 
-    /// `sessions` is the factory seam (ticket 08): every client and stream this bag builds rides
+    /// `sessions` is the factory seam: every client and stream this bag builds rides
     /// it, so a unit test can stand a whole session on stub transports; previews build one and
     /// never start it, which is why they stay offline.
     init(server: KimaServer, sessions: any SessionFactory = .production) {

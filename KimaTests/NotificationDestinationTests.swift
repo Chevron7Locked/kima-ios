@@ -1,7 +1,7 @@
 import XCTest
 @testable import Kima
 
-/// A notification's tap, mapped onto app destinations the way the web tray's `getLink` does (ticket 38): `href`
+/// A notification's tap, mapped onto app destinations the way the web tray's `getLink` does: `href`
 /// first, then the playlist, album and artist ids. Paths the app has no screen for open nothing.
 @MainActor
 final class NotificationDestinationTests: XCTestCase {

@@ -7,7 +7,7 @@ import XCTest
 /// one test's sources are ever in here.
 nonisolated(unsafe) private var startedSources: [StreamSource] = []
 
-/// The stream source (ticket 13): the one module that answers playable URLs for playback — it
+/// The stream source: the one module that answers playable URLs for playback — it
 /// mints the short-lived stream ticket, caches it until near its half-life, keeps it warm ahead
 /// of taps, and drops it when credentials rotate. Seam: `StreamSource(server:client:)` over a
 /// stubbed client with time injected through the module's clock seam; everything observed as
@@ -70,7 +70,7 @@ final class StreamSourceTests: KeychainLoginTestCase {
         XCTAssertEqual(ticketMints, 1, "an ask that arrives while a mint is in flight joins it, like the refresh task before it")
     }
 
-    // MARK: - Preview clip answers (ticket 14)
+    // MARK: - Preview clip answers
 
     /// The page preview rows ask this source too (album, browse-playlist, artist): the server's
     /// preview proxy path carrying a ticket — no page mints or assembles any of it.

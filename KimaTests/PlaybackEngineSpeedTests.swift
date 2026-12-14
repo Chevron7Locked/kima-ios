@@ -2,7 +2,7 @@ import AVFoundation
 import XCTest
 @testable import Kima
 
-/// The engine owns playback speed (ticket 54, ADR 0003). The controller says what speed is wanted; the
+/// The engine owns playback speed (ADR 0003). The controller says what speed is wanted; the
 /// engine applies it only when it runs the player, so a speed set while paused or blocked can never
 /// start playback. Seam: a real `PlaybackEngine` on a real `AVPlayer`, loaded with the silent clip.
 @MainActor

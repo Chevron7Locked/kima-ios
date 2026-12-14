@@ -47,13 +47,8 @@ struct RegularNowPlayingBar: View {
         .frame(height: Self.height)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .modifier(MiniVibeRelay())
-        // Play Next via drag: same drop target as the iPhone mini-player — a track row
-        // dragged from a list and released here lands right after the current track.
-        .dropDestination(for: TrackTransferable.self) { payload, _ in
-            guard let transfer = payload.first else { return false }
-            announcePlayNext(player.playNext(transfer.track), in: toast)
-            return true
-        }
+        // A track dragged onto the bar plays next, as on the iPhone mini-player.
+        .kimaPlayNextDrop(player: player, toast: toast)
         // Solid surfaceRaised + a whisper of the vibe as a leading wash, same as the iPhone mini-player.
         // Opaque on purpose: a translucent bar lets feed content show through.
         .background {

@@ -51,17 +51,8 @@ struct MiniPlayerBar: View {
                     .kimaShapeShadow(cornerRadius: cardRadius, opacity: 0.50, radius: 14, y: 5)
                     .offset(x: swipeState.dragOffset)
                     .opacity(dragOpacity)
-                    // Play Next via drag: a track row dragged from a list and dropped onto the
-                    // Now Playing bar lands immediately after the current track. The payload is
-                    // the shared `TrackTransferable` (playlist rows + future draggable surfaces).
-                    // `isTargeted` drives a lift highlight so the drop zone reads while dragging.
-                    .dropDestination(for: TrackTransferable.self) { payload, _ in
-                        guard let transfer = payload.first else { return false }
-                        announcePlayNext(player.playNext(transfer.track), in: toast)
-                        return true
-                    } isTargeted: { targeted in
-                        dropTargeted = targeted
-                    }
+                    // A track dragged onto the bar plays next; the hover lights the drop zone.
+                    .kimaPlayNextDrop(player: player, toast: toast) { dropTargeted = $0 }
                     // simultaneousGesture (not .gesture): child tap/button gestures beat a parent
                     // .gesture(), so the swipe-to-minimize would never fire over the play/next/expand
                     // controls. Recognizing simultaneously lets taps hit the buttons while a real

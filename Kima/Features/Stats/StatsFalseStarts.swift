@@ -135,11 +135,7 @@ struct StatsFalseStarts: View {
                     Text(arming
                          ? "delete \(pickedStarts(a).formatted(.number)) \(pickedStarts(a) == 1 ? "play" : "plays")?"
                          : "remove skipped plays (\(picked.count.formatted(.number)) \(picked.count == 1 ? "track" : "tracks"))")
-                        .font(KimaType.headline)
-                        .foregroundStyle(KimaColor.textPrimary)
-                        .padding(.horizontal, KimaSpacing.lg).padding(.vertical, KimaSpacing.md)
-                        .background(arming ? KimaColor.dangerFill : KimaColor.surfaceRaised,
-                                    in: RoundedRectangle(cornerRadius: KimaRadius.card))
+                        .kimaGhostLabel(fill: arming ? KimaColor.dangerFill : KimaColor.surfaceRaised)
                 }
                 .buttonStyle(.plain)
                 .disabled(busy)
@@ -187,10 +183,9 @@ struct StatsFalseStarts: View {
         Button(action: action) {
             HStack(spacing: KimaSpacing.sm) {
                 if busy { ProgressView().controlSize(.small).tint(KimaColor.brand) }
-                Text(title).font(KimaType.headline).foregroundStyle(KimaColor.textPrimary)
+                Text(title)
             }
-            .padding(.horizontal, KimaSpacing.lg).padding(.vertical, KimaSpacing.md)
-            .background(KimaColor.surfaceRaised, in: RoundedRectangle(cornerRadius: KimaRadius.card))
+            .kimaGhostLabel()
         }
         .buttonStyle(.plain)
         .disabled(busy)

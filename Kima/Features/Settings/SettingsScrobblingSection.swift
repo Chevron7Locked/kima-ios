@@ -94,11 +94,7 @@ struct ScrobblingSection: View {
                         save()
                     } label: {
                         Text(saving ? "saving…" : (clearRequested ? "remove token" : "save"))
-                            .font(KimaType.headline)
-                            .foregroundStyle(KimaColor.textPrimary)
-                            .padding(.horizontal, KimaSpacing.lg)
-                            .padding(.vertical, KimaSpacing.md)
-                            .background(KimaColor.surfaceRaised, in: RoundedRectangle(cornerRadius: KimaRadius.card))
+                            .kimaGhostLabel()
                     }
                     .buttonStyle(.plain)
                     .disabled(!dirty || saving)

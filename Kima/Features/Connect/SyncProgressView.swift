@@ -25,15 +25,23 @@ final class SyncProgressViewModel {
     private var sessionExpired = false
     /// API-client seam: the signed-in client for `server`, nil when the session is gone. Tests hand in a stub.
     private let makeClient: (KimaServer) -> KimaAPIClient?
+    /// The pause between the scan finishing and moving on, so "done" is seen.
+    private let completionPause: Duration
+    private let onComplete: () -> Void
+    private var hasCompleted = false
 
     init(server: KimaServer,
          job: ScanJob? = nil,
          makeClient: @escaping (KimaServer) -> KimaAPIClient? = { server in
              KimaCredential.fromKeychain(for: server).map { KimaAPIClient(server: server, credential: $0) }
-         }) {
+         },
+         completionPause: Duration = .seconds(1),
+         onComplete: @escaping () -> Void = {}) {
         self.server = server
         self.job = job ?? ScanJob(startRetryInterval: Self.startRetryInterval)
         self.makeClient = makeClient
+        self.completionPause = completionPause
+        self.onComplete = onComplete
     }
 
     var phase: Phase {
@@ -60,6 +68,20 @@ final class SyncProgressViewModel {
     }
 
     func stop() { job.cancel() }
+
+    /// Hands control on, once: "skip" and the finished-scan pause both come here, and the second is ignored.
+    func complete() {
+        guard !hasCompleted else { return }
+        hasCompleted = true
+        onComplete()
+    }
+
+    /// Waits out the pause, then hands control on. A cancelled wait (the screen went away) hands nothing on.
+    func completeAfterPause() async {
+        try? await Task.sleep(for: completionPause)
+        guard !Task.isCancelled else { return }
+        complete()
+    }
 
     // MARK: - Display helpers
 
@@ -128,13 +150,11 @@ final class SyncProgressViewModel {
 /// and transitions into the app when the scan completes (or lets the user skip).
 struct SyncProgressView: View {
     let host: String
-    var onComplete: () -> Void
     @State private var vm: SyncProgressViewModel
 
     init(server: KimaServer, host: String, onComplete: @escaping () -> Void) {
         self.host = host
-        self.onComplete = onComplete
-        _vm = State(initialValue: SyncProgressViewModel(server: server))
+        _vm = State(initialValue: SyncProgressViewModel(server: server, onComplete: onComplete))
     }
 
     private let steps: [(id: String, label: String)] = [
@@ -166,12 +186,9 @@ struct SyncProgressView: View {
         .navigationBarBackButtonHidden(true)
         .onAppear { vm.start() }
         .onDisappear { vm.stop() }
-        .onChange(of: vm.phase) { _, phase in
-            guard phase == .completed else { return }
-            Task {
-                try? await Task.sleep(for: .seconds(1))
-                onComplete()
-            }
+        .task(id: vm.phase == .completed) {
+            guard vm.phase == .completed else { return }
+            await vm.completeAfterPause()
         }
     }
 
@@ -240,7 +257,7 @@ struct SyncProgressView: View {
                 .font(KimaType.caption).foregroundStyle(KimaColor.textMuted)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: KimaSpacing.sm)
-            Button("skip") { onComplete() }
+            Button("skip") { vm.complete() }
                 .font(KimaType.caption).foregroundStyle(KimaColor.textMuted)
                 .kimaHitTarget()
         }

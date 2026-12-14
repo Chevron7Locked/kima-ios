@@ -3,22 +3,10 @@ import Foundation
 import Observation
 @testable import Kima
 
-/// The seam's second adapter: an `AudioEngine` that plays a script and makes no sound. A test shows a
-/// scene (`show`), then plays events through it (`ready`, `startPlaying`, `stall`, `fail`, `finish`, `tick`) and the
-/// controller sees what it sees from the real engine: the same snapshot, the same callbacks, in the same order. It
-/// answers the controller's commands the way `PlaybackEngine` does (a load lands and claims the player, `play` is
-/// ignored by an idle or failed engine, `pause` ends the wish to play) and records them: what the controller asked
-/// for is `loads`, `seeks`, `playCalls`...
-///
-/// What it leaves to `PlaybackEngine`'s own tests: the player, the watchdog, FLAC seeks, interruptions and the item's
-/// KVO. A test of one of those drives a real `PlaybackEngine` with `detachHostObservers()`.
-///
-/// Where it is simpler than the real engine, on purpose: `ready()` lands the resume seek at once and goes straight
-/// to buffering or paused (the real engine keeps the seek pending until it lands, `finishResumeSeek`); `pause()`
-/// ends the wish to play but leaves `.playing` to the script (`show(.paused)`), as KVO does it there; a refused
-/// audio session, an interruption and the watchdog's arming are not modelled.
-///
-/// `@Observable` like the real engine: `LockScreenFeed` and the controller's derived state watch it.
+/// The seam's second adapter: an `AudioEngine` that plays a script and makes no sound. A test shows a scene (`show`),
+/// then plays events through it (`ready`, `startPlaying`, `stall`, `fail`, `finish`, `tick`); the controller sees the
+/// real engine's snapshot and callbacks, and its commands are recorded (`loads`, `seeks`, `playCalls`...). The player,
+/// watchdog, FLAC seeks, interruptions and KVO are not modelled: drive a real `PlaybackEngine` for those.
 @MainActor
 @Observable
 final class ScriptedEngine: AudioEngine {

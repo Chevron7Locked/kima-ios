@@ -2,11 +2,10 @@ import AVFoundation
 import XCTest
 @testable import Kima
 
-/// The shared setup for the long-form session tests: a controller whose stream host takes a connection and
-/// never answers (`HangingHost`), so a load stays pending, `pendingSeek` stays visible and recovery never starts; the
-/// three entry points behind one `start`, and the fixtures they take. The host is local on purpose: a pending load to
-/// an unroutable address blocked the main thread in the asset's dealloc for minutes under stress, and a host that
-/// fails at once sends the engine into its recovery ladder.
+/// The shared setup for the long-form session tests: a controller whose stream host takes a connection and never
+/// answers (`HangingHost`), so a load stays pending, `pendingSeek` stays visible and recovery never starts; plus the
+/// three entry points behind one `start` and their fixtures. The host is local on purpose: an unroutable address
+/// blocks the main thread in the asset's dealloc under stress, and a host that fails at once triggers recovery.
 @MainActor
 class LongFormSessionTestCase: XCTestCase {
     /// The three ways a long-form session starts.

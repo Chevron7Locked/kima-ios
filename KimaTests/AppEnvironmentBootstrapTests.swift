@@ -6,12 +6,10 @@ import XCTest
 /// SSEManagerReconnectTests. XCTest runs tests one at a time, so only one test's environments are ever in here.
 nonisolated(unsafe) private var startedEnvs: [AppEnvironment] = []
 
-/// The bootstrap split: constructing the environment bag must be inert, and one
-/// start on the bootstrap module must open — and one stop close — the signed-in session's whole
-/// network lifecycle. Seam: `AppEnvironment(server:sessions:)` in, `bootstrap.start()/stop()`,
-/// everything observed as requests recorded by the stub adapter — a login against a fake host
-/// where every endpoint answers from canned responses. On-device behavior these pin: previews
-/// that build an environment never go live; sign-out leaves no zombie stream behind.
+/// The bootstrap split: constructing the environment bag must be inert, and one `bootstrap.start()` must open (one
+/// `stop()` close) the signed-in session's whole network lifecycle. Seam: `AppEnvironment(server:sessions:)` in,
+/// everything observed as requests recorded by the stub adapter against a fake host. Pins that previews never go
+/// live and that sign-out leaves no zombie stream behind.
 @MainActor
 final class AppEnvironmentBootstrapTests: KeychainLoginTestCase {
     private let server = KimaServer(baseURL: URL(string: "https://bootstrap.test")!)

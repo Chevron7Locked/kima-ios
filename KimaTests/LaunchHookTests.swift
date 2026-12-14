@@ -1,11 +1,10 @@
 import XCTest
 @testable import Kima
 
-/// The DEBUG launch hooks `SessionStore.resume()` reads from its launch arguments, proven in
-/// process instead of through UI runs. Each test starts from a stored login (an
-/// address plus an access and a refresh token for it) and checks what the hook leaves of it:
-/// the first hook to match wins, and the `-kima-server` / `-kima-jwt` seeding writes before any
-/// later hook runs, so order is behaviour.
+/// The DEBUG launch hooks `SessionStore.resume()` reads from its launch arguments, proven in process. Each test starts
+/// from a stored login (an address plus an access and a refresh token) and checks what the hook leaves of it. The
+/// first hook to match wins, and the `-kima-server` / `-kima-jwt` seeding writes before any later hook runs, so order
+/// is behaviour.
 @MainActor
 final class LaunchHookTests: KeychainLoginTestCase {
     private let kept = KimaServer(baseURL: URL(string: "https://kept.test")!)

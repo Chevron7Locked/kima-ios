@@ -1,11 +1,9 @@
 import SwiftUI
 
 /// The top of a detail page whose art leads: the art edge to edge from the top of the screen, dissolving into the
-/// page's room (`kimaCoverRoom`), the page's name and lines over the fade, its actions below. Square on iPhone, 4:3
-/// on regular width so the art stays short of the screen's height. It stretches on a pull-down.
-/// `art` is the bare art (`fillsContainer` art fills the frame); the hero sizes, crops and fades it.
-/// `onArtTap` makes the art a button (open the cover full screen). Without `actions`, the page lays its own action
-/// row under the hero.
+/// page's room (`kimaCoverRoom`), with the name and lines over the fade and actions below. Square on iPhone, 4:3 on
+/// regular width; it stretches on a pull-down. `art` is the bare art, `onArtTap` makes it a button, and without
+/// `actions` the page lays its own action row under the hero.
 struct KimaBleedHero<Art: View, Info: View, Actions: View>: View {
     let topInset: CGFloat
     var onArtTap: (() -> Void)? = nil

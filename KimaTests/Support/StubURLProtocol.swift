@@ -2,19 +2,10 @@ import Foundation
 import XCTest
 @testable import Kima
 
-/// Canned HTTP responses for unit tests, installed by `StubSessionFactory`. Set `handler` per
-/// test; every request (and its body) is recorded before the handler runs.
-///
-/// Serialization is part of the contract: URLSession calls `startLoading` inline on one serial
-/// queue per session, so requests through ONE client run one at a time — a `Thread.sleep` in a
-/// handler blocks its sibling requests on that client. Separate `.stubbed()` clients are separate
-/// sessions answering concurrently. A test whose timing depends on one request waiting for
-/// another must therefore wire those requests through a single shared client — which is also how
-/// production wires every path (one `env.client`).
-///
-/// When a test scopes this record by identity — its own stub host — scope every
-/// observable channel with it: a handler counter that mints response bodies shifts assertions
-/// on content even while the host-filtered counts stay clean.
+/// Canned HTTP responses for unit tests, installed by `StubSessionFactory`. Set `handler` per test; every request
+/// (and its body) is recorded before the handler runs. URLSession calls `startLoading` inline on one serial queue per
+/// session, so requests through ONE client run one at a time (a `Thread.sleep` in a handler blocks its siblings);
+/// separate `.stubbed()` clients answer concurrently. A test scoping by its own stub host scopes every channel by it.
 final class StubURLProtocol: URLProtocol {
     nonisolated(unsafe) static var handler: ((URLRequest) -> (status: Int, body: Data))?
     /// The record is written by URLSession's threads and read and reset by the test's: every access takes the lock

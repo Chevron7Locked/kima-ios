@@ -1,11 +1,10 @@
 import XCTest
 @testable import Kima
 
-/// The launch resume decision — authenticated / needs sign-in / unreachable — classified through
-/// the session-factory seam: a stub adapter answers `/auth/me` (or refuses the connection), so
-/// each branch is proven by what it sends and keeps, not by DNS tricks or environment-dependent
-/// skips. On-device behavior these pin: a revoked server still signs the user out at launch; an
-/// offline launch offers retry rather than silent sign-out.
+/// The launch resume decision (authenticated / needs sign-in / unreachable), classified through the session-factory
+/// seam: a stub adapter answers `/auth/me` or refuses the connection, so each branch is proven by what it sends and
+/// keeps. Pins that a revoked server still signs the user out at launch and an offline launch offers retry rather
+/// than silent sign-out.
 @MainActor
 final class LaunchResumeTests: KeychainLoginTestCase {
     private let server = KimaServer(baseURL: URL(string: "https://resume.test")!)

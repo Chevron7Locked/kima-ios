@@ -1,13 +1,10 @@
 import Foundation
 
 extension PlaybackController {
-    /// Ask the stream source for a playable URL, then load the answer unless a newer load claimed the player
-    /// meanwhile. The load claims the player (`engine.claimLoad()`) when it is called, before the ask: load
-    /// intents are totally ordered, so a newer one (user next, a new queue, a recovery rebuild, a cross-file
-    /// seek) cancels this one instead of racing it. Landings and teardowns bump the epoch (monotonic, never
-    /// zeroed), so a stale claim can never collide. A refused mint ends in a terminal error with the queue
-    /// kept, and the login token is never a fallback. `seekTo` is read when the load is issued, after the
-    /// ask: a rebuild restarts at a skip made while its ticket was fetched.
+    /// Ask the stream source for a playable URL, then load the answer unless a newer load claimed the player.
+    /// The load claims the player (`engine.claimLoad()`) when called, before the ask, so load intents are totally
+    /// ordered: a newer one cancels this one instead of racing it. A refused mint ends in a terminal error with the
+    /// queue kept, never a login-token fallback. `seekTo` is read when the load is issued, after the ask.
     func loadStream(
         autoplay: Bool, seekTo: @escaping @MainActor () -> Double?,
         ask: @escaping @MainActor (StreamSource) async -> StreamSource.Answer

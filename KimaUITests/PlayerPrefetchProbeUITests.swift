@@ -1,12 +1,9 @@
 import XCTest
 
-/// Measurement harness for the "stops between songs" gap: plays podcasts via the DEBUG deep link, taps "Next", and
-/// a ready line with prefetch=1 proves the handoff. Read the numbers host-side after the run:
-///   xcrun simctl spawn booted log show --last 2m \
-///     --predicate 'subsystem == "com.chevron7locked.kima"' --style compact | rg KIMA_AUDIO
-/// Playing saves each episode's place on the server, so setUp saves the first podcast's places through the app's
-/// DEBUG hook and teardown puts them back, also after a failure. It plays unplayed episodes, whose added places are
-/// removed exactly; an episode that had a place gets it back with a new last-played time.
+/// Measurement harness for the "stops between songs" gap: plays podcasts via the DEBUG deep link and taps "Next"; a
+/// ready line with prefetch=1 proves the handoff. Read it host-side: `xcrun simctl spawn booted log show --last 2m
+/// --predicate 'subsystem == "com.chevron7locked.kima"' --style compact | rg KIMA_AUDIO`. Playing saves episode places
+/// on the server, so setUp saves the first podcast's places via the DEBUG hook and teardown restores them.
 final class PlayerPrefetchProbeUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false

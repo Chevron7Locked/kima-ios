@@ -1,12 +1,10 @@
 import XCTest
 @testable import Kima
 
-/// The shared posture for suites that write real logins: snapshot the simulator's login and
-/// stored address, start every test from nothing (no credentials, no stored address), hard-
-/// assert Keychain writability (no environment-dependent skips), and put
-/// everything back afterwards. `StubURLProtocol.reset()` runs on both ends so HTTP state can
-/// never leak across suites that share the process. Main-actor so subclasses' setUp overrides
-/// inherit that isolation (the sign-in view models under test are @MainActor).
+/// The shared posture for suites that write real logins: snapshot the simulator's login and stored address, start
+/// every test from nothing, hard-assert Keychain writability (no environment-dependent skips), and put everything
+/// back afterwards. `StubURLProtocol.reset()` runs on both ends so HTTP state never leaks across suites. Main-actor
+/// so subclasses' setUp overrides inherit that isolation.
 @MainActor
 class KeychainLoginTestCase: XCTestCase {
     private var savedLogin = KeychainLoginSnapshot()

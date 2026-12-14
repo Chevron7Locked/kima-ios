@@ -2,11 +2,10 @@ import AVFoundation
 import Foundation
 import Observation
 
-/// One shared 30-second clip player for album, artist and browse-playlist screens.
-/// It pauses main playback while a clip plays and gives it back only when the clip
-/// ends on its own; a manual stop or a screen change does not resume. The one yield rule:
-/// main playback going audible — the fetching half included, ADR 0001's `isAudibleNow` —
-/// silences the clip here, so no page watches for it.
+/// One shared 30-second clip player for album, artist and browse-playlist screens. It pauses main playback while a
+/// clip plays and gives it back only when the clip ends on its own; a manual stop or a screen change does not resume.
+/// Playback going audible (the fetching half included, ADR 0001's `isAudibleNow`) silences the clip here, so no page
+/// watches for it.
 @MainActor
 @Observable
 final class ClipPreviewPlayer {

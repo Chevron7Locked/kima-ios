@@ -1,12 +1,6 @@
 #!/bin/sh
-# Advisory glossary-prose check: the greppable spellings of GLOSSARY.md rulings, moved from review to commit.
-# Two checks:
-# 1. A comment that says "main player": GLOSSARY.md's term is main playback, and its _Avoid_ list bans "'the player'
-#    when meaning main specifically". Bare "the player" in comments mostly means the app or the player UI, so
-#    reviewers keep judging those; this only catches what can never be right.
-# 2. A let/var named isPlaying* assigned from an audible body inside Kima/Features/: GLOSSARY.md calls that state
-#    audible. Component parameters and `isPlaying:` labels carry a flag someone else computed; those stay
-#    reviewer judgement, so only derivations hit.
+# Advisory glossary-prose check of GLOSSARY.md rulings: flags a comment that names main playback with the banned
+# term, and an isPlaying* let/var assigned from an audible body in Kima/Features/ (GLOSSARY.md calls that audible).
 # Advisory: prints hits to stderr, always exits 0.
 # Usage: check-glossary-prose.sh [file...] — with no args, checks the staged .swift files.
 set -u

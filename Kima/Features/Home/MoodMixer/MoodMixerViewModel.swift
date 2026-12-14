@@ -15,12 +15,9 @@ extension MoodType {
 }
 
 /// What the mood mixer sheet loads and does: the preset counts through `PageLoad`, and a tap on a mood (fetch the
-/// mix, play it, save what played, reload Home's rail, say so). The sheet renders this and forwards taps.
-///
-/// The presets have no error screen: a failed load toasts once and the tiles stay, disabled.
-///
-/// Observation: `phase` (through `presets` and `isLoading`) and `generating` are the observed properties; both
-/// re-fire only `MoodMixerView`, which draws every tile from them.
+/// mix, play it, save what played, reload Home's rail, say so). The presets have no error screen: a failed load
+/// toasts once and the tiles stay, disabled. `phase` (through `presets` and `isLoading`) and `generating` are the
+/// observed properties; both re-fire only `MoodMixerView`.
 @MainActor
 @Observable
 final class MoodMixerViewModel {

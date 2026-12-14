@@ -1,11 +1,10 @@
 import XCTest
 @testable import Kima
 
-/// Preview resolution on the artist page: the row asks the session's `StreamSource`
-/// for a clip answer — minting and URL assembly are invisible here — and only when there is no
-/// answer does the payload's raw Deezer link serve, because it expires ~27 h after the server
-/// fetched the playlist. Seam: `ArtistDetailViewModel.previewURL(track:artistName:stream:)` over
-/// a stubbed client; everything observed as requests recorded by the stub transport.
+/// Preview resolution on the artist page: the row asks the session's `StreamSource` for a clip answer, and only when
+/// there is none does the payload's raw Deezer link serve, because it expires ~27 h after the server fetched the
+/// playlist. Seam: `ArtistDetailViewModel.previewURL(track:artistName:stream:)` over a stubbed client, observed as
+/// requests recorded by the stub transport.
 @MainActor
 final class ArtistPreviewFallbackTests: XCTestCase {
     let server = KimaServer(baseURL: URL(string: "https://stub.test")!)

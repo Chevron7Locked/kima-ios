@@ -7,11 +7,10 @@ import XCTest
 /// one test's sources are ever in here.
 nonisolated(unsafe) private var startedSources: [StreamSource] = []
 
-/// The stream source: the one module that answers playable URLs for playback — it
-/// mints the short-lived stream ticket, caches it until near its half-life, keeps it warm ahead
-/// of taps, and drops it when credentials rotate. Seam: `StreamSource(server:client:)` over a
-/// stubbed client with time injected through the module's clock seam; everything observed as
-/// requests recorded by the stub transport. The renewal schedule is asserted, never waited out.
+/// The stream source: the one module that answers playable URLs for playback. It mints the short-lived stream ticket,
+/// caches it until near its half-life, keeps it warm ahead of taps, and drops it when credentials rotate. Seam:
+/// `StreamSource(server:client:)` over a stubbed client with time injected through the clock seam, observed as requests
+/// recorded by the stub transport. The renewal schedule is asserted, never waited out.
 @MainActor
 final class StreamSourceTests: KeychainLoginTestCase {
     let server = KimaServer(baseURL: URL(string: "https://stub.test")!)

@@ -1,12 +1,9 @@
 import Foundation
 
-// The one place a content hero's tap is decided. A page hands over its membership rule (which
-// tracks are its own) and the tap; resume, pause or start fresh is decided here, by identity, never
-// appearance (ADR 0001). Pages keep no branch of their own.
-//
-// The membership questions dispatch consumes, one per kind: `ownsSession(forTrackIds:)`,
-// `ownsSession(where:)`, `ownsPodcastSession(_:)`, `isAudiobookLoaded(_:)`. A new membership
-// question joins this list, so the family keeps one version of each.
+// The one place a content hero's tap is decided. A page hands over its membership rule and the tap; resume, pause
+// or start fresh is decided here, by identity, never appearance (ADR 0001). The membership questions it consumes:
+// `ownsSession(forTrackIds:)`, `ownsSession(where:)`, `ownsPodcastSession(_:)`, `isAudiobookLoaded(_:)`. A new
+// membership question joins this list, so the family keeps one version of each.
 
 extension PlaybackController {
 
@@ -88,15 +85,9 @@ extension PlaybackController {
 }
 
 // MARK: - Row tap
-//
-// The one place a track row's tap is decided, beside the hero dispatch and in its style: a page
-// hands over its ownership rule and its actions, never a branch. Identity decides what a tap
-// does (`ownsSession`); what the row shows stays the audible question (`displayState(of:)`,
-// ADR 0001). Row wrapping (drag, context menu, identifiers) stays per page.
-//
-// The rules differ because the data each page holds differs, so they are kept, named here, not
-// merged: an album row knows its album's ownership and whether the track is missing; an artist
-// row has only the track's album reference; a browse row has only a preview link.
+// The one place a track row's tap is decided: identity (`ownsSession`) decides what a tap does; what the row shows
+// stays the audible question (`displayState(of:)`, ADR 0001). Rules differ per page because the data does: an album
+// row knows its album's ownership, an artist row only the album reference, a browse row only a preview link.
 
 /// What a tap on a track row does.
 enum RowTapAction: Equatable {

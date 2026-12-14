@@ -159,11 +159,10 @@ extension PlaybackEngine {
             let isLoadsFirstReady = !currentLoadReachedReady
             currentLoadReachedReady = true
             if isLoadsFirstReady { onReady?() }
-            // If there's a pending seek (resume position), apply it BEFORE play so the
-            // position indicator never flashes to 0. Play follows the user's intent as it is now,
-            // so a pause tapped during the load holds; an engine the OS stopped (an interruption,
+            // A pending seek (resume position) is applied BEFORE play so the position never flashes to 0. It stays
+            // set until the seek lands, so a failure in between still resumes there. Play follows the user's intent as
+            // it is now: a pause tapped during the load holds, and an engine the OS stopped (an interruption,
             // `.blocked`) while a skip swapped the item stays stopped.
-            // `pendingSeek` stays set until the seek lands, so a failure in between still resumes there.
             endSwapHoldIfPlaying()   // its playing can report before this ready does
             if let target = pendingSeek {
                 land(at: target)   // a FLAC restarts at the target's frame instead, which clears pendingSeek

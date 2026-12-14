@@ -2,11 +2,9 @@ import SwiftUI
 
 // MARK: - Job meta line
 
-/// One line of `meta`-font facts separated by the app's hairline-muted "•" — the shape every
-/// job row (active downloads, download history, imports) puts under its title. Facts are the
-/// builder's children in reading order; the line inserts the separators itself, so call sites
-/// never spell `Text("•")`. Everything inherits `KimaType.meta` and `textMuted`; a fact that
-/// says something louder (a status color) overrides at the call site.
+/// One line of `meta`-font facts separated by the app's hairline-muted "•", the shape every job row puts under its
+/// title. Facts are the builder's children in reading order; the line inserts the separators itself. Everything
+/// inherits `KimaType.meta` and `textMuted`; a fact that says something louder overrides at the call site.
 struct KimaMetaLine<Content: View>: View {
     @ViewBuilder private var content: Content
 
@@ -29,12 +27,9 @@ enum KimaMetaLineSeparator {
     }
 }
 
-/// Builds a `KimaMetaLine`: every child is one fact, and the builder threads the shared bullet
-/// between successive facts. An `if`-fact carries its bullet inside its own optionality — an
-/// absent fact takes its bullet with it, and a leading `if`-fact bullets trailing (the fact
-/// after it suppresses its own leading bullet for that case), so the line never shows an orphan
-/// separator. Supported grammar: plain facts plus at most the occasional `if`-fact, never two
-/// adjacent — all three job rows fit; adjacent optionals are a documented non-goal.
+/// Builds a `KimaMetaLine`: every child is one fact and the builder threads the shared bullet between them. An
+/// `if`-fact carries its bullet inside its own optionality, so the line never shows an orphan separator. Supported:
+/// plain facts plus at most the occasional `if`-fact; two adjacent optionals are a documented non-goal.
 @resultBuilder
 enum KimaMetaLineBuilder {
     /// Where a fact sits on the line.
@@ -46,12 +41,10 @@ enum KimaMetaLineBuilder {
         let afterJoined: Bool
     }
 
-    /// The builder's one currency: every builder method takes and returns `Fact`, so the
-    /// chain the compiler synthesizes at a call site never crosses an opaque type and never
-    /// has to infer a type parameter from a chain result (both defeat inference at
-    /// `if let`-condition sites — ActiveDownloadRow). Raw `View` arguments are adopted by the
-    /// generic methods, which use their `V` only in direct `@ViewBuilder` helper calls
-    /// (`AnyView` on a bare `V?` and nested plain functions fail the same way).
+    /// The builder's one currency: every builder method takes and returns `Fact`, so the synthesized chain never
+    /// crosses an opaque type or infers a type parameter from a chain result (both defeat inference at `if let`
+    /// sites). Raw `View` arguments are adopted by the generic methods, which use `V` only in direct `@ViewBuilder`
+    /// helper calls.
     struct Fact: View {
         /// The fact alone: for an `if`-fact, the fact's own optionality.
         let bare: AnyView
@@ -96,13 +89,10 @@ enum KimaMetaLineBuilder {
                trailing: AnyView(trailingBody(view)))
     }
 
-    /// The chain-argument spelling (`buildOptional(buildBlock(buildExpression(...)))`): the
-    /// concrete overload exact-matches the `Fact` the chain already produced, so `V` never enters
-    /// inference at the call site. The compiler demands BOTH signatures, so their shared shape lives
-    /// in `joined`; the three `*Body` calls are per-signature plumbing (`V` must stay consumed inside
-    /// a builder method).
-    /// NOT `buildOptional<Fact>(view)`: an explicit specialization still exact-matches this overload,
-    /// so that delegation is infinite recursion (it compiles; it crashes at runtime).
+    /// The chain-argument spelling: the concrete overload exact-matches the `Fact` the chain already produced, so `V`
+    /// never enters inference at the call site. The compiler demands both signatures, so their shared shape lives in
+    /// `joined`. NOT `buildOptional<Fact>(view)`: an explicit specialization still exact-matches this overload, so
+    /// that delegation is infinite recursion (it compiles; it crashes at runtime).
     static func buildOptional(_ view: Fact?) -> Fact {
         joined(bare: AnyView(bareBody(view)),
                leading: AnyView(leadingBody(view)),

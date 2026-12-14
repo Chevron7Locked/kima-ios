@@ -1,10 +1,9 @@
 import XCTest
 @testable import Kima
 
-/// The session-factory seam: one module hands out every URLSession the app uses, and
-/// two real adapters make it honest — production attaches the certificate trust delegate, and so
-/// does the test stub, so unit tests exercise the trust layer they ship behind instead of routing
-/// around it. Seam: `SessionFactory.makeSession` on each adapter; consumers are covered by their
+/// The session-factory seam: one module hands out every URLSession the app uses, and two real adapters make it
+/// honest. Production attaches the certificate trust delegate and so does the test stub, so unit tests exercise the
+/// trust layer they ship behind. Seam: `SessionFactory.makeSession` on each adapter; consumers are covered by their
 /// own suites riding the injected factory.
 final class SessionFactoryTests: XCTestCase {
 

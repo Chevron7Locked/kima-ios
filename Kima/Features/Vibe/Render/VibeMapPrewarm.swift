@@ -4,10 +4,8 @@ import os.log
 private let prewarmLog = Logger(subsystem: "com.chevron7locked.kima", category: "vibe-prewarm")
 
 /// The map's five render pipeline states, built off the main thread when the signed-in shell appears, plus one
-/// device lookup shared by the layer, the renderer and this pre-warm.
-///
-/// Building a pipeline state costs real time (tens of ms cold), so it is paid at launch, not when the map opens.
-/// The renderer takes these when ready and builds its own when not: nothing waits here.
+/// device lookup shared by the layer, the renderer and this pre-warm. Building a state is slow when cold, so it is
+/// paid at launch, not when the map opens. The renderer takes these when ready and builds its own when not.
 enum VibeMapPrewarm {
     /// Shared so the view, the renderer and the pre-warm describe the same hardware.
     static let device: MTLDevice? = MTLCreateSystemDefaultDevice()

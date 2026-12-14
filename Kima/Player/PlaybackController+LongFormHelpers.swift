@@ -47,11 +47,10 @@ extension PlaybackController {
 
     // MARK: - The audiobook's loaded file
 
-    /// Run `change` on the playing audiobook's session and return its value with the session after
-    /// it. Nil when no audiobook is playing. The loaded file is the session's one mutable state, so
-    /// `playbackType` is written back only when it moved: a seek within the file leaves the observed
-    /// value alone, while a file change re-notifies every reader (player views, now-playing bar, podcast
-    /// rows, CarPlay), each re-evaluating a cheap body once per file change, as on every episode change.
+    /// Run `change` on the playing audiobook's session and return its value with the session after it. Nil when no
+    /// audiobook is playing. `playbackType` is written back only when the loaded file moved: a seek within the file
+    /// leaves the observed value alone, while a file change re-notifies every reader (player views, now-playing bar,
+    /// podcast rows, CarPlay).
     func updateBook<Value>(_ change: (inout BookSession) -> Value) -> (value: Value, session: BookSession)? {
         guard case .audiobook(var session) = playbackType else { return nil }
         let before = session.loadedFileIndex
@@ -71,12 +70,10 @@ extension PlaybackController {
 
     // MARK: - Loaders
 
-    /// Load the playing audiobook at `bookTime()`. The file is chosen from `bookTime()` at the call.
-    /// When that is the file already loaded, `bookTime()` is read again when the load is issued, so a
-    /// skip within the file made during the ticket fetch is where it starts (a skip to another file
-    /// claims its own load).
-    /// When the file changes, the start is fixed at the call: `recoveryPoint` reads the engine's time
-    /// against the loaded file, and the engine's time still belongs to the old one.
+    /// Load the playing audiobook at `bookTime()`, which picks the file at the call. When that file is already loaded,
+    /// `bookTime()` is read again when the load is issued, so a skip within it during the ticket fetch is where it
+    /// starts. When the file changes, the start is fixed at the call: `recoveryPoint` reads the engine's time against
+    /// the loaded file, and that time still belongs to the old one.
     func loadBookPosition(bookTime: @escaping @MainActor () -> Double, autoplay: Bool) {
         // The session's loaded file moves here, before the async hop: the file in flight is the loaded one.
         guard let (target, session) = updateBook({ $0.markLoaded(at: bookTime()) }) else { return }

@@ -28,11 +28,9 @@ struct TracksResponse: Codable, Sendable {
 }
 
 /// Envelope for GET /api/library/artists/:id/play-tracks: the ordered play queue for one artist, without the
-/// discography and audio features `getArtist` carries.
-///
-/// The server owns the order (owned albums by `displayYear ?? year` descending, title ascending as the tie-break,
-/// then disc number, untagged counting as disc one, and track number): consume it as given. `artist` names the
-/// artist for the empty-queue toast.
+/// discography and audio features `getArtist` carries. The server owns the order (owned albums by
+/// `displayYear ?? year` descending, then disc, then track): consume it as given. `artist` names the artist for the
+/// empty-queue toast.
 struct ArtistPlayTracksResponse: Codable, Sendable {
     struct ArtistRef: Codable, Sendable {
         let id: String

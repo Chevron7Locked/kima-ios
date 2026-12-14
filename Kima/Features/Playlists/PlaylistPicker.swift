@@ -27,17 +27,10 @@ enum PlaylistAddSource: Equatable, Identifiable, Sendable {
 
 // MARK: - PlaylistPickerModel
 
-/// App-wide Add-to-Playlist flow, held on `AppEnvironment` as `env.playlistPicker` so any surface can call
-/// `present(.tracks([track]))`. `AppShellView` hosts the sheet off `source`; nil tears it down. The model owns
-/// everything behind the sheet: the playlist list, resolving `source` to track ids, the batched
-/// `POST /playlists/:id/items/batch`, create-then-add, the summary toast and the double-tap guard.
-///
-/// Presenting a different source starts a new flow: a load still running for the old one writes nothing, and an
-/// add still running finishes (its tracks and summary were fixed when it began) but does not close the new sheet.
-/// `isAdding` is not reset by a new flow, so only one add runs at a time.
-///
-/// Observation: flow state is stored properties of one `@Observable`, so a write re-fires every reader:
-/// `PlaylistPickerSheet` and `AppShellView`'s sheet binding (`source` only). Other surfaces only call `present`.
+/// App-wide Add-to-Playlist flow, held on `AppEnvironment` as `env.playlistPicker`: any surface calls
+/// `present(.tracks([track]))` and `AppShellView` hosts the sheet off `source` (nil tears it down). Presenting a
+/// different source starts a new flow: a load still running for the old one writes nothing, and an add still running
+/// finishes but does not close the new sheet. `isAdding` is not reset by a new flow, so only one add runs at a time.
 @MainActor
 @Observable
 final class PlaylistPickerModel {

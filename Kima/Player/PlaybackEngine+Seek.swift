@@ -1,12 +1,10 @@
 import AVFoundation
 import Foundation
 
-// Apple's player seeks a FLAC by estimating a byte position and decodes from wherever that lands
-// while reporting the time asked for: seconds off, so lyrics, scrubber and lock screen drift from the
-// sound after every skip. A FLAC that starts at a frame boundary plays from that frame exactly, so a
-// FLAC is never seeked: the engine swaps in a stream that starts at the frame holding the target
-// (`FLACTailLoader`) and counts the track's time from that frame's sample.
-// Other formats seek the item directly.
+// Apple's player seeks a FLAC by estimating a byte position and decodes from wherever that lands while reporting the
+// time asked for, so lyrics, scrubber and lock screen drift from the sound. A FLAC is therefore never seeked: the
+// engine swaps in a stream that starts at the frame holding the target (`FLACTailLoader`) and counts the track's
+// time from that frame's sample. Other formats seek the item directly.
 
 /// The current load's FLAC seek state. Reset by every load.
 struct FLACSeekState {

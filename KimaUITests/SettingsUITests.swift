@@ -1,10 +1,9 @@
 import XCTest
 
 /// ListenBrainz token flow + admin queue limit, driven end-to-end against the app's saved session on a server running
-/// the 1.11 prerelease. Every assertion is a live server round-trip seen through the UI: toasts fire only on
-/// POST /settings 200, and the queue field settling on the typed value is the GET-after-POST read-back.
-/// setUp saves both settings through the app's DEBUG hook and teardown puts them back and reads them again, also after
-/// a failure. The server never returns a saved token, so when one is set the token part is left out entirely.
+/// the 1.11 prerelease. Every assertion is a live server round-trip seen through the UI. setUp saves both settings
+/// through the app's DEBUG hook and teardown puts them back, also after a failure. The server never returns a saved
+/// token, so when one is set the token part is left out entirely.
 final class SettingsUITests: XCTestCase {
     private let app = XCUIApplication()
     /// The snapshot found a ListenBrainz token already saved.

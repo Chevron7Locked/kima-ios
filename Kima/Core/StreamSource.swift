@@ -128,11 +128,9 @@ final class StreamSource {
         cached.map { max(0, $0.renewsAt.timeIntervalSince(clock.now())) }
     }
 
-    /// The renewal schedule stated once in this file, so no caller can re-spell it: sleep to the
-    /// ticket's renewal point — never below 30 s (a pathological tiny TTL must not spin the
-    /// loop) — and a ticketless server every five minutes. A refused mint ends the loop: there is
-    /// no session left to warm, the play path still mints on demand, and rotation or the next
-    /// sign-in starts this again.
+    /// The renewal schedule: sleep to the ticket's renewal point (never below 30 s, so a tiny TTL cannot spin the
+    /// loop), or five minutes for a ticketless server. A refused mint ends the loop: the play path still mints on
+    /// demand, and rotation or the next sign-in starts it again.
     private func runKeeper(generation: Int) async {
         while !Task.isCancelled {
             guard await ticket() != nil else { break }

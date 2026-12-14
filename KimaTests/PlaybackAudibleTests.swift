@@ -221,11 +221,10 @@ final class PlaybackAudibleTests: XCTestCase {
         }
     }
 
-    /// The optical-centering decision both discs honor, measured from SF Symbol
-    /// semibold ink centroids vs layout-box center: play.fill's mass sits ~5.6% of its box left
-    /// of center, arrow.clockwise ~3.0% — about half — and pause is balanced. One rule, weighted
-    /// per glyph; each control multiplies by its own scale factor instead of hand-comparing
-    /// glyph state in a view body (ADR 0001).
+    /// The optical-centering decision both discs honor, measured from SF Symbol semibold ink centroids vs layout-box
+    /// center: play.fill sits ~5.6% of its box left of center, arrow.clockwise ~3.0%, pause is balanced. One rule,
+    /// weighted per glyph; each control multiplies by its own scale factor instead of comparing glyphs in a view body
+    /// (ADR 0001).
     func testTransportNudgeWeightCentersEachGlyph() throws {
         let c = controller()
         c.seedQueue([try Track.fixture("a")])

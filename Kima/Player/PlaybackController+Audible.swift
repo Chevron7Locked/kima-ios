@@ -2,9 +2,8 @@ import Foundation
 
 // MARK: - PlaybackController audible derivation (ADR 0001)
 //
-// The one place play/pause display is derived. Audible = the engine is playing or fetching sound;
-// session identity only scopes *which* item reads as current, never instead of it (ADR 0001).
-// Pages ask these — they must not recompute from `playbackType` or `currentTrack` by hand.
+// The one place play/pause display is derived. Audible = the engine is playing or fetching sound; session identity
+// only scopes which item reads as current. Pages ask these, never recompute from `playbackType` or `currentTrack`.
 
 extension PlaybackController {
 
@@ -42,12 +41,10 @@ extension PlaybackController {
             }
         }
 
-        /// How far this state's glyph sits off true center in its layout box: the one nudge answer both
-        /// transport controls honor (ADR 0001), weighted per glyph and multiplied by each control's own scale
-        /// factor. Measured from SF Symbol semibold ink centroids (`scripts/glyph-centroids.swift`): the play
-        /// triangle's mass is ~5.6% of its box width left of center, the retry arrow ~3.0%; pause is symmetric
-        /// and a fetch renders a spinner. Keyed off `systemImage` so a state that reuses a glyph inherits its
-        /// centering; view bodies must not hand-compare glyphs for an offset.
+        /// How far this state's glyph sits off true center in its layout box: the one nudge answer both transport
+        /// controls honor (ADR 0001), multiplied by each control's own scale factor. Measured from SF Symbol semibold
+        /// ink centroids (`scripts/glyph-centroids.swift`): play ~5.6% of box width left of center, retry arrow ~3.0%,
+        /// pause symmetric, a fetch renders a spinner. Keyed off `systemImage`, so view bodies never compare glyphs.
         var opticalNudgeWeight: Double {
             switch systemImage {
             case "play.fill":       return 1
@@ -60,11 +57,10 @@ extension PlaybackController {
         var accessibilityValue: String { self == .waiting ? "loading" : "" }
     }
 
-    /// The one answer both transport controls render: pause while audible (sound out, or bytes on the
-    /// way), the retry arrow over a dead item, and never the play glyph a tap would contradict
-    /// (ADR 0001). Reads go in `togglePlayPause()`'s precedence (playing first) so display can never
-    /// disagree with dispatch: the engine never shows `.error` with `isPlaying` set, as each error path
-    /// clears it in the same main-actor turn and the session claim fails before the player runs.
+    /// The one answer both transport controls render: pause while audible, the retry arrow over a dead item, and
+    /// never the play glyph a tap would contradict (ADR 0001). Reads go in `togglePlayPause()`'s precedence (playing
+    /// first) so display never disagrees with dispatch: the engine never shows `.error` with `isPlaying` set, as each
+    /// error path clears it in the same main-actor turn.
     var transportDisplayState: TransportDisplayState {
         if isPlaying { return .playing }
         if engineStatus == .error { return .retry }

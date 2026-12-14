@@ -159,11 +159,10 @@ struct MiniPlayerBar: View {
     @ViewBuilder
     private func contentRow(display: NowPlayingDisplay) -> some View {
         HStack(spacing: KimaSpacing.md) {
-            // Tap-to-expand is a tap GESTURE, not a Button: a Button captures the touch and swallows
-            // the horizontal drag, which would block swipe-to-minimize over the cover/title. A TapGesture
-            // coexists with the card's DragGesture: tap expands, drag minimizes.
-            // A new track slides in from the trailing side (a fade under Reduce Motion); the ZStack
-            // overlaps the two so the row keeps its width mid-change.
+            // Tap-to-expand is a tap GESTURE, not a Button: a Button captures the touch and swallows the horizontal
+            // drag, which would block swipe-to-minimize. A TapGesture coexists with the card's DragGesture.
+            // A new track slides in from the trailing side (a fade under Reduce Motion); the ZStack overlaps the
+            // two so the row keeps its width mid-change.
             ZStack(alignment: .leading) {
                 HStack(spacing: KimaSpacing.md) {
                     coverArt(display: display)

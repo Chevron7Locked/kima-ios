@@ -2,9 +2,8 @@ import XCTest
 
 /// Regression guard: players must not rest on "unknown artist". Playlist/library list shapes omit the top-level
 /// `artist` (the server nests it under `album.artist`), so the mini player shows the fallback until
-/// `hydrateCurrentTrackCoverIfNeeded` fetches the track detail. Plays a playlist and asserts the mini player settles on a
-/// real artist line. Needs the simulator's saved session and a non-empty playlist; skips with a screenshot when absent.
-/// Each test plays, so the account's saved queue is saved first and put back after.
+/// `hydrateCurrentTrackCoverIfNeeded` fetches the track detail. Needs the simulator's saved session and a non-empty
+/// playlist; skips with a screenshot when absent. The account's saved queue is saved first and put back after.
 final class PlayerArtistHydrationUITests: XCTestCase {
     private var app: XCUIApplication!
 

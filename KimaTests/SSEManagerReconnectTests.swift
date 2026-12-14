@@ -1,11 +1,10 @@
 import XCTest
 @testable import Kima
 
-/// Managers the current test started, held strongly on purpose: the stream task captures `self` weakly
-/// (production owns managers via AppEnvironment), so without a home here ARC releases a manager between
-/// `start()` and the main actor running its queued Task, and the loop's `guard let self` ends it before a single
-/// request. File-scope and nonisolated(unsafe) because `tearDown` runs off the main actor; XCTest runs tests one
-/// at a time, so only one test's managers are ever in here.
+/// Managers the current test started, held strongly on purpose: the stream task captures `self` weakly, so without a
+/// home here ARC releases a manager between `start()` and the main actor running its queued Task, and the loop ends
+/// before a single request. File-scope and nonisolated(unsafe) because `tearDown` runs off the main actor; XCTest
+/// runs tests one at a time, so only one test's managers are ever in here.
 nonisolated(unsafe) private var startedManagers: [SSEManager] = []
 
 /// One stub host per manager: a cancelled manager's last in-flight request can land after the next test's reset
@@ -18,21 +17,16 @@ private func nextStubServer() -> KimaServer {
     return KimaServer(baseURL: URL(string: "https://stub-\(stubHostCount).test")!)
 }
 
-/// Wait budget for conditions produced by stub round-trips, in place of the 2 s default. Measured 2026-11-16:
-/// every wait in this class lands ~15 ms after start, idle or in a quiet full-suite run, but each hop of the
-/// reconnect loop needs a main-actor turn, so CPU starvation stretches all hops together. Reproduce it with
-/// `Task { @MainActor in let end = Date().addingTimeInterval(3); while Date() < end {} }` beside the manager: it
-/// reds the 2 s default (`[]` vs `["tk-1", "tk-2"]`) and greens this budget; time arrivals by wrapping
-/// `StubURLProtocol.handler`. No finite budget survives an unbounded stall; 10 s is ~650x the measured landing
-/// and keeps a true failure bounded.
+/// Wait budget for conditions produced by stub round-trips, in place of the 2 s default: each hop of the reconnect
+/// loop needs a main-actor turn, so CPU starvation stretches all hops together. Reproduce it with `Task { @MainActor
+/// in let end = Date().addingTimeInterval(3); while Date() < end {} }` beside the manager, which reds the 2 s default.
+/// No finite budget survives an unbounded stall; 10 s keeps a true failure bounded.
 private let stubRoundtripTimeout: TimeInterval = 10
 
-/// The reconnect loop under unit test, driven through the session-factory seam:
-/// `SSEManager(sessions: StubSessionFactory())` plus a stubbed client means the ticket mint and
-/// the stream GET both answer from canned responses — backoff growth, ticket-per-connection,
-/// terminal auth and the hung-socket timeouts stop being coverage-by-production-server.
-/// Seam: `start(client:server:)` in, observable state + `StubURLProtocol.requests` out; the
-/// backoff pause is watched through an injected delay instead of wall-clock seconds.
+/// The reconnect loop under unit test, driven through the session-factory seam: `SSEManager(sessions:
+/// StubSessionFactory())` plus a stubbed client answer the ticket mint and the stream GET from canned responses.
+/// Seam: `start(client:server:)` in, observable state + `StubURLProtocol.requests` out; the backoff pause is watched
+/// through an injected delay instead of wall-clock seconds.
 @MainActor
 final class SSEManagerReconnectTests: XCTestCase {
 
@@ -41,9 +35,8 @@ final class SSEManagerReconnectTests: XCTestCase {
     override func tearDown() async throws {
         // Kill every loop this test started and drain its last in-flight request before the next test begins. XCTest
         // awaits tearDown, which is why this is not an addTeardownBlock: a live no-delay-backoff manager would mint
-        // through the next test's handler mid-assertion, and a GET in flight at cancel time lands after the next
-        // setUp's reset. Strays are settled then wiped, but correctness does not rest on that timing: every count
-        // filters by the manager's own host (`nextStubServer`).
+        // through the next test's handler mid-assertion. Correctness does not rest on strays being settled: every
+        // count filters by the manager's own host (`nextStubServer`).
         let managers = startedManagers
         startedManagers.removeAll()
         await MainActor.run { managers.forEach { $0.teardown() } }
@@ -115,11 +108,10 @@ final class SSEManagerReconnectTests: XCTestCase {
         }
     }
 
-    /// The terminal-auth contract against a handler the test already installed: sign-out is
-    /// announced exactly once — counted by an observer, not a one-shot expectation that stops
-    /// listening after the first — and the loop stops dead. A loop still alive would hammer
-    /// hundreds of mints inside the quiet window with the injected no-delay backoff.
-    /// `expectedStreamAttempts`: 0 = died at the mint; 1 = opened the stream once, died there.
+    /// The terminal-auth contract against a handler the test already installed: sign-out is announced exactly once
+    /// (counted by an observer, not a one-shot expectation) and the loop stops dead; a live loop would hammer hundreds
+    /// of mints inside the quiet window with the no-delay backoff. `expectedStreamAttempts`: 0 = died at the mint;
+    /// 1 = opened the stream once, died there.
     private func assertSignalledOnceThenStopped(
         credential: KimaCredential = .jwt("test"),
         expectedStreamAttempts: Int,
@@ -210,12 +202,10 @@ final class SSEManagerReconnectTests: XCTestCase {
 
     // MARK: - Hung-socket timeouts
 
-    /// Where the hung-socket story is tested: `requestTimeout` 600 s is the max gap
-    /// between bytes — longer than the server's SSE keepalive, so only genuine silence trips it,
-    /// and that error is what sets the reconnect loop going; `resourceTimeout` 86 400 s forces a
-    /// clean reconnect once a day however healthy the socket looks. Finite values are the point:
-    /// without them a silently-dead connection (server gone, no FIN) would hang forever instead
-    /// of reconnecting, and the OS gets to reclaim both.
+    /// Where the hung-socket story is tested: `requestTimeout` 600 s is the max gap between bytes, longer than the
+    /// server's SSE keepalive, so only genuine silence trips it and sets the reconnect loop going; `resourceTimeout`
+    /// 86 400 s forces a clean reconnect once a day. Finite values are the point: without them a silently-dead
+    /// connection (server gone, no FIN) would hang forever instead of reconnecting.
     func testTheStreamSessionCarriesTheHungSocketTimeouts() {
         let config = SSEManager(sessions: StubSessionFactory()).sseSession.configuration
         XCTAssertEqual(config.timeoutIntervalForRequest, 600, "10 min of silence must error out and reconnect")
@@ -236,11 +226,10 @@ final class SSEManagerReconnectTests: XCTestCase {
         }
     }
 
-    /// The mint's side of the same ruling: a terminal answer from `POST /api/events/ticket` —
-    /// 401 (`.unauthorized`) or 403 (`http(403)`) — is the token being expired or revoked.
-    /// Sign-out is announced once and the stream is never opened, because there is no ticket to
-    /// open it with. (API-key credential: its 401 comes back directly, without the refresh
-    /// round-trip that would blur what "terminal" means.)
+    /// The mint's side of the same ruling: a terminal answer from `POST /api/events/ticket` (401 `.unauthorized` or 403
+    /// `http(403)`) is the token being expired or revoked. Sign-out is announced once and the stream is never opened,
+    /// because there is no ticket to open it with. An API-key credential is used so its 401 comes back directly,
+    /// without a refresh round-trip.
     func testAuthRejectedMintSignalsSignOutOnceAndNeverOpensTheStream() async {
         for status in [401, 403] {
             StubURLProtocol.reset()

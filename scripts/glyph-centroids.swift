@@ -1,26 +1,12 @@
 #!/usr/bin/env swift
-// glyph-centroids — measure and eyeball SF Symbol optical centering.
-// Not wired to any gate on purpose: this is the provenance tool for the nudge table
-// shipping in PlaybackController+Audible.swift — re-run it whenever a glyph changes.
-//
-// Reproduces the numbers behind PlaybackController.TransportDisplayState.opticalNudgeWeight:
-// where a glyph's ink mass sits vs its layout-box center, which is what reads off-center
-// inside a disc. Run from anywhere:
-//
-//   swift scripts/glyph-centroids.swift measure [glyph ...]     # default play.fill pause.fill arrow.clockwise
-//   swift scripts/glyph-centroids.swift sheet <out.png> [nudge ...]  # default nudges 0 1.5 2
-//
-// measure prints each glyph's centroid offset as a % of box width (negative = mass left of
-// center); multiply by the rendered glyph's layout width for the pt nudge that centers it.
-// sheet renders both transport discs (mini 40pt/16pt, player 72pt/28pt) with each glyph at
-// each nudge against a center guide line — view the PNG to judge honestly.
-//
-// Why 512pt: centroids of small renders are dominated by pixel quantization — pause.fill,
-// symmetric by design, reads ±0.6 px off-center at 16 pt. A big render averages that out;
-// the fraction is size-independent and scales down.
+// glyph-centroids: SF Symbol ink centroid vs layout-box center, the provenance for `opticalNudgeWeight`; no gate.
+//   swift scripts/glyph-centroids.swift measure [glyph ...]       # offset as % of box width (negative = mass left)
+//   swift scripts/glyph-centroids.swift sheet <out.png> [nudge ...]  # both transport discs at each nudge, to eyeball
+// Re-run it whenever a glyph changes.
 
 import AppKit
 
+// 512pt: small renders are dominated by pixel quantization; the centroid fraction is size-independent.
 let config = NSImage.SymbolConfiguration(pointSize: 512, weight: .semibold)
 
 func symbol(_ name: String) -> NSBitmapImageRep? {

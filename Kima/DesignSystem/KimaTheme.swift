@@ -101,24 +101,9 @@ enum KimaType {
 
 // MARK: - Spacing (4pt scale)
 
-/// The 4pt scale and the rhythm built on it. Things that belong together always sit closer than the groups around
-/// them: a pair < inside a tile < between tiles < heading to content < between sections.
-///
-/// | role                                                  | step      |
-/// |-------------------------------------------------------|-----------|
-/// | a text pair (title → subtitle, name → its line)       | xs  4     |
-/// | small glyph → its label, icon over its label          | xs  4     |
-/// | chip / tag inside (horizontal · vertical)             | sm · xs   |
-/// | cover art → its label; a meta run (· separated)       | sm  8     |
-/// | list row inside (vertical); control inside (vertical) | sm  8     |
-/// | compact buttons in a row or grid (both ways)          | sm  8     |
-/// | between tiles in a rail; grid columns                 | md  12    |
-/// | section heading → its content                         | md  12    |
-/// | screen side gutter                                    | lg  16    |
-/// | between rows of a cover grid; panel inside            | xl  24    |
-/// | between sections (KimaSectionHeader's top); between   | xxl 32    |
-/// | two groups inside one section (station chips → moods) |           |
-///
+/// The 4pt scale and the rhythm built on it. Things that belong together sit closer than the groups around them:
+/// a text pair or glyph → label (xs 4) < inside a tile, cover → label, meta run (sm 8) < between tiles, heading →
+/// content (md 12) < screen gutter (lg 16) < panel inside, cover-grid rows (xl 24) < between sections (xxl 32).
 /// A literal is kept only for drawn geometry (chart cells, a hairline, a fixed badge) or an optical nudge, and says so.
 enum KimaSpacing {
     static let xs:   CGFloat = 4

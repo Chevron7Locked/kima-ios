@@ -1,27 +1,10 @@
 import Foundation
 import Observation
 
-/// The one module that loads a page: a first fetch, optional fallback sources, the content kept when a reload
-/// fails, and the message a failed first load shows. A page supplies only its fetch steps and its fallback rules.
-///
-/// - A load with nothing shown moves to `.loading`, then `.loaded`, or `.failed` with the page's message.
-/// - A reload with content shown never leaves `.loaded`: a failed reload keeps what is shown and toasts
-///   "couldn't refresh <noun>", the same on every page, when the page passes a toast; a page that passes none
-///   stays silent.
-/// - Each fallback is handed the first fetch's error and answers the step to try next, or nil when its rule does
-///   not apply. A step that throws moves on to the next fallback; when none is left the last error is the failure.
-///   Fallbacks run for a load and a reload alike; a page that must not fall back on a reload passes none then.
-///
-/// - The latest load wins. Each `load` takes a generation when it starts and only the latest may write `phase`
-///   or toast; an older load that lands (or fails) after a newer one began is dropped and answers `.superseded`,
-///   and a superseded load asks no further fallback. A fetch step must not write page state itself: the guard
-///   runs after the step returns, so a step's own side effects run for a superseded load too. `show` supersedes a
-///   load in flight (a local write is the newest truth, deliberately, even a retry's list); `edit` does not (it
-///   patches the content a read will replace anyway).
-///
-/// Observation: `phase` is the one observed property, so every write (a load, a failure, an `edit`, a `show`) re-fires
-/// every reader of `phase` and of what a page derives from it (`value`). Those readers are the page's own view body and
-/// `KimaPhaseScreen`, which re-render with the page anyway; none sits on a hot path.
+/// The one module that loads a page: a first fetch, optional fallbacks, the content kept when a reload fails, and
+/// the failed-load message. A reload that fails with content shown keeps it and toasts "couldn't refresh <noun>".
+/// Only the latest `load` writes `phase` (older ones answer `.superseded`; `show` supersedes, `edit` does not), so
+/// a fetch step must not write page state itself.
 @MainActor
 @Observable
 final class PageLoad<Value: Sendable> {

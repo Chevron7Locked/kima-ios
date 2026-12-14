@@ -18,10 +18,9 @@ extension Notification.Name {
 }
 
 /// Authenticated-scope dependency container, one per user session. RootView builds it on `.authenticated` (or joins
-/// the live one CarPlay published) and clears it on sign-out so a new server gets a fresh one. Construction is inert:
-/// no network activity, no global mutation, so previews stay offline. The network lifecycle lives in `bootstrap`:
-/// RootView calls `bootstrap.start()` once it exists and `bootstrap.stop()` BEFORE releasing it, so every loop stops
-/// on the main actor first (see SSEManager.swift for why deinit can't).
+/// the live one CarPlay published) and clears it on sign-out. Construction is inert (no network, no global mutation),
+/// so previews stay offline. RootView calls `bootstrap.start()` once it exists and `bootstrap.stop()` BEFORE releasing
+/// it, so every loop stops on the main actor first (see SSEManager.swift for why deinit can't).
 @MainActor
 @Observable
 final class AppEnvironment {

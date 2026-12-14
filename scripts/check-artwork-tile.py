@@ -10,7 +10,7 @@ that floor cannot be: a `clipShape(RoundedRectangle` whose hairline strokeBorder
 lands within the next few lines is the pair spelled by hand.
 
 Artwork tiles call the primitive. Non-artwork plates (composed card surfaces,
-the mini-player shell, the documented 0.5pt sleeve) legitimately clip content
+the documented 0.5pt sleeve) legitimately clip content
 and stroke the same shape; they sit in BASELINE with their reason — migrate or
 justify, and shrink the list. Never add to it without a one-line why.
 
@@ -30,9 +30,7 @@ BASELINE = {
     # artwork, at KimaRadius.card or their own radius. Keep them here with the
     # reason; a new entry needs its one-line why.
     "DesignSystem/PaletteBackdropGradient.swift":  "palette plate (card radius, composed gradient content)",
-    "Features/Home/VibeMapHero.swift":             "home card plate (star field + text, not artwork)",
     "Features/Radio/RadioViewComponents.swift":    "radio dialog plate (padded surface, not artwork)",
-    "Player/MiniPlayerBar.swift":                  "mini-player card shell (chrome, not artwork)",
     "Player/PlayerSharedViews.swift":              "deliberate 0.5pt sleeve frame — documented treatment",
 }
 

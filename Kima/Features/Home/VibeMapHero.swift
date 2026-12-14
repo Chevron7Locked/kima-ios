@@ -20,11 +20,7 @@ struct VibeMapHero: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: heroHeight)
-            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(KimaColor.hairline, lineWidth: 1)
-            )
+            .kimaArtworkTile(cornerRadius: cornerRadius)
         }
         .buttonStyle(.kimaCard)
         .padding(.horizontal, KimaSpacing.lg)

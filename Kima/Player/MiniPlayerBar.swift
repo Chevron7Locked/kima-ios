@@ -127,11 +127,7 @@ struct MiniPlayerBar: View {
     @ViewBuilder
     private func cardShell(display: NowPlayingDisplay) -> some View {
         innerContent(display: display)
-            .clipShape(RoundedRectangle(cornerRadius: cardRadius, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: cardRadius, style: .continuous)
-                    .strokeBorder(KimaColor.hairline, lineWidth: 1)
-            )
+            .kimaArtworkTile(cornerRadius: cardRadius)
             // Drop-zone affordance: a quiet accent wash + brighter border while a track
             // drag hovers over the bar (drop-target feedback; accent follows the vibe).
             .background(

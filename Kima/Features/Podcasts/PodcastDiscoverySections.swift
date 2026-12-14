@@ -43,9 +43,7 @@ struct PodcastDiscoverySections: View {
                         .font(KimaType.caption)
                         .monospacedDigit()
                         .foregroundStyle(KimaColor.textMuted)
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(KimaColor.textMuted)
+                    KimaDisclosureChevron()
                 }
                 .padding(.horizontal, KimaSpacing.lg)
                 .padding(.top, KimaSpacing.xl)
@@ -156,9 +154,7 @@ struct PodcastCategoriesView: View {
                                 .font(KimaType.body)
                                 .foregroundStyle(KimaColor.textPrimary)
                             Spacer(minLength: 0)
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(KimaColor.textMuted)
+                            KimaDisclosureChevron()
                         }
                         .padding(.vertical, KimaSpacing.md)
                         .frame(minHeight: KimaLayout.minTouchTarget)

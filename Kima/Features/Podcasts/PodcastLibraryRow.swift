@@ -43,9 +43,7 @@ struct PodcastLibraryRow: View {
 
                     Spacer(minLength: KimaSpacing.sm)
 
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(KimaColor.textMuted)
+                    KimaDisclosureChevron()
                 }
                 .padding(.vertical, KimaSpacing.md)
                 .padding(.horizontal, KimaSpacing.lg)

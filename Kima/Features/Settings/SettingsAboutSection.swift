@@ -110,9 +110,7 @@ struct SettingsNavRow<Label: View, Destination: View>: View {
                     .font(KimaType.body)
                     .foregroundStyle(KimaColor.textPrimary)
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(KimaColor.textMuted)
+                KimaDisclosureChevron()
             }
             .padding(.vertical, KimaSpacing.lg)
             .contentShape(Rectangle())

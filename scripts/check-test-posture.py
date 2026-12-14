@@ -29,7 +29,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent / "KimaTests"
 SUPPORT = ROOT / "Support"
 
-BASELINE: set[str] = set()   # shrink-only, like POLLS_BASELINE — empty since ticket 22
+BASELINE: set[str] = set()   # shrink-only, like POLLS_BASELINE
                              # (LaunchResumeTests, CredentialServerTests migrated in)
 
 RITUAL = re.compile(r'KeychainStore\.setCredential\(\s*"probe"')

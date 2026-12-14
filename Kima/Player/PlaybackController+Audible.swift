@@ -153,7 +153,7 @@ extension PlaybackController {
     }
 
     /// Whether this show's first-episode sample is what main playback has sound from, the preview
-    /// page's row question. A sample plays through the main player (saving nothing), so it gets the
+    /// page's row question. A sample is main playback (saving nothing), so it gets the
     /// honest audible answer: pause held through fetch and buffer, never a mid-fetch blink to play
     /// (ADR 0001). As for `isAudible(podcastId:)`, it is the dispatch answer conjoined with engine truth.
     func isAudibleSample(of itunesId: String) -> Bool {

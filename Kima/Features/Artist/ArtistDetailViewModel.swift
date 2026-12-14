@@ -7,7 +7,7 @@ enum ArtistSource: Equatable { case library, discovery }
 
 /// View model for the artist detail screen. `load` tries the library endpoint, then discovery.
 /// `playAll` / `shuffleAll` fetch every owned album's tracks in parallel and queue them by disc and track number.
-/// `startRadio` is for library artists only; `preview` plays 30-second clips and pauses the main player.
+/// `startRadio` is for library artists only; `preview` plays 30-second clips and pauses main playback.
 private let artistVMLogger = Logger(subsystem: "com.chevron7locked.kima", category: "ArtistDetailViewModel")
 
 @MainActor

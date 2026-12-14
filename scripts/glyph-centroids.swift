@@ -3,9 +3,9 @@
 // Not wired to any gate on purpose: this is the provenance tool for the nudge table
 // shipping in PlaybackController+Audible.swift — re-run it whenever a glyph changes.
 //
-// Reproduces the numbers behind PlaybackController.TransportDisplayState.opticalNudgeWeight
-// (ticket 19): where a glyph's ink mass sits vs its layout-box center, which is what reads
-// off-center inside a disc. Run from anywhere:
+// Reproduces the numbers behind PlaybackController.TransportDisplayState.opticalNudgeWeight:
+// where a glyph's ink mass sits vs its layout-box center, which is what reads off-center
+// inside a disc. Run from anywhere:
 //
 //   swift scripts/glyph-centroids.swift measure [glyph ...]     # default play.fill pause.fill arrow.clockwise
 //   swift scripts/glyph-centroids.swift sheet <out.png> [nudge ...]  # default nudges 0 1.5 2

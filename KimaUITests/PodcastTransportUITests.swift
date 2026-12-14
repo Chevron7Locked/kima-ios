@@ -1,12 +1,11 @@
 import XCTest
 
-/// SMOKE — the end-to-end proof of the transport display contract (ADR 0001); run it whenever
-/// transport display derivation changes. The glyph matrix itself is unit-tested at the controller
-/// seam (`PlaybackAudibleTests`); this suite proves the real views render it in agreement.
-/// Podcast transport sync: with a podcast session paused, nothing on the detail page
+/// SMOKE: the end-to-end proof of the transport display contract (ADR 0001); run it whenever transport display
+/// derivation changes. The glyph matrix itself is unit-tested at the controller seam (`PlaybackAudibleTests`); this
+/// suite proves the real views render it in agreement. With a podcast session paused, nothing on the detail page
 /// may claim it is playing; with it playing, everything must say so. The mini player's transport disc mirrors
-/// engine state; the hero and episode rows derive their display from the session — the display logic lives in that
-/// derivation. `-kima-fake-podcast` seeds the page and a true engine state with no server (`DebugPodcastSeed`).
+/// engine state; the hero and episode rows derive their display from the session. `-kima-fake-podcast` seeds the
+/// page and a true engine state with no server (`DebugPodcastSeed`).
 final class PodcastTransportUITests: XCTestCase {
     private let app = XCUIApplication()
 

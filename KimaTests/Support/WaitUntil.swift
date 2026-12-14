@@ -9,9 +9,7 @@ extension XCTestCase {
     /// what didn't happen, so the wait carries the assert's words and no assert restates it.
     /// Each tick checks the condition BEFORE the deadline, so a wait rounds up to the next poll:
     /// shrinking `timeout` at idle cannot force a red. A flake that appears only under load is
-    /// reproduced by simulating starvation, not by hoping for it — every actor hop needs a
-    /// main-actor turn, and the measured hog recipe (busy-wait the main actor beside the subject)
-    /// sits at `stubRoundtripTimeout`, SSEManagerReconnectTests.
+    /// reproduced by starving the main actor; the recipe is at `stubRoundtripTimeout`, SSEManagerReconnectTests.
     @MainActor
     func waitUntil(
         _ timeout: TimeInterval = 2, message: String = "", expectTimeout: Bool = false,

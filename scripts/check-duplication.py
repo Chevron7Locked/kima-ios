@@ -33,15 +33,10 @@ MIN_WAIT_LINES = 4   # pass 3's floor: a block this long counts only if it holds
 WAIT = re.compile(r"\bwaitUntil\b|\bSelf\.settle\b")   # `waitUntil {` (no args) counts too
 MIN_HELPER_LINES = 3  # normalized lines a func must span to count as a helper, not a stub
 
-# Known debt: copies that predate the helper pass, baselined like check-test-posture.py's —
-# migrate them and shrink this list, never add to it. Entries are "file:funcName"; both sides
-# of a finding must be listed for it to stay quiet (a new copy elsewhere still fires). The
-# tearDown pair IS the debt check-test-posture.py already notes: migrating those suites to
-# KeychainLoginTestCase deletes this entry by itself.
-BASELINE = {
-    "CredentialServerTests.swift:tearDown",
-    "LaunchResumeTests.swift:tearDown",
-}
+# Known debt, baselined like check-test-posture.py's: migrate the copies and shrink this set, never
+# add to it. Entries are "file:funcName"; both sides of a finding must be listed for it to stay quiet
+# (a new copy elsewhere still fires).
+BASELINE: set[str] = set()
 
 COMMENT_STARTS = ("//", "/*", "*/", "*")
 TRIVIAL = re.compile(r"^[\W_]*$")          # punctuation-only lines: braces, parens, commas

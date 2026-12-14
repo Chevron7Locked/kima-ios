@@ -83,9 +83,9 @@ final class CollectionViewModelTests: XCTestCase {
     /// owns (newest album first, disc then track inside it), with no audio features, no discography
     /// and no album fields the player does not read.
     ///
-    /// Every row here is a track the library has as a file. That is the endpoint's contract — the
-    /// `dz:` preview rows in the artist page's popularity list never appear in this response, which
-    /// is why the client no longer filters anything: it queues the rows it is given.
+    /// Every row here is a track the library has as a file. That is the endpoint's contract: the
+    /// `dz:` preview rows in the artist page's popularity list never appear in this response, so
+    /// the client queues the rows it is given without filtering.
     private static let playTracksPayload = """
     {"artist":{"id":"art1","name":"ABBA"},"tracks":[
       {"id":"t1","title":"When I Passed the Door","duration":230,"trackNo":1,"discNumber":1,

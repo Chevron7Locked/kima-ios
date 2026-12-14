@@ -1,20 +1,16 @@
 import XCTest
 @testable import Kima
 
-/// Managers the current test started, held strongly on purpose: the stream task captures `self`
-/// weakly (production owns managers via AppEnvironment), so without a home here ARC releases a
-/// manager between `start()` and the main actor running its queued Task, and the loop's
-/// `guard let self` ends it before a single request. File-scope and nonisolated(unsafe) because
-/// `tearDown` runs off the main actor; XCTest runs tests one at a time, so only one
-/// test's managers are ever in here. Owning the manager, and cancelling it at test end, are
-/// the test's job — production's owner (AppEnvironment) has neither duty here.
+/// Managers the current test started, held strongly on purpose: the stream task captures `self` weakly
+/// (production owns managers via AppEnvironment), so without a home here ARC releases a manager between
+/// `start()` and the main actor running its queued Task, and the loop's `guard let self` ends it before a single
+/// request. File-scope and nonisolated(unsafe) because `tearDown` runs off the main actor; XCTest runs tests one
+/// at a time, so only one test's managers are ever in here.
 nonisolated(unsafe) private var startedManagers: [SSEManager] = []
 
-/// One stub host per manager. The teardown comment documents a cancelled
-/// manager's last in-flight request landing after the next test's reset — under whole-suite
-/// load that window widens from "documented" to "expected", and a stray counted as this
-/// test's own turns a working reconnect into a red assertion no deadline can save. Scoping
-/// the record by identity (host) instead of by reset timing makes strays uncountable, always.
+/// One stub host per manager: a cancelled manager's last in-flight request can land after the next test's reset
+/// (see `tearDown`), and under whole-suite load a stray counted as this test's own reds a working reconnect no
+/// deadline can save. Scoping the record by host instead of by reset timing makes strays uncountable.
 nonisolated(unsafe) private var stubHostCount = 0
 
 private func nextStubServer() -> KimaServer {
@@ -22,17 +18,13 @@ private func nextStubServer() -> KimaServer {
     return KimaServer(baseURL: URL(string: "https://stub-\(stubHostCount).test")!)
 }
 
-/// Wait budget for conditions produced by stub round-trips, replacing the
-/// default 2 s, which lost once to whole-suite pressure.
-/// Measured 2026-11-16: every wait in this class lands ~15 ms after start, idle and inside a
-/// quiet full-suite run alike — but each hop of the reconnect loop needs a main-actor turn,
-/// so CPU starvation stretches all hops together. Deterministic reproduction, kept here so
-/// these numbers stay re-derivable rather than folklore: start `Task { @MainActor in let end = Date().addingTimeInterval(3); while
-/// Date() < end {} }` beside the manager — it reds the 2 s default with `[]` vs
-/// `["tk-1", "tk-2"]` and greens this budget under identical starvation; time arrivals by
-/// wrapping `StubURLProtocol.handler` to see where a real overrun goes. No finite budget
-/// survives an unbounded stall; the measurement buys ~650× margin and keeps a true failure
-/// bounded: no wait here is unbounded.
+/// Wait budget for conditions produced by stub round-trips, in place of the 2 s default. Measured 2026-11-16:
+/// every wait in this class lands ~15 ms after start, idle or in a quiet full-suite run, but each hop of the
+/// reconnect loop needs a main-actor turn, so CPU starvation stretches all hops together. Reproduce it with
+/// `Task { @MainActor in let end = Date().addingTimeInterval(3); while Date() < end {} }` beside the manager: it
+/// reds the 2 s default (`[]` vs `["tk-1", "tk-2"]`) and greens this budget; time arrivals by wrapping
+/// `StubURLProtocol.handler`. No finite budget survives an unbounded stall; 10 s is ~650x the measured landing
+/// and keeps a true failure bounded.
 private let stubRoundtripTimeout: TimeInterval = 10
 
 /// The reconnect loop under unit test, driven through the session-factory seam:
@@ -47,14 +39,11 @@ final class SSEManagerReconnectTests: XCTestCase {
     override func setUp() { StubURLProtocol.reset() }
 
     override func tearDown() async throws {
-        // Kill every loop this test started, and drain its last in-flight request, before the
-        // next test begins — XCTest awaits tearDown, which is exactly why cancellation lives
-        // here and not in an addTeardownBlock: a no-delay-backoff manager still alive when the
-        // next test installs its handler would mint through it mid-assertion, and one GET that
-        // was already in flight at cancel time lands after the next setUp's reset. Settle the
-        // strays, then wipe them — but correctness does not rest on the timing: each manager
-        // answers on its own host (see `nextStubServer`) and every count filters by host, so a
-        // stray that outlives the settle window is uncountable rather than merely unlikely.
+        // Kill every loop this test started and drain its last in-flight request before the next test begins. XCTest
+        // awaits tearDown, which is why this is not an addTeardownBlock: a live no-delay-backoff manager would mint
+        // through the next test's handler mid-assertion, and a GET in flight at cancel time lands after the next
+        // setUp's reset. Strays are settled then wiped, but correctness does not rest on that timing: every count
+        // filters by the manager's own host (`nextStubServer`).
         let managers = startedManagers
         startedManagers.removeAll()
         await MainActor.run { managers.forEach { $0.teardown() } }
@@ -79,12 +68,9 @@ final class SSEManagerReconnectTests: XCTestCase {
         var count = 0
     }
 
-    /// A manager wired to the stubs and already streaming, plus the server it answers on:
-    /// created, backoff injected (nil keeps the production sleep), started against its own
-    /// stub host (see `nextStubServer`), kept alive by `startedManagers` until `tearDown`
-    /// cancels it. The client is minted on the same host so every request this manager
-    /// provokes — mint or stream — carries that host, which is why observing callers get the
-    /// server back rather than threading one in.
+    /// A manager wired to the stubs and already streaming, plus its server: backoff injected (nil keeps the
+    /// production sleep), started against its own stub host (`nextStubServer`) with a client minted on the same host,
+    /// so every request it provokes carries that host. Kept alive by `startedManagers` until `tearDown` cancels it.
     @discardableResult
     private func startedManager(
         credential: KimaCredential = .jwt("test"),
@@ -107,12 +93,10 @@ final class SSEManagerReconnectTests: XCTestCase {
         }
     }
 
-    /// A handler where the mint answers with a fresh ticket per call — except the first
-    /// `mintFailures`, which fail transiently — and the stream answers `streamStatus` with
-    /// `streamBody`. The ticket sequence is keyed by host: tests assert ticket
-    /// VALUES (`tk-1`, `tk-2`), and a stray mint from an earlier cancelled manager can still
-    /// reach this handler after it's installed — one shared counter would shift this
-    /// manager's numbering without that mint ever entering the host-scoped counts.
+    /// A handler where the mint answers a fresh ticket per call (the first `mintFailures` fail transiently) and the
+    /// stream answers `streamStatus` with `streamBody`. Tickets are counted per host: tests assert values (`tk-1`,
+    /// `tk-2`), and a stray mint from a cancelled manager would shift a shared counter without ever entering the
+    /// host-scoped counts.
     private func stubStream(mintFailures: Int = 0, streamStatus: Int = 200, streamBody: String = "") {
         var mintCounts: [String: Int] = [:]   // one ticket sequence per stub host
         StubURLProtocol.handler = { req in
@@ -174,13 +158,10 @@ final class SSEManagerReconnectTests: XCTestCase {
                        "the stream URL must carry the freshly minted ticket")
     }
 
-    /// A stream the server closes is not the end: the loop reconnects, and the second
-    /// connection mints its own ticket — tickets are single-use, so reuse would be a silent
-    /// 401 loop against a real server. Watched as the settled first two stream GETs.
-    /// The wait rides `stubRoundtripTimeout`, not the folklore default: this condition needs
-    /// four stub round-trips and every hop needs a main-actor turn, which is exactly what
-    /// whole-suite CPU starvation stretches — a pre-commit run saw the 2 s default
-    /// lose here once.
+    /// A stream the server closes is not the end: the loop reconnects, and the second connection mints its own
+    /// ticket (tickets are single-use, so reuse would be a silent 401 loop against a real server). Watched as the
+    /// settled first two stream GETs. The wait rides `stubRoundtripTimeout`: four stub round-trips each need a
+    /// main-actor turn, which whole-suite CPU starvation stretches.
     func testDroppedStreamReconnectsWithAFreshTicket() async {
         stubStream()   // mint answers tk-n; the stream answers 200 and closes at once
         let (_, server) = startedManager(backoffDelay: { _ in })   // instant retry: reconnects arrive without waits

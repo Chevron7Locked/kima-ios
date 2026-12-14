@@ -1,11 +1,9 @@
 import XCTest
 @testable import Kima
 
-/// Environments the current test built, held strongly on purpose: the running loops capture
-/// their owners weakly, so this registry is the home that keeps them alive until `quiesce()`
-/// stops them — like `startedManagers` in SSEManagerReconnectTests. XCTest runs tests one at a
-/// time, so only one test's environments are ever in here; production's owner (RootView) has
-/// neither duty here.
+/// Environments the current test built, held strongly on purpose: the running loops capture their owners
+/// weakly, so this registry keeps them alive until `quiesce()` stops them, like `startedManagers` in
+/// SSEManagerReconnectTests. XCTest runs tests one at a time, so only one test's environments are ever in here.
 nonisolated(unsafe) private var startedEnvs: [AppEnvironment] = []
 
 /// The bootstrap split: constructing the environment bag must be inert, and one

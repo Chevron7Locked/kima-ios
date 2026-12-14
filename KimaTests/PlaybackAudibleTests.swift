@@ -261,11 +261,10 @@ final class PlaybackAudibleTests: XCTestCase {
 
     // MARK: - isAudibleSample(of:): the preview page's sample row
 
-    /// The sample row asks one question — is this show's sample what main playback is sounding
-    /// from? Samples *are* main playback (they play through the main player, saving nothing), so
-    /// the answer is the honest audible one: pause while audible, held through both halves of the
-    /// fetch window — where the old raw read blinked to play mid-fetch while its tap dispatched
-    /// pause (ADR 0001).
+    /// The sample row asks one question: is this show's sample what main playback is sounding
+    /// from? Samples *are* main playback (they play through it, saving nothing), so the answer is
+    /// the honest audible one: pause while audible, held through both halves of the fetch window,
+    /// where a raw engine read would blink to play while its tap dispatched pause (ADR 0001).
     func testSampleReadsAudibleIncludingWhileFetching() throws {
         let c = controller()
         let sample = try Episode.fixture("sample-sh1")

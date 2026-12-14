@@ -9,8 +9,7 @@ import XCTest
 final class SessionFactoryTests: XCTestCase {
 
     /// The headline ruling: a session from the production adapter carries the certificate story's
-    /// delegate, wired through the one process-wide ServerTrust module. Before the factory, this was
-    /// true only because each consumer remembered to attach it.
+    /// delegate, wired through the one process-wide ServerTrust module.
     func testProductionAdapterAttachesTheTrustDelegate() {
         let session = ProductionSessionFactory().makeSession()
         guard let delegate = session.delegate as? ServerTrustDelegate else {

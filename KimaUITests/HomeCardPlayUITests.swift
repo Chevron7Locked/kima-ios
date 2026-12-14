@@ -1,10 +1,9 @@
 import XCTest
 
 /// The home screen's fetch-backed plays: a mix card fetches GET /mixes/:id and a
-/// continue-listening card fetches the item's detail, both on the user's server. Before this the
-/// mix card had no play affordance at all and the continue badges never spun, so a tap looked
-/// ignored. `-kima-card-play-delay` pads those fetches in DEBUG (Kima/Core/DebugCardPlayDelay.swift)
-/// so the in-flight window is long enough to assert.
+/// continue-listening card fetches the item's detail, both on the user's server. The badge must show
+/// its spinner while the fetch is in flight. `-kima-card-play-delay` pads those fetches in DEBUG
+/// (Kima/Core/DebugCardPlayDelay.swift) so the in-flight window is long enough to assert.
 class HomeCardPlayUITests: XCTestCase {
 
     @MainActor

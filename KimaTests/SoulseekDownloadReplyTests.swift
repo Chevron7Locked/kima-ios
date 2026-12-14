@@ -17,7 +17,7 @@ final class SoulseekDownloadReplyTests: XCTestCase {
     /// Fires the download against a stub answering `status`/`body`, and waits for the row to stop spinning (the POST
     /// returned and the reply was handled).
     private func download(_ status: Int, _ body: String) async throws -> ToastCenter {
-        StubURLProtocol.handler = { _ in (status, Data(body.utf8)) }
+        respond(status, body)
         let vm = SearchViewModel()
         let toast = ToastCenter()
         vm.downloadSoulseek(try result(), client: .stubbed(), toast: toast)

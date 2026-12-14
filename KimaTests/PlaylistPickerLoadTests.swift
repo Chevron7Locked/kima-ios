@@ -155,7 +155,7 @@ final class PlaylistPickerLoadTests: PlaylistPickerTestCase {
     }
 
     func testPresentingADifferentSourceClearsWhatTheLastOneLoaded() async throws {
-        StubURLProtocol.handler = { _ in (200, Data(Self.playlistsJSON.utf8)) }
+        respond(200, Self.playlistsJSON)
         let model = PlaylistPickerModel(client: .stubbed())
         model.present(.tracks(try tracks(2)))
         await model.load()
@@ -170,7 +170,7 @@ final class PlaylistPickerLoadTests: PlaylistPickerTestCase {
     }
 
     func testPresentingTheSameSourceAgainKeepsTheOpenFlow() async throws {
-        StubURLProtocol.handler = { _ in (200, Data(Self.playlistsJSON.utf8)) }
+        respond(200, Self.playlistsJSON)
         let model = PlaylistPickerModel(client: .stubbed())
         model.present(.tracks(try tracks(2)))
         await model.load()

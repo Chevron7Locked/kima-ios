@@ -10,7 +10,7 @@ final class ImportViewModelQuickImportTests: XCTestCase {
     override func tearDown() { StubURLProtocol.reset() }
 
     private func quickImport(replying body: String) async -> ImportViewModel {
-        StubURLProtocol.handler = { _ in (200, Data(body.utf8)) }
+        respond(200, body)
         let vm = ImportViewModel()
         vm.urlText = "https://open.spotify.com/playlist/abc"
         await vm.startQuickImport(using: .stubbed())

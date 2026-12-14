@@ -172,7 +172,7 @@ final class CollectionViewModelTests: XCTestCase {
     /// number — the server owns that order.
     func testCardPlayQueuesTheArtistsOwnTracksInServerOrder() async throws {
         defer { StubURLProtocol.reset() }
-        StubURLProtocol.handler = { _ in (200, Data(Self.playTracksPayload.utf8)) }
+        respond(200, Self.playTracksPayload)
         let vm = CollectionViewModel()
         let player = makePlayback()
         let toast = ToastCenter()
@@ -191,7 +191,7 @@ final class CollectionViewModelTests: XCTestCase {
     /// with 101 albums.
     func testCardPlayRequestsThePlayQueueNotTheArtistPage() async throws {
         defer { StubURLProtocol.reset() }
-        StubURLProtocol.handler = { _ in (200, Data(Self.playTracksPayload.utf8)) }
+        respond(200, Self.playTracksPayload)
         let vm = CollectionViewModel()
 
         await vm.playArtist(id: "art1", using: KimaAPIClient.stubbed(),

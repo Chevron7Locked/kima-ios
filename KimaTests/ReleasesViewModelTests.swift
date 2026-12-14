@@ -7,7 +7,7 @@ final class ReleasesViewModelTests: XCTestCase {
 
     func testFailedRefetchKeepsPreviousReleases() async {
         let body = #"{"upcoming":[],"recent":[],"monitoredArtistCount":3,"similarArtistCount":1}"#
-        StubURLProtocol.handler = { _ in (200, Data(body.utf8)) }
+        respond(200, body)
         let vm = ReleasesViewModel()
         let client = KimaAPIClient.stubbed()
         let first = await vm.load(using: client)

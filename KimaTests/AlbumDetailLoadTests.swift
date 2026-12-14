@@ -57,7 +57,7 @@ final class AlbumDetailLoadTests: StubHostTestCase {
           {"id":"t1","title":"one","duration":1,"trackNo":1,"discNumber":1}],
          "missingTracks":[{"title":"m","trackNumber":3}]}
         """#
-        StubURLProtocol.handler = { _ in (200, Data(json.utf8)) }
+        respond(200, json)
         let vm = AlbumDetailViewModel()
         await vm.load(id: "a1", using: client)
         XCTAssertEqual(vm.cachedOwnedQueue.map(\.id), ["t1", "t2"])
@@ -71,7 +71,7 @@ final class AlbumDetailLoadTests: StubHostTestCase {
 
     func testAFailedPullToRefreshKeepsTheAlbumAndToastsTheNoun() async {
         let json = libraryAlbumJSON
-        StubURLProtocol.handler = { _ in (200, Data(json.utf8)) }
+        respond(200, json)
         let vm = AlbumDetailViewModel()
         await vm.load(id: "a1", using: client)
         respond(500)
@@ -86,7 +86,7 @@ final class AlbumDetailLoadTests: StubHostTestCase {
 
     func testAFailedAutomaticReloadKeepsTheAlbum() async {
         let json = libraryAlbumJSON
-        StubURLProtocol.handler = { _ in (200, Data(json.utf8)) }
+        respond(200, json)
         let vm = AlbumDetailViewModel()
         await vm.load(id: "a1", using: client)
         respond(500)

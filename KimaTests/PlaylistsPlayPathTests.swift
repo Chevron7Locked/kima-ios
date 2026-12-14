@@ -54,7 +54,7 @@ final class PlaylistsPlayPathTests: XCTestCase {
     /// A tap on an empty playlist says so and leaves the queue alone.
     func testEmptyPlaylistSaysSoInsteadOfPlayingNothing() async throws {
         defer { StubURLProtocol.reset() }
-        StubURLProtocol.handler = { _ in (200, Data(Self.emptyPlaylist.utf8)) }
+        respond(200, Self.emptyPlaylist)
         let vm = PlaylistsListViewModel()
         let player = makePlayback()
         let toast = ToastCenter()

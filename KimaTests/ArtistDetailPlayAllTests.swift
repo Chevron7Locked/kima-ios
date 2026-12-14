@@ -37,7 +37,7 @@ final class ArtistDetailPlayAllTests: XCTestCase {
 
     func testPlayAllAsksTheServerForTheQueueInOneRequest() async throws {
         defer { StubURLProtocol.reset() }
-        StubURLProtocol.handler = { _ in (200, Data(Self.playTracksPayload.utf8)) }
+        respond(200, Self.playTracksPayload)
         let vm = ArtistDetailViewModel()
         let player = makePlayback()
 
@@ -55,7 +55,7 @@ final class ArtistDetailPlayAllTests: XCTestCase {
 
     func testShuffleAllPlaysTheSameQueueShuffled() async throws {
         defer { StubURLProtocol.reset() }
-        StubURLProtocol.handler = { _ in (200, Data(Self.playTracksPayload.utf8)) }
+        respond(200, Self.playTracksPayload)
         let vm = ArtistDetailViewModel()
         let player = makePlayback()
 
@@ -68,7 +68,7 @@ final class ArtistDetailPlayAllTests: XCTestCase {
 
     func testPlayAllOnAnArtistWithNothingOwnedRequestsNothing() async throws {
         defer { StubURLProtocol.reset() }
-        StubURLProtocol.handler = { _ in (200, Data(Self.playTracksPayload.utf8)) }
+        respond(200, Self.playTracksPayload)
         let vm = ArtistDetailViewModel()
         let player = makePlayback()
         let toast = ToastCenter()
@@ -98,7 +98,7 @@ final class ArtistDetailPlayAllTests: XCTestCase {
         defer { StubURLProtocol.reset() }
         let ids = (1...8).map { "r\($0)" }
         let body = #"{"tracks":["# + ids.map { #"{"id":"\#($0)","title":"t","duration":1}"# }.joined(separator: ",") + "]}"
-        StubURLProtocol.handler = { _ in (200, Data(body.utf8)) }
+        respond(200, body)
         let player = PlaybackController.scripted()
         player.play(tracks: try tracks("x", "y"), shuffle: true)
 

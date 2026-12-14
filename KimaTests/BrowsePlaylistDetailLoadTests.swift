@@ -12,7 +12,7 @@ final class BrowsePlaylistDetailLoadTests: StubHostTestCase {
     """#
 
     func testALoadShowsThePlaylist() async {
-        StubURLProtocol.handler = { _ in (200, Data(Self.playlistJSON.utf8)) }
+        respond(200, Self.playlistJSON)
         let vm = BrowsePlaylistDetailViewModel()
         let landed = await vm.load(id: "p1", using: client)
         XCTAssertTrue(landed)
@@ -32,14 +32,14 @@ final class BrowsePlaylistDetailLoadTests: StubHostTestCase {
         respond(500)
         let vm = BrowsePlaylistDetailViewModel()
         await vm.load(id: "p1", using: client)
-        StubURLProtocol.handler = { _ in (200, Data(Self.playlistJSON.utf8)) }
+        respond(200, Self.playlistJSON)
         let landed = await vm.load(id: "p1", using: client)
         XCTAssertTrue(landed)
         XCTAssertEqual(vm.phase.loadedValue?.title, "mix")
     }
 
     func testAFailedReloadKeepsThePlaylistOnScreen() async {
-        StubURLProtocol.handler = { _ in (200, Data(Self.playlistJSON.utf8)) }
+        respond(200, Self.playlistJSON)
         let vm = BrowsePlaylistDetailViewModel()
         await vm.load(id: "p1", using: client)
         respond(500)

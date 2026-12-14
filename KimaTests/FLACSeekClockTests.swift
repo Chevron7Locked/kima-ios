@@ -125,7 +125,7 @@ final class FLACSeekClockTests: FLACClockTestCase {
         await playing()
         await skipLanded(to: 60)
         XCTAssertTrue(refused)
-        XCTAssertNil(engine.flacSeek.loader, "the check failed: the item seeks as before")
+        XCTAssertNil(engine.flacSeek.loader, "the check failed: no FLAC loader is attached and the item seeks normally")
 
         await skipLanded(to: 30)
         XCTAssertNotNil(engine.flacSeek.loader, "the second skip found the FLAC")

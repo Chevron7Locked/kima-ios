@@ -147,8 +147,8 @@ final class VibeMapRenderer: NSObject, MTKViewDelegate {
 
     init?(view: MTKView) {
         // Render pipeline states handed over by the launch pre-warm when it has finished,
-        // built here otherwise. Nothing waits on the pre-warm: opening the map early keeps
-        // exactly the old behaviour, paying the same cost it paid before.
+        // built here otherwise. Nothing waits on the pre-warm: opening the map early builds
+        // every pipeline state itself.
         let prewarmed = VibeMapPrewarm.take()
         guard let device = view.device ?? VibeMapPrewarm.device ?? MTLCreateSystemDefaultDevice(),
               let queue = device.makeCommandQueue(),

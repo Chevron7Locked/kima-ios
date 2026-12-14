@@ -203,7 +203,7 @@ final class PageLoadSupersededTests: XCTestCase {
         page.edit { $0 += "!" }
         held.succeed("fresh")
         let outcome = await task.value
-        XCTAssertEqual(outcome, .loaded, "an optimistic edit is replaced by the server read, as before")
+        XCTAssertEqual(outcome, .loaded, "an optimistic edit is replaced by the server read")
         XCTAssertEqual(page.value, "fresh")
     }
 }

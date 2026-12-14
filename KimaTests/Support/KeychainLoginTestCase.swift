@@ -17,7 +17,7 @@ class KeychainLoginTestCase: XCTestCase {
         UserDefaults.standard.removeObject(forKey: ServerURLStore.key)   // snapshot holds the real address
         let probe = KimaServer(baseURL: URL(string: "https://keychain-probe.invalid")!)
         XCTAssertTrue(KeychainStore.setCredential("probe", for: KeychainStore.apiKey, server: probe),
-                      "Keychain writes must work in the test host (ticket 10 ruling: no environment-dependent skips)")
+                      "Keychain writes must work in the test host; these tests never skip on the environment")
         XCTAssertTrue(KeychainStore.clearCredentials())
     }
 

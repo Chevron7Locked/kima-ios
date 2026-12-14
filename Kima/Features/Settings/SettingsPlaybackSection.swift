@@ -155,18 +155,9 @@ private struct SpeedRow: View {
             Spacer(minLength: 0)
 
             HStack(spacing: KimaSpacing.xs) {
-                Button {
+                stepButton("minus", enabled: currentIdx != 0) {
                     onChange(steps[max(currentIdx - 1, 0)])
-                } label: {
-                    Image(systemName: "minus")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(currentIdx == 0 ? KimaColor.textMuted : KimaColor.textPrimary)
-                        .frame(width: 28, height: 28)
-                        .background(KimaColor.surfaceRaised, in: Circle())
-                        .kimaHitTarget()
                 }
-                .buttonStyle(.plain)
-                .disabled(currentIdx == 0)
 
                 Text(String(format: "%g×", value))
                     .font(KimaType.body)
@@ -174,22 +165,24 @@ private struct SpeedRow: View {
                     .monospacedDigit()
                     .frame(minWidth: 38)
 
-                Button {
+                stepButton("plus", enabled: currentIdx != steps.count - 1) {
                     onChange(steps[min(currentIdx + 1, steps.count - 1)])
-                } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(
-                            currentIdx == steps.count - 1 ? KimaColor.textMuted : KimaColor.textPrimary
-                        )
-                        .frame(width: 28, height: 28)
-                        .background(KimaColor.surfaceRaised, in: Circle())
-                        .kimaHitTarget()
                 }
-                .buttonStyle(.plain)
-                .disabled(currentIdx == steps.count - 1)
             }
         }
         .padding(.vertical, KimaSpacing.xs)
+    }
+
+    private func stepButton(_ systemName: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(enabled ? KimaColor.textPrimary : KimaColor.textMuted)
+                .frame(width: 28, height: 28)
+                .background(KimaColor.surfaceRaised, in: Circle())
+                .kimaHitTarget()
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
     }
 }

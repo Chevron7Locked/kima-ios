@@ -21,8 +21,9 @@ class ArtistPopularityUITests: XCTestCase {
             safeSwipeUp(app)
         }
 
+        // The row's subtitle ends in the count: "album · 12K plays", or "preview · 1.5M plays".
         let counts = app.staticTexts.matching(NSPredicate(
-            format: "label MATCHES[c] %@", "^[0-9]+(\\.[0-9]+)?[KM]$"))
+            format: "label MATCHES[c] %@", "^(.* · )?[0-9]+(\\.[0-9]+)?[KM] plays$"))
         let values = counts.allElementsBoundByIndex.map(\.label)
         print("scaled play counts on the artist page: \(values)")
         XCTAssertGreaterThan(values.count, 0,

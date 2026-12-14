@@ -62,9 +62,7 @@ struct AudiobookActionBar: View {
             // The tap hands the book question and its play action to the controller's one
             // dispatch (ADR 0001): resume/pause while this book holds the player, start from
             // its saved place only when it doesn't.
-            env.player.handleHeroTap(bookId: book.id) {
-                Task { await env.player.playAudiobook(book, client: env.client) }
-            }
+            env.player.handleHeroTap(book: book, client: env.client)
         }
     }
 

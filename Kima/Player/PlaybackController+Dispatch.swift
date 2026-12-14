@@ -43,6 +43,14 @@ extension PlaybackController {
         dispatchHeroTap(owned: isAudiobookLoaded(bookId), start: start)
     }
 
+    /// The audiobook pages' hero tap (detail, series), whole: the book question decides, and
+    /// starting fresh plays `book` from its saved place.
+    func handleHeroTap(book: Audiobook, client: KimaAPIClient) {
+        handleHeroTap(bookId: book.id) {
+            Task { await playAudiobook(book, client: client) }
+        }
+    }
+
     /// The awaited form of the book question, for pages whose start action must fetch before it
     /// can play (CarPlay's book rows re-fetch detail so `progress` is populated): the same one
     /// decision through the same core. When the controller chooses start, the awaited action

@@ -60,10 +60,9 @@ extension PlaybackEngine {
     }
 
     #if DEBUG
-    /// Test-isolation seam: retire the observers that face the host — the
-    /// interruption and route-change tokens and the time-control KVO — so a test driving audio
-    /// in the shared simulator host can't have the engine's mirrors moved under its assertions.
-    /// Every real-audio unit test calls it on its engine before loading a clip.
+    /// Test-isolation seam: drop the shared audio session's interruption and route-change
+    /// observers, so the simulator host can't move the engine's state under a test's assertions.
+    /// The time-control KVO stays: it is this engine's own player, and tests wait on it.
     func detachHostObservers() {
         if let token = interruptionToken {
             NotificationCenter.default.removeObserver(token)
@@ -73,8 +72,6 @@ extension PlaybackEngine {
             NotificationCenter.default.removeObserver(token)
             routeChangeToken = nil
         }
-        timeControlObservation?.invalidate()
-        timeControlObservation = nil
     }
     #endif
 

@@ -25,6 +25,7 @@ class FLACClockTestCase: XCTestCase {
     func makeEngine(sessions: any SessionFactory = .production) -> PlaybackEngine {
         let engine = PlaybackEngine(sessions: sessions)
         engine.activateSession = { _ in }
+        engine.detachHostObservers()
         engine.player.volume = 0
         return engine
     }

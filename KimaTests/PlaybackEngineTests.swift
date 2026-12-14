@@ -11,6 +11,7 @@ final class PlaybackEngineTests: XCTestCase {
         let e = PlaybackEngine()
         e.stallLimit = .milliseconds(stallMs)
         e.activateSession = { _ in }
+        e.detachHostObservers()
         return e
     }
 

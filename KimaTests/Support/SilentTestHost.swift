@@ -2,7 +2,7 @@ import Foundation
 @testable import Kima
 
 // Real-audio tests (FLAC, AIFF, the stall watchdog) drive a `PlaybackEngine` directly: they call its
-// `detachHostObservers()` so the host's audio session can't move the engine's state mid-assertion,
+// `detachHostObservers()` so the host's interruptions and route changes can't move the engine's state,
 // and load this clip. A test that only needs the engine's state scripted takes `PlaybackController.scripted()`.
 
 /// A valid 60-second silent WAV: loads and plays without failing inside the test window, and

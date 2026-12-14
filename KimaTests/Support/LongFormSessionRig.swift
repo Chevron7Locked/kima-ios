@@ -115,4 +115,13 @@ enum NextAnswers {
         """#
     }
     static let endOfShow = #"{"episode":null}"#
+    /// The server's answer to a progress save. A save the client cannot read counts as a failed one, so a stub that
+    /// answers progress saves answers with this.
+    static let progressSaved = #"{"success":true}"#
+
+    /// The answer to a request that is not a "next" ask: a progress save is saved, anything else is empty.
+    static func other(_ request: URLRequest) -> (status: Int, body: Data) {
+        let saved = request.url?.path.hasSuffix("/progress") == true
+        return (200, Data((saved ? progressSaved : "{}").utf8))
+    }
 }

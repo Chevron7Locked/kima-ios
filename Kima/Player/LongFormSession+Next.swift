@@ -93,8 +93,8 @@ extension LongFormSession {
         if policy.marksFinished {
             finishedItemId = episode.id
             let client = client
-            enqueue {
-                _ = try? await client.saveEpisodeProgress(
+            enqueueSave(retrying: true) {
+                try await client.saveEpisodeProgress(
                     podcastId: podcastId, episodeId: episode.id,
                     currentTime: episode.duration, duration: episode.duration, isFinished: true)
             }

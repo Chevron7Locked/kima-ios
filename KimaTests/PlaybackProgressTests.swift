@@ -18,7 +18,7 @@ final class PlaybackProgressTests: XCTestCase {
     }
 
     private func pausedBook() -> PlaybackController {
-        StubURLProtocol.handler = { _ in (200, Data("{}".utf8)) }
+        StubURLProtocol.handler = NextAnswers.other
         let c = controller()
         c.playbackType = .audiobook(oneFileBook)
         c.longFormSession = c.makeLongFormSession(client: .stubbed(), policy: .standard)
@@ -50,7 +50,7 @@ final class PlaybackProgressTests: XCTestCase {
     }
 
     func testFinishingAnEpisodeIsNotUndoneByThePauseAtTheEnd() async throws {
-        StubURLProtocol.handler = { _ in (200, Data("{}".utf8)) }
+        StubURLProtocol.handler = NextAnswers.other
         let c = controller()
         let ep = try Episode.fixture("e1")
         c.playbackType = .podcastEpisode(podcastId: "p", episode: ep, queue: [ep])   // last episode

@@ -1,5 +1,6 @@
 import XCTest
 import UIKit
+import os
 @testable import Kima
 
 /// When a long-form session saves progress (ticket 50), through the session's own seam: a manual clock for the timer,
@@ -8,7 +9,7 @@ import UIKit
 @MainActor
 final class LongFormSessionSavingTests: LongFormNextTestCase {
     override func setUp() {
-        StubURLProtocol.handler = { _ in (200, Data("{}".utf8)) }
+        StubURLProtocol.handler = NextAnswers.other
     }
 
     private func book(loaded: Bool = true) -> LongFormPlaybackType {
@@ -219,7 +220,7 @@ final class LongFormSessionSavingTests: LongFormNextTestCase {
     }
 
     func testAFinishedEpisodeSavesFinishedAndNothingAfterUntilASeek() async throws {
-        StubURLProtocol.handler = { _ in (200, Data(NextAnswers.endOfShow.utf8)) }
+        serve(next: NextAnswers.endOfShow)
         let r = try rig()
         await r.session.episodeEnded(autoplay: false).value
         r.reading.status = .paused
@@ -236,6 +237,52 @@ final class LongFormSessionSavingTests: LongFormNextTestCase {
         r.session.saveProgress()
         await r.flushSaves()
         XCTAssertEqual(currentTimes(r).last, 900, "a seek in a finished episode saves again")
+    }
+
+    // MARK: A finished save that fails
+
+    /// The server refuses the first `failures` progress saves (the finished one is the first these tests send), then
+    /// answers; everything else it answers.
+    private func failFirstSaves(_ failures: Int) {
+        let refused = OSAllocatedUnfairLock(initialState: 0)
+        StubURLProtocol.handler = { request in
+            guard request.url?.path.hasSuffix("/progress") == true else { return (200, Data(NextAnswers.endOfShow.utf8)) }
+            let refuse = refused.withLock { count -> Bool in count += 1; return count <= failures }
+            return refuse ? (500, Data("{}".utf8)) : NextAnswers.other(request)
+        }
+    }
+
+    private func finishedSaves(_ r: LongFormSessionRig) -> [(path: String, body: [String: Any])] {
+        r.saves.filter { $0.body["isFinished"] as? Bool == true }
+    }
+
+    func testAFinishedBookSaveThatFailsOnceIsSentAgain() async throws {
+        failFirstSaves(1)
+        let r = try rig(playing: book(), currentTime: 12)
+        guard case .audiobook(let session) = r.reading.playbackType else { return XCTFail() }
+        r.session.bookFinished(session)
+        await r.flushSaves()
+        XCTAssertEqual(finishedSaves(r).map(\.path), ["/api/audiobooks/b/progress", "/api/audiobooks/b/progress"],
+                       "the refused finished save was not sent again")
+        XCTAssertEqual(r.saves.count, 2, "nothing but the finished save and its retry went out")
+    }
+
+    func testAFinishedEpisodeSaveThatFailsOnceIsSentAgain() async throws {
+        failFirstSaves(1)
+        let r = try rig()
+        await r.session.episodeEnded(autoplay: false).value
+        await r.flushSaves()
+        XCTAssertEqual(finishedSaves(r).map(\.path), Array(repeating: "/api/podcasts/p/episodes/e2/progress", count: 2),
+                       "the refused finished save was not sent again")
+    }
+
+    func testAFinishedSaveIsSentAgainOnlyOnce() async throws {
+        failFirstSaves(.max)
+        let r = try rig(playing: book(), currentTime: 12)
+        guard case .audiobook(let session) = r.reading.playbackType else { return XCTFail() }
+        r.session.bookFinished(session)
+        await r.flushSaves()
+        XCTAssertEqual(finishedSaves(r).count, 2, "one send and one retry, then it gives up")
     }
 
     // MARK: A sample

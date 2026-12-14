@@ -40,7 +40,7 @@ class LongFormNextTestCase: XCTestCase {
                 return (status, Data(next.utf8))
             }
             if path.hasSuffix("/episodes") { return (200, Data(page.utf8)) }
-            return (200, Data("{}".utf8))
+            return NextAnswers.other(request)
         }
     }
 }

@@ -45,7 +45,7 @@ class LongFormSessionTestCase: XCTestCase {
             let path = req.url?.path ?? ""
             if path.hasSuffix("/auth/stream-ticket") { return (200, Data(#"{"ticket":"t","expiresIn":14400}"#.utf8)) }
             if path.hasSuffix("/next"), let nextBody { return (200, Data(nextBody.utf8)) }
-            return (200, Data("{}".utf8))
+            return NextAnswers.other(req)
         }
     }
 

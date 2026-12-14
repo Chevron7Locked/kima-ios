@@ -17,7 +17,7 @@ final class PlaybackLongFormTests: XCTestCase {
             loadedFileIndex: 1))
         c.longFormSession = c.makeLongFormSession(client: .stubbed(), policy: .standard)
         c.longFormSession?.enteredItem(at: 50)
-        StubURLProtocol.handler = { _ in (200, Data("{}".utf8)) }
+        StubURLProtocol.handler = NextAnswers.other
 
         c.scriptedEngine.show(EngineScene(status: .loading))
         c.longFormSession?.saveProgress()

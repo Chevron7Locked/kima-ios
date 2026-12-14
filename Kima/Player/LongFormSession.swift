@@ -185,8 +185,8 @@ final class LongFormSession {
         finishedItemId = book.bookId
         lastSavedTime = book.totalDuration
         let client = client
-        enqueue {
-            _ = try? await client.saveAudiobookProgress(
+        enqueueSave(retrying: true) {
+            try await client.saveAudiobookProgress(
                 bookId: book.bookId, currentTime: book.totalDuration,
                 duration: book.totalDuration, isFinished: true)
         }
@@ -212,16 +212,16 @@ final class LongFormSession {
             guard book.loadedFile != nil else { return }
             let bookTime = book.bookTime(engineTime: now.currentTime)
             guard claimSave(at: bookTime) else { return }
-            enqueue {
-                _ = try? await client.saveAudiobookProgress(
+            enqueueSave {
+                try await client.saveAudiobookProgress(
                     bookId: book.bookId, currentTime: bookTime, duration: book.totalDuration, isFinished: false)
             }
 
         case .podcastEpisode(let podcastId, let episode, _):
             let t = now.currentTime
             guard claimSave(at: t) else { return }
-            enqueue {
-                _ = try? await client.saveEpisodeProgress(
+            enqueueSave {
+                try await client.saveEpisodeProgress(
                     podcastId: podcastId, episodeId: episode.id,
                     currentTime: t, duration: episode.duration, isFinished: false)
             }
@@ -242,6 +242,17 @@ final class LongFormSession {
         saveChain = Task {
             await previous?.value
             await send()
+        }
+    }
+
+    /// `enqueue` for a save to the server. A failed save is dropped, since the next tick carries a newer position;
+    /// a `retrying` one (the finished mark, which nothing else ever sends again) is sent once more first.
+    func enqueueSave(retrying: Bool = false, _ send: @escaping @Sendable () async throws -> Void) {
+        enqueue {
+            do { try await send() } catch {
+                guard retrying else { return }
+                _ = try? await send()
+            }
         }
     }
 }

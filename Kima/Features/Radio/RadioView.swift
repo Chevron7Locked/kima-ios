@@ -95,7 +95,7 @@ struct RadioView: View {
                                     MoodStationPlaceholders(failed: false) {}
                                 case .failed:
                                     MoodStationPlaceholders(failed: true) {
-                                        Task { await vm.retryMoods(using: env.client) }
+                                        Task { await vm.loadMoods(using: env.client) }
                                     }
                                 case .loaded(let stations):
                                     ForEach(stations) { station in
@@ -116,7 +116,7 @@ struct RadioView: View {
                         phaseContent(
                             phase: vm.genresPhase,
                             errorMessage: "couldn't load genre stations.",
-                            onRetry: { Task { await vm.retryGenres(using: env.client) } }
+                            onRetry: { Task { await vm.loadGenres(using: env.client) } }
                         )
                     }
 
@@ -129,7 +129,7 @@ struct RadioView: View {
                         phaseContent(
                             phase: vm.decadesPhase,
                             errorMessage: "couldn't load decade stations.",
-                            onRetry: { Task { await vm.retryDecades(using: env.client) } }
+                            onRetry: { Task { await vm.loadDecades(using: env.client) } }
                         )
                     }
 

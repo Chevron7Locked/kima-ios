@@ -129,7 +129,7 @@ struct LibraryRadioSection: View {
             MoodStationPlaceholders(width: width, failed: false) {}
         case .failed:
             MoodStationPlaceholders(width: width, failed: true) {
-                Task { await vm.retryMoods(using: env.client) }
+                Task { await vm.loadMoods(using: env.client) }
             }
         case .loaded(let moods):
             ForEach(moods) { station in

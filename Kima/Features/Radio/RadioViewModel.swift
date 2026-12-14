@@ -70,10 +70,6 @@ final class RadioViewModel {
         case cancelled
     }
 
-    func retryMoods(using client: KimaAPIClient) async {
-        await loadMoods(using: client)
-    }
-
     /// Some of a mood station's songs, for its tile's covers and artists. Asked without a seed: the server keeps a
     /// listening session per seeded station (a few per listener), so a seeded preview would push out the listener's
     /// real one. Asked once per station per refresh; a failed or cancelled ask is asked again the next time the tile
@@ -104,18 +100,12 @@ final class RadioViewModel {
         }
     }
 
-    func retryGenres(using client: KimaAPIClient) async {
-        await loadGenres(using: client)
-    }
+    // MARK: - Section loaders
 
-    func retryDecades(using client: KimaAPIClient) async {
-        await loadDecades(using: client)
-    }
-
-    // MARK: - Private loaders
-
+    /// One section's load: what `refresh` runs for it and what its try-again button runs. The moods load also asks
+    /// how far the mood analysis has got.
     @discardableResult
-    private func loadMoods(using client: KimaAPIClient) async -> PageLoad<[RadioStation]>.Outcome {
+    func loadMoods(using client: KimaAPIClient) async -> PageLoad<[RadioStation]>.Outcome {
         async let progress: Void = refreshMoodProgress(using: client)
         let outcome = await moodsPage.load { RadioStationData.buildMoodStations(from: try await client.getMoodStations()) }
         await progress
@@ -133,14 +123,14 @@ final class RadioViewModel {
     }
 
     @discardableResult
-    private func loadGenres(using client: KimaAPIClient) async -> PageLoad<[RadioStation]>.Outcome {
+    func loadGenres(using client: KimaAPIClient) async -> PageLoad<[RadioStation]>.Outcome {
         await genresPage.load {
             RadioStationData.buildGenreStations(from: try await client.getGenres().filter { $0.count >= 15 })
         }
     }
 
     @discardableResult
-    private func loadDecades(using client: KimaAPIClient) async -> PageLoad<[RadioStation]>.Outcome {
+    func loadDecades(using client: KimaAPIClient) async -> PageLoad<[RadioStation]>.Outcome {
         await decadesPage.load { RadioStationData.buildDecadeStations(from: try await client.getDecades()) }
     }
 

@@ -245,13 +245,10 @@ private struct PerPageButton: View {
 
 private extension View {
     func refineChip(isActive: Bool) -> some View {
-        background(
+        kimaOutlinedFill(
             isActive ? KimaColor.brand.opacity(0.1) : KimaColor.surface,
-            in: RoundedRectangle(cornerRadius: KimaRadius.card, style: .continuous)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: KimaRadius.card, style: .continuous)
-                .strokeBorder(isActive ? KimaColor.brand.opacity(0.4) : KimaColor.hairline, lineWidth: 1)
+            in: RoundedRectangle(cornerRadius: KimaRadius.card, style: .continuous),
+            edge: isActive ? KimaColor.brand.opacity(0.4) : KimaColor.hairline
         )
     }
 }

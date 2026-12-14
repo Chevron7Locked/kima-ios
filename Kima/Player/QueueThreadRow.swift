@@ -71,9 +71,8 @@ struct QueueThreadRow: View {
 
     private var node: some View {
         Circle()
-            .fill(nodeColor)
+            .kimaOutlinedFill(nodeColor, edge: Color.black.opacity(0.18), edgeWidth: 0.5)
             .frame(width: nodeDiameter, height: nodeDiameter)
-            .overlay(Circle().strokeBorder(Color.black.opacity(0.18), lineWidth: 0.5))
     }
 
     // MARK: - Breathing pulse (current + audible only)

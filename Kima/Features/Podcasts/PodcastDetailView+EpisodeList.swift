@@ -112,14 +112,10 @@ extension PodcastDetailView {
                             .foregroundStyle(episodeFilter == f ? KimaColor.brand : KimaColor.textMuted)
                             .padding(.horizontal, KimaSpacing.md)
                             .padding(.vertical, KimaSpacing.sm)
-                            .background(
-                                Capsule().fill(episodeFilter == f ? KimaColor.brand.opacity(0.14) : Color.clear)
-                            )
-                            .overlay(
-                                Capsule().strokeBorder(
-                                    episodeFilter == f ? KimaColor.brand.opacity(0.55) : KimaColor.hairline,
-                                    lineWidth: 1
-                                )
+                            .kimaOutlinedFill(
+                                episodeFilter == f ? KimaColor.brand.opacity(0.14) : Color.clear,
+                                in: Capsule(),
+                                edge: episodeFilter == f ? KimaColor.brand.opacity(0.55) : KimaColor.hairline
                             )
                             .frame(minHeight: 44)
                             .contentShape(Rectangle())

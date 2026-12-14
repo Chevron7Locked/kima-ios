@@ -31,11 +31,7 @@ struct SoulseekResultRow: View {
     private var formatBadge: some View {
         ZStack {
             RoundedRectangle(cornerRadius: KimaRadius.image, style: .continuous)
-                .fill(KimaColor.surface)
-                .overlay(
-                    RoundedRectangle(cornerRadius: KimaRadius.image, style: .continuous)
-                        .strokeBorder(KimaColor.hairline, lineWidth: 1)
-                )
+                .kimaOutlinedFill(KimaColor.surface)
             Text(result.format.uppercased())
                 .font(KimaType.meta)
                 .foregroundStyle(isLossless ? KimaColor.textPrimary : KimaColor.textMuted)

@@ -90,8 +90,7 @@ struct VibeMapOverlay: View {
             .foregroundStyle(KimaColor.textSecondary)
             .padding(.horizontal, VibeProjection.labelPadX)
             .padding(.vertical, VibeProjection.labelPadY)
-            .background(Capsule().fill(KimaColor.vibeInkWash))
-            .overlay(Capsule().strokeBorder(KimaColor.hairline, lineWidth: 1))
+            .kimaOutlinedFill(KimaColor.vibeInkWash, in: Capsule())
             .fixedSize()
     }
 

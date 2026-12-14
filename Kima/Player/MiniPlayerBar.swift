@@ -121,16 +121,11 @@ struct MiniPlayerBar: View {
             .kimaArtworkTile(cornerRadius: cardRadius)
             // Drop-zone affordance: a quiet accent wash + brighter border while a track
             // drag hovers over the bar (drop-target feedback; accent follows the vibe).
-            .background(
-                RoundedRectangle(cornerRadius: cardRadius, style: .continuous)
-                    .fill(env.accent.color.opacity(dropTargeted ? 0.16 : 0))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: cardRadius, style: .continuous)
-                    .strokeBorder(
-                        dropTargeted ? env.accent.color.opacity(0.85) : Color.clear,
-                        lineWidth: 1.5
-                    )
+            .kimaOutlinedFill(
+                env.accent.color.opacity(dropTargeted ? 0.16 : 0),
+                in: RoundedRectangle(cornerRadius: cardRadius, style: .continuous),
+                edge: dropTargeted ? env.accent.color.opacity(0.85) : Color.clear,
+                edgeWidth: 1.5
             )
             .animation(.easeOut(duration: 0.15), value: dropTargeted)
     }

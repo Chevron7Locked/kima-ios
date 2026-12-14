@@ -46,9 +46,7 @@ struct CoverPlayBadge: View {
                 if isActive || isBusy {
                     Circle().fill(KimaColor.brand)
                 } else {
-                    Circle()
-                        .fill(KimaColor.discGlass)
-                        .overlay(Circle().strokeBorder(KimaColor.hairline, lineWidth: 1))
+                    Circle().kimaOutlinedFill(KimaColor.discGlass)
                 }
                 if isBusy {
                     ProgressView()

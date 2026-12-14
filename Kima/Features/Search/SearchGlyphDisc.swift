@@ -11,9 +11,8 @@ struct SearchGlyphDisc: View {
     var body: some View {
         ZStack {
             Circle()
-                .fill(KimaColor.surface)
+                .kimaOutlinedFill(KimaColor.surface)
                 .frame(width: diameter, height: diameter)
-                .overlay(Circle().strokeBorder(KimaColor.hairline, lineWidth: 1))
             Image(systemName: systemName)
                 .font(.system(size: glyphSize, weight: weight))
                 .foregroundStyle(tint)

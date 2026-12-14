@@ -89,9 +89,7 @@ struct StationPlayDisc: View {
 
     var body: some View {
         ZStack {
-            Circle()
-                .fill(KimaColor.fillQuiet)
-                .overlay(Circle().strokeBorder(KimaColor.hairline, lineWidth: 1))
+            Circle().kimaOutlinedFill(KimaColor.fillQuiet)
             if loading {
                 ProgressView().controlSize(.small).tint(KimaColor.brand)
                     .transition(.opacity)

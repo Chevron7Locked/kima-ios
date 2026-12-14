@@ -1,13 +1,10 @@
 import SwiftUI
 
-// MARK: - Artwork tile
-
 extension View {
-    /// The app's most-repeated visual, named: artwork clipped to a continuous rounded rectangle
-    /// with the shared 1pt hairline edge. Every rounded-rect cover, thumbnail and mosaic tile, and the
-    /// drawn placeholders for missing art, use this; call-site extras (elevation, play badges,
-    /// now-playing overlays) stay outside it. Hero covers pass `KimaRadius.hero`. Circular avatars and
-    /// the 0.5pt sleeve frame are their own treatments.
+    /// Content clipped to a continuous rounded rectangle with the shared 1pt hairline edge: every
+    /// cover, thumbnail and art placeholder, and the card plates that clip what they hold (pass
+    /// `KimaRadius.card`; heroes pass `KimaRadius.hero`). Extras such as badges stay outside it.
+    /// Circular avatars and the 0.5pt sleeve frame are their own treatments.
     func kimaArtworkTile(cornerRadius: CGFloat = KimaRadius.image) -> some View {
         clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .overlay(

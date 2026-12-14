@@ -181,9 +181,7 @@ struct SeriesBlock: View {
                             .foregroundStyle(KimaColor.textMuted)
                     }
                     Spacer(minLength: KimaSpacing.sm)
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(KimaColor.textMuted)
+                    KimaDisclosureChevron(size: 13)
                 }
                 .padding(.horizontal, KimaSpacing.lg)
                 .frame(minHeight: 44)

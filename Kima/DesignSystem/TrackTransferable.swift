@@ -35,6 +35,7 @@ struct TrackDragModifier: ViewModifier {
         }
     }
 }
+
 // MARK: - Play-next drop target
 
 extension View {
@@ -45,12 +46,10 @@ extension View {
         toast: ToastCenter,
         isTargeted: @escaping (Bool) -> Void = { _ in }
     ) -> some View {
-        dropDestination(for: TrackTransferable.self) { payload, _ in
+        dropDestination(for: TrackTransferable.self, action: { payload, _ in
             guard let transfer = payload.first else { return false }
             announcePlayNext(player.playNext(transfer.track), in: toast)
             return true
-        } isTargeted: { targeted in
-            isTargeted(targeted)
-        }
+        }, isTargeted: isTargeted)
     }
 }

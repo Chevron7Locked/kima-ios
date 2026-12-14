@@ -135,7 +135,7 @@ struct StatsFalseStarts: View {
                     Text(arming
                          ? "delete \(pickedStarts(a).formatted(.number)) \(pickedStarts(a) == 1 ? "play" : "plays")?"
                          : "remove skipped plays (\(picked.count.formatted(.number)) \(picked.count == 1 ? "track" : "tracks"))")
-                        .kimaGhostLabel(fill: arming ? KimaColor.dangerFill : KimaColor.surfaceRaised)
+                        .kimaQuietButtonLabel(fill: arming ? KimaColor.dangerFill : KimaColor.surfaceRaised)
                 }
                 .buttonStyle(.plain)
                 .disabled(busy)
@@ -177,15 +177,15 @@ struct StatsFalseStarts: View {
 
     private func toggleIgnored() { showIgnored.toggle(); page = 0 }
 
-    /// The web's quiet ghost button (bg-white/[0.06]) as used by the audit's
-    /// run-on-demand actions — same shape as the intro's, no brand fill.
+    /// The web's quiet secondary button (bg-white/[0.06]) for the audit's run-on-demand
+    /// actions: same shape as the intro's, no brand fill.
     private func auditButton(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: KimaSpacing.sm) {
                 if busy { ProgressView().controlSize(.small).tint(KimaColor.brand) }
                 Text(title)
             }
-            .kimaGhostLabel()
+            .kimaQuietButtonLabel()
         }
         .buttonStyle(.plain)
         .disabled(busy)

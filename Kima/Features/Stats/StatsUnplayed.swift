@@ -28,7 +28,7 @@ struct StatsUnplayed: View {
                         if shuffling { ProgressView().controlSize(.small) }
                         Label("shuffle 40 unplayed", systemImage: "shuffle")
                     }
-                    .kimaGhostLabel()
+                    .kimaQuietButtonLabel()
                 }
                 .buttonStyle(.plain)
                 .disabled(shuffling)

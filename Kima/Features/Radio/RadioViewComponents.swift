@@ -103,11 +103,7 @@ struct HowItWorksPanel: View {
         }
         .padding(KimaSpacing.xl)
         .background(KimaColor.surface)
-        .clipShape(RoundedRectangle(cornerRadius: KimaRadius.card, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: KimaRadius.card, style: .continuous)
-                .strokeBorder(KimaColor.hairline, lineWidth: 1)
-        )
+        .kimaArtworkTile(cornerRadius: KimaRadius.card)
     }
 }
 

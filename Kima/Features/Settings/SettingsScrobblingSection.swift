@@ -94,7 +94,7 @@ struct ScrobblingSection: View {
                         save()
                     } label: {
                         Text(saving ? "saving…" : (clearRequested ? "remove token" : "save"))
-                            .kimaGhostLabel()
+                            .kimaQuietButtonLabel()
                     }
                     .buttonStyle(.plain)
                     .disabled(!dirty || saving)

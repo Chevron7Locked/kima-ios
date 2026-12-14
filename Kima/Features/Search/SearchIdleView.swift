@@ -71,9 +71,7 @@ struct SearchIdlePrompt: View {
 
             Spacer(minLength: 0)
 
-            Image(systemName: "chevron.right")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(KimaColor.textMuted)
+            KimaDisclosureChevron(size: 13)
         }
         .padding(.vertical, KimaSpacing.lg)
         .contentShape(Rectangle())

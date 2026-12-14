@@ -1,20 +1,8 @@
 #!/usr/bin/env python3
-"""Kima artwork-tile guardrail: the named tile rides, it doesn't re-spell.
-
-Ticket 20 named the app's most-repeated visual — clip to a continuous rounded
-rect + 1pt KimaColor.hairline overlay — as `.kimaArtworkTile(cornerRadius:)`
-(Kima/DesignSystem/KimaArtworkTile.swift). The pair had accumulated to 71
-hand-spelled sites because nothing ever flagged it: five lines sit under
-check-duplication.py's eight-line floor by design. This is the mechanical check
-that floor cannot be: a `clipShape(RoundedRectangle` whose hairline strokeBorder
-lands within the next few lines is the pair spelled by hand.
-
-Artwork tiles call the primitive. Non-artwork plates (composed card surfaces,
-the documented 0.5pt sleeve) legitimately clip content
-and stroke the same shape; they sit in BASELINE with their reason — migrate or
-justify, and shrink the list. Never add to it without a one-line why.
-
-Exit 0 = clean (baseline noted), 1 = a new hand-spelled pair. Stdlib-only, fast.
+"""Kima artwork-tile guardrail: a clipShape(RoundedRectangle) with a hairline strokeBorder
+within a few lines is `.kimaArtworkTile(cornerRadius:)` spelled by hand. Covers and card
+plates that clip their content call the primitive; the few plates that can't sit in BASELINE
+with their reason. Exit 0 = clean, 1 = a new hand-spelled pair. Stdlib-only.
 """
 import pathlib
 import re
@@ -26,11 +14,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent / "Kima"
 EXEMPT = {ROOT / "DesignSystem" / "KimaArtworkTile.swift"}
 
 BASELINE = {
-    # Pre-existing non-artwork plates: they clip composited card content, not
-    # artwork, at KimaRadius.card or their own radius. Keep them here with the
-    # reason; a new entry needs its one-line why.
-    "DesignSystem/PaletteBackdropGradient.swift":  "palette plate (card radius, composed gradient content)",
-    "Features/Radio/RadioViewComponents.swift":    "radio dialog plate (padded surface, not artwork)",
+    # Plates the primitive can't draw. A new entry needs its one-line why.
+    "DesignSystem/PaletteBackdropGradient.swift":  "clips only the gradient behind the content, not the content",
     "Player/PlayerSharedViews.swift":              "deliberate 0.5pt sleeve frame — documented treatment",
 }
 

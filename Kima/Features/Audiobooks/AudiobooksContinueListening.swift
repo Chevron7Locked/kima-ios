@@ -6,9 +6,13 @@ import SwiftUI
 
 extension AudiobooksLibraryView {
 
+    /// The width of a tile in the rail under the lead card.
+    private static let railTileWidth: CGFloat = 120
+
     @ViewBuilder
     var continueListeningSection: some View {
         if let book = vm.visibleContinueListening.first {
+            let leadIsAudible = env.player.isAudible(bookId: book.id)
             VStack(alignment: .leading, spacing: 0) {
                 KimaSectionHeader(title: "continue listening")
                 KimaFeatureCard(
@@ -17,18 +21,18 @@ extension AudiobooksLibraryView {
                     byline: book.author,
                     detail: "\(max(0, book.duration - book.currentTime).lengthLabel) left",
                     progress: (book.progressPct ?? 0) / 100,
-                    isAudible: env.player.isAudible(bookId: book.id),
+                    isAudible: leadIsAudible,
                     onPlay: { resume(book) }
                 ) {
                     CoverArtImage(coverId: book.coverUrl, size: 512, cornerRadius: 0, placeholderSymbol: "book")
                 }
-                .accessibilityHint(env.player.isAudible(bookId: book.id) ? "pauses the book" : "plays the book")
+                .accessibilityHint(leadIsAudible ? "pauses the book" : "plays the book")
                 .accessibilityIdentifier("lead-card")
                 .padding(.horizontal, KimaSpacing.lg)
                 .padding(.bottom, KimaSpacing.md)
 
                 if vm.visibleContinueListening.count > 1 {
-                    KimaRail(tileWidth: 120) { width in
+                    KimaRail(tileWidth: Self.railTileWidth) { width in
                         ForEach(vm.visibleContinueListening.dropFirst()) { item in
                             AudiobookCardView(
                                 bookId: item.id, coverId: item.coverUrl, title: item.title, author: item.author,
@@ -46,16 +50,14 @@ extension AudiobooksLibraryView {
         }
     }
 
-    /// Pauses the book when it is the one sounding. Otherwise fetches the full book (tracks, chapters; a
-    /// continue-listening item is only a summary) and plays it.
+    /// The book's own session decides, not what is sounding: a loaded book, paused or playing, pauses or
+    /// resumes in place (`openBook`, ADR 0001). Otherwise fetches the full book (tracks, chapters; a
+    /// continue-listening item is only a summary) and plays it; a failed fetch says so.
     private func resume(_ item: AudiobookContinueItem) {
-        if env.player.isAudible(bookId: item.id) {
-            env.player.togglePlayPause()
-            return
-        }
         Task { @MainActor in
-            guard let book = try? await env.client.getAudiobook(id: item.id) else { return }
-            await env.player.playAudiobook(book, client: env.client)
+            if await !env.player.openBook(id: item.id, client: env.client) {
+                env.player.playerNotice = PlaybackController.bookOpenFailedNotice
+            }
         }
     }
 }

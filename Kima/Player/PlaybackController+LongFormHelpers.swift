@@ -7,6 +7,9 @@ import UIKit
 
 extension PlaybackController {
 
+    /// What the player says when an audiobook's full detail cannot be fetched.
+    static let bookOpenFailedNotice = "couldn't open this audiobook. check your connection and try again."
+
     // MARK: - BookSession builder
 
     func makeBookSession(audiobook: Audiobook, client: KimaAPIClient) async -> BookSession? {
@@ -37,7 +40,7 @@ extension PlaybackController {
             let synth = AudiobookTrack(index: 1, startOffset: 0, duration: full.duration)
             return BookSession(bookId: full.id, totalDuration: full.duration, files: [synth])
         } catch {
-            playerNotice = "couldn't open this audiobook. check your connection and try again."
+            playerNotice = Self.bookOpenFailedNotice
             return nil
         }
     }

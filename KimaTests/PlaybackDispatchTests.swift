@@ -6,7 +6,8 @@ import XCTest
 /// page (ADR 0001 — identity dispatches, never appearance). One test per content kind × the
 /// three decisions: paused-and-owned → resume, audible → pause, not-owned → start fresh.
 @MainActor
-final class PlaybackDispatchTests: XCTestCase {
+final class PlaybackDispatchTests: StubHostTestCase {
+    override class var hostName: String { "open-book.test" }
 
     // MARK: - Track-set heroes (album, playlist, discover)
 
@@ -257,5 +258,56 @@ final class PlaybackDispatchTests: XCTestCase {
 
         XCTAssertTrue(started, "a not-owned tap must finish the page's fetch-and-play action")
         XCTAssertFalse(c.scriptedEngine.wantsPlayback, "starting is the page's job; dispatch must not also toggle")
+    }
+
+    // MARK: - Fetch-then-dispatch book entry (the continue-listening card, CarPlay's rows)
+
+    /// A book that is loaded but paused is the player's session: the tap resumes it where it
+    /// stopped and asks the server for nothing — a re-fetch plus `playAudiobook` restarted it from
+    /// the server's saved spot.
+    func testOpeningThePausedLoadedBookResumesItWithoutAFetch() async throws {
+        let c = PlaybackController.scripted()
+        c.playbackType = .audiobook(BookSession(bookId: "bk1", totalDuration: 100,
+            files: [AudiobookTrack(index: 1, startOffset: 0, duration: 100)]))
+        c.scriptedEngine.show(EngineScene(status: .paused))
+        StubURLProtocol.handler = { _ in (500, Data()) }
+
+        let opened = await c.openBook(id: "bk1", client: client)
+
+        XCTAssertTrue(opened)
+        XCTAssertTrue(c.scriptedEngine.wantsPlayback, "a paused session of this book must resume")
+        XCTAssertEqual(paths, [], "the loaded book is not fetched again")
+    }
+
+    /// Another session holds playback: one fetch of the full book, then it plays.
+    func testOpeningAnotherBookFetchesItOnceThenPlaysIt() async throws {
+        let c = PlaybackController.scripted()
+        c.seedQueue([try Track.fixture("a")])
+        c.scriptedEngine.show(EngineScene(status: .paused))
+        StubURLProtocol.handler = { req in
+            if req.url?.path == "/api/audiobooks/bk1" {
+                return (200, Data(#"{"id":"bk1","title":"the book","author":"a","duration":100}"#.utf8))
+            }
+            return (200, Data(#"{"ticket":"t","expiresIn":14400}"#.utf8))
+        }
+
+        let opened = await c.openBook(id: "bk1", client: client)
+
+        XCTAssertTrue(opened)
+        XCTAssertEqual(paths, ["/api/audiobooks/bk1"])
+        XCTAssertTrue(c.isAudiobookLoaded("bk1"), "the fetched book is now the session")
+    }
+
+    /// The fetch fails: nothing starts, the caller is told, and the session before is untouched.
+    func testOpeningABookThatCannotBeFetchedReportsItAndStartsNothing() async throws {
+        let c = PlaybackController.scripted()
+        c.seedQueue([try Track.fixture("a")])
+        StubURLProtocol.handler = { _ in (500, Data()) }
+
+        let opened = await c.openBook(id: "bk1", client: client)
+
+        XCTAssertFalse(opened)
+        XCTAssertFalse(c.isAudiobookLoaded("bk1"))
+        XCTAssertEqual(paths, ["/api/audiobooks/bk1"])
     }
 }

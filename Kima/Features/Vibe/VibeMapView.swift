@@ -155,12 +155,7 @@ struct VibeMapView: View {
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: {
             if $0 < 100 { safeAreaBottom = $0 }
         }
-        .onChange(of: player.currentTrack?.id) { _, id in
-            swipeState.sync(trackId: id, isPlaying: player.isPlaying)
-        }
-        .onChange(of: player.isPlaying) { _, playing in
-            swipeState.sync(trackId: player.currentTrack?.id, isPlaying: playing)
-        }
+        .syncsSwipeState(swipeState, with: player)
         // Revalidate on every open without clearing the loaded state.
         .task {
             #if DEBUG

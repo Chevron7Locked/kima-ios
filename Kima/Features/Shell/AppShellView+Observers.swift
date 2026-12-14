@@ -26,13 +26,7 @@ extension AppShellView {
         }
         // Whether this account may download and request music: the Acquire buttons read it.
         .task { await env.acquire.refresh(client: env.client) }
-        // Sync swipe state with playback — reset on track change, restore on resume.
-        .onChange(of: player.currentTrack?.id) { _, id in
-            swipeState.sync(trackId: id, isPlaying: player.isPlaying)
-        }
-        .onChange(of: player.isPlaying) { _, playing in
-            swipeState.sync(trackId: player.currentTrack?.id, isPlaying: playing)
-        }
+        .syncsSwipeState(swipeState, with: player)
         // A play request always shows the bar. `sync` keys on the track id, so replaying the
         // track that is already current — tapping "your top 20" while its first track is loaded —
         // leaves a minimized bar minimized: audio restarts and the screen shows nothing.

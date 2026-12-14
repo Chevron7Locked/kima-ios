@@ -132,3 +132,16 @@ final class MiniPlayerSwipeState {
         }
     }
 }
+
+extension View {
+    /// Keeps `swipeState` in step with playback: a new track resets it, resuming restores a
+    /// dismissed bar.
+    func syncsSwipeState(_ swipeState: MiniPlayerSwipeState, with player: PlaybackController) -> some View {
+        onChange(of: player.currentTrack?.id) { _, id in
+            swipeState.sync(trackId: id, isPlaying: player.isPlaying)
+        }
+        .onChange(of: player.isPlaying) { _, playing in
+            swipeState.sync(trackId: player.currentTrack?.id, isPlaying: playing)
+        }
+    }
+}

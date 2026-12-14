@@ -164,8 +164,7 @@ final class PlaybackDispatchTests: StubHostTestCase {
     /// Paused and owned: resume at position; the start action never runs.
     func testAudiobookHeroTapResumesPausedOwnedBook() throws {
         let c = PlaybackController.scripted()
-        c.playbackType = .audiobook(BookSession(bookId: "bk1", totalDuration: 100,
-            files: [AudiobookTrack(index: 1, startOffset: 0, duration: 100)]))
+        c.playbackType = .audiobook(.singleFile(bookId: "bk1"))
         c.scriptedEngine.show(EngineScene(status: .paused))
 
         var started = false
@@ -179,8 +178,7 @@ final class PlaybackDispatchTests: StubHostTestCase {
     /// `audible ? pause : resume` re-spelled exactly this decision from appearance alone.
     func testAudiobookHeroTapPausesWhileAudible() throws {
         let c = PlaybackController.scripted()
-        c.playbackType = .audiobook(BookSession(bookId: "bk1", totalDuration: 100,
-            files: [AudiobookTrack(index: 1, startOffset: 0, duration: 100)]))
+        c.playbackType = .audiobook(.singleFile(bookId: "bk1"))
         c.scriptedEngine.show(.playing)
 
         var started = false
@@ -212,8 +210,7 @@ final class PlaybackDispatchTests: StubHostTestCase {
     /// CarPlay's double-tap guard living in the dispatch, not on the surface.
     func testAwaitedBookHeroTapResumesPausedOwnedBook() async throws {
         let c = PlaybackController.scripted()
-        c.playbackType = .audiobook(BookSession(bookId: "bk1", totalDuration: 100,
-            files: [AudiobookTrack(index: 1, startOffset: 0, duration: 100)]))
+        c.playbackType = .audiobook(.singleFile(bookId: "bk1"))
         c.scriptedEngine.show(EngineScene(status: .paused))
 
         var started = false
@@ -229,8 +226,7 @@ final class PlaybackDispatchTests: StubHostTestCase {
     /// of raw engine state (`!isPlaying`) instead of asking the dispatch.
     func testAwaitedBookHeroTapPausesWhileAudible() async throws {
         let c = PlaybackController.scripted()
-        c.playbackType = .audiobook(BookSession(bookId: "bk1", totalDuration: 100,
-            files: [AudiobookTrack(index: 1, startOffset: 0, duration: 100)]))
+        c.playbackType = .audiobook(.singleFile(bookId: "bk1"))
         c.scriptedEngine.show(.playing)
 
         var started = false
@@ -267,8 +263,7 @@ final class PlaybackDispatchTests: StubHostTestCase {
     /// the server's saved spot.
     func testOpeningThePausedLoadedBookResumesItWithoutAFetch() async throws {
         let c = PlaybackController.scripted()
-        c.playbackType = .audiobook(BookSession(bookId: "bk1", totalDuration: 100,
-            files: [AudiobookTrack(index: 1, startOffset: 0, duration: 100)]))
+        c.playbackType = .audiobook(.singleFile(bookId: "bk1"))
         c.scriptedEngine.show(EngineScene(status: .paused))
         respond(500)
 
@@ -327,8 +322,7 @@ final class PlaybackDispatchTests: StubHostTestCase {
     /// The loaded book resumes with no fetch, so there is nothing to fail and nothing to say.
     func testOpeningThePausedLoadedBookSetsNoNotice() async throws {
         let c = PlaybackController.scripted()
-        c.playbackType = .audiobook(BookSession(bookId: "bk1", totalDuration: 100,
-            files: [AudiobookTrack(index: 1, startOffset: 0, duration: 100)]))
+        c.playbackType = .audiobook(.singleFile(bookId: "bk1"))
         c.scriptedEngine.show(EngineScene(status: .paused))
         respond(500)
 

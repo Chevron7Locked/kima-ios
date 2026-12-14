@@ -100,7 +100,7 @@ final class ArtistDetailPlayAllTests: XCTestCase {
         let body = #"{"tracks":["# + ids.map { #"{"id":"\#($0)","title":"t","duration":1}"# }.joined(separator: ",") + "]}"
         StubURLProtocol.handler = { _ in (200, Data(body.utf8)) }
         let player = PlaybackController.scripted()
-        player.play(tracks: try ["x", "y"].map(Track.fixture), shuffle: true)
+        player.play(tracks: try tracks("x", "y"), shuffle: true)
 
         await ArtistDetailViewModel().startRadio(artist: try artist(withOwnedAlbum: true),
                                                  client: KimaAPIClient.stubbed(), player: player, toast: ToastCenter())

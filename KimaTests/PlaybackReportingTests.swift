@@ -60,7 +60,7 @@ final class PlaybackReportingTests: XCTestCase {
         }
         let c = controller()
         c.apiClient = .stubbed()
-        c.seedQueue(try ["a", "b"].map(Track.fixture))
+        c.seedQueue(try tracks("a", "b"))
         return c
     }
 

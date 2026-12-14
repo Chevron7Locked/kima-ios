@@ -104,7 +104,7 @@ final class LongFormSessionTests: LongFormSessionTestCase {
     /// A shuffled queue with the cursor away from the start: index and shuffle position both non-zero.
     private func controllerWithAShuffledQueueMidway() throws -> PlaybackController {
         let c = try controller(orderSeed: 3)
-        c.seedQueue(try ["a", "b", "c", "d"].map { try Track.fixture($0) }, shuffle: true)
+        c.seedQueue(try tracks("a", "b", "c", "d"), shuffle: true)
         c.seedCursor(at: c.order.playOrder[2])
         XCTAssertNotEqual(c.currentIndex, 0, "the precondition: the cursor is away from the start")
         XCTAssertEqual(c.order.shufflePosition, 2)

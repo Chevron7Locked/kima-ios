@@ -10,7 +10,7 @@ final class PlaybackEngineEventsTests: XCTestCase {
 
     func testAnItemThatEndsLoadsTheNextTrack() async throws {
         let c = PlaybackController.scriptedLoading()
-        c.seedQueue(try ["a", "b"].map { try Track.fixture($0) })
+        c.seedQueue(try tracks("a", "b"))
         c.scriptedEngine.finish()
         await waitUntil(message: "the engine never loaded b") { c.loadedTrackId == "b" }
         XCTAssertEqual(c.currentIndex, 1)
@@ -30,7 +30,7 @@ final class PlaybackEngineEventsTests: XCTestCase {
     func testAnItemThatReachesReadyWarmsTheTrackAfterIt() async throws {
         let c = PlaybackController.scriptedLoading()
         c.apiClient = .stubbed()
-        c.seedQueue(try ["a", "b"].map { try Track.fixture($0) })
+        c.seedQueue(try tracks("a", "b"))
         c.scriptedEngine.ready()
         await waitUntil(message: "nothing was warmed") { !c.scriptedEngine.preparedStreams.isEmpty }
         XCTAssertEqual(c.scriptedEngine.preparedStreams.last?.path, "/api/library/tracks/b/stream")

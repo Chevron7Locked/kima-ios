@@ -9,7 +9,7 @@ final class PlayOrderPlaybackTests: XCTestCase {
 
     private func controller(_ ids: String..., startAt: Int = 0, seed: UInt64 = 1, shuffle: Bool = false) throws -> PlaybackController {
         let c = PlaybackController.scriptedLoading(orderSeed: seed)
-        c.seedQueue(try ids.map { try Track.fixture($0) }, startAt: startAt, shuffle: shuffle)
+        c.seedQueue(try tracks(ids), startAt: startAt, shuffle: shuffle)
         return c
     }
 
@@ -113,14 +113,14 @@ final class PlayOrderPlaybackTests: XCTestCase {
 
     func testPlayStartsAtTheGivenTrack() async throws {
         let c = try controller("a")
-        c.play(tracks: try ["x", "y", "z"].map { try Track.fixture($0) }, startAt: 2)
+        c.play(tracks: try tracks("x", "y", "z"), startAt: 2)
         await waitForLoad(of: "z", c)
         XCTAssertEqual(c.currentIndex, 2)
     }
 
     func testARestoredQueueRestsAtItsCursorWithNothingLoaded() throws {
         let c = try controller()
-        c.hydrateFromServer(queue: try ["x", "y", "z"].map { try Track.fixture($0) }, currentIndex: 1, isShuffle: false)
+        c.hydrateFromServer(queue: try tracks("x", "y", "z"), currentIndex: 1, isShuffle: false)
         XCTAssertEqual(c.queue.map(\.id), ["x", "y", "z"])
         XCTAssertEqual(c.currentIndex, 1)
         XCTAssertNil(c.loadedTrackId)
@@ -212,7 +212,7 @@ final class PlayOrderPlaybackTests: XCTestCase {
 
     func testARestoredShuffledQueueKeepsItsShuffleAndLeadsWithItsCurrentTrack() throws {
         let c = try controller()
-        c.hydrateFromServer(queue: try ["x", "y", "z"].map { try Track.fixture($0) }, currentIndex: 1, isShuffle: true)
+        c.hydrateFromServer(queue: try tracks("x", "y", "z"), currentIndex: 1, isShuffle: true)
         XCTAssertTrue(c.isShuffle)
         XCTAssertEqual(c.order.shuffleOrder.first, 1)
         XCTAssertEqual(c.order.shuffleOrder.sorted(), [0, 1, 2])

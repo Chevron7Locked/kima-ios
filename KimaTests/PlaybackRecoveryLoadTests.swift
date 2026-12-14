@@ -17,7 +17,7 @@ final class PlaybackRecoveryLoadTests: PendingLoadTestCase {
             }
             return (streamStatus, Data())
         }
-        c.seedQueue(try ids.map { try Track.fixture($0) })
+        c.seedQueue(try tracks(ids))
         clearAtTearDown(c)
         return c
     }

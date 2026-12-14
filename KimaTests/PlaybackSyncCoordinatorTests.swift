@@ -27,7 +27,7 @@ final class PlaybackSyncCoordinatorTests: XCTestCase {
 
     private func controller(queued ids: [String]) throws -> PlaybackController {
         let c = PlaybackController.scripted()
-        c.seedQueue(try ids.map(Track.fixture))
+        c.seedQueue(try tracks(ids))
         return c
     }
 

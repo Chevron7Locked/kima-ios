@@ -5,8 +5,6 @@ import XCTest
 /// takes a server-ordered batch whole, and ends when a fetch brings nothing new.
 @MainActor
 final class StationRefillTests: XCTestCase {
-    private func tracks(_ ids: [String]) throws -> [Track] { try ids.map { try Track.fixture($0) } }
-
     func testRefillDropsSongsAlreadyQueued() async throws {
         let queued = try tracks(["a", "b"])
         let session = StationSession(queued: queued, serverOrdered: false) { try self.tracks(["b", "c"]) }

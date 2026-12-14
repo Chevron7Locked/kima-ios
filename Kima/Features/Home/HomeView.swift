@@ -176,6 +176,7 @@ struct HomeView: View {
                         },
                         playingIds: vm.startingIds
                     )
+                    .id("kimaHomeContinue")
                     .kimaEntrance(3)
                 }
 
@@ -264,11 +265,12 @@ struct HomeView: View {
         .kimaMiniPlayerClearance()
         .refreshable { await vm.loadAll(using: env.client, isRefresh: true) }
         #if DEBUG
-        // Screenshot hooks: `-kima-scroll-discovery` / `-kima-scroll-mixes` / `-kima-scroll-radio` scroll the feed to that section so
+        // Screenshot hooks: `-kima-scroll-continue` / `-kima-scroll-discovery` / `-kima-scroll-mixes` / `-kima-scroll-radio` scroll the feed to that section so
         // mid-feed sections can be captured without a (currently unreliable) simulator swipe.
         .task {
             let args = CommandLine.arguments
-            let target = args.contains("-kima-scroll-mixes") ? "kimaHomeMixes"
+            let target = args.contains("-kima-scroll-continue") ? "kimaHomeContinue"
+                : args.contains("-kima-scroll-mixes") ? "kimaHomeMixes"
                 : args.contains("-kima-scroll-discovery") ? "kimaHomeDiscoveryRow"
                 : args.contains("-kima-scroll-radio") ? "kimaHomeRadio" : nil
             guard let target else { return }

@@ -3,7 +3,7 @@ import SwiftUI
 // MARK: - ContinueListeningSection
 
 /// Home section for recently played items ("Continue Listening"). The most recent item leads as a spotlight card:
-/// full width over a smaller rail on compact width, two tiles wide at the head of one fitted rail on regular width.
+/// full width over the Home rail on compact width, two tiles wide at the head of one fitted rail on regular width.
 /// Shown only when `!vm.recentlyListened.isEmpty`. See All goes to the Library tab (`onSeeAll`). A card opens its page
 /// (`onItemTap`, resolved by the caller); its play badge plays it (`onItemPlay`).
 struct ContinueListeningSection: View {
@@ -48,10 +48,10 @@ struct ContinueListeningSection: View {
 
                 let rest = Array(items.dropFirst())
                 if !rest.isEmpty {
-                    KimaRail {
-                        ForEach(rest) { item in card(item, width: 120) }
+                    KimaRail(tileWidth: 148) { width in
+                        ForEach(rest) { item in card(item, width: width) }
                     }
-                    .padding(.top, KimaSpacing.sm)
+                    .padding(.top, KimaSpacing.md)
                 }
             }
         }

@@ -70,7 +70,7 @@ final class ArtistDetailViewModel {
                 // Prefer discovery BY NAME (avoids the failing library-id enrichment path); fall back to the
                 // id only when no name is available (near-guaranteed 404 for a numeric id, but the true cause
                 // is already on the breadcrumb by then).
-                let discoveryKey = (name?.isEmpty == false) ? name! : id
+                let discoveryKey = name.flatMap { $0.isEmpty ? nil : $0 } ?? id
                 return { [self] in
                     do { return try await client.getArtistDiscovery(nameOrMbid: discoveryKey) }
                     catch {

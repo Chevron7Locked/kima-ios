@@ -49,9 +49,10 @@ struct StatsView: View {
                         .font(KimaType.caption)
                         .foregroundStyle(KimaColor.textSecondary)
                 }
-                if let l = vm.data?.listening {
+                if let data = vm.data {
+                    let l = data.listening
                     if hasPlays {
-                        StatsOverview(l: l, s: vm.data!.signature, shelf: vm.data!.shelf, period: period)
+                        StatsOverview(l: l, s: data.signature, shelf: data.shelf, period: period)
                         StatsShape(l: l, period: period)
                         StatsTopLists(l: l, period: period)
                         if l.peak != nil {
@@ -62,17 +63,16 @@ struct StatsView: View {
                                 env.router.hourDrill = HourDrill(dow: dow, hour: hour, period: vm.shownPeriod)
                             })
                         }
-                        StatsMood(s: vm.data!.signature, analysed: vm.data!.shelf.analysis.done, period: period)
-                        StatsEnergy(s: vm.data!.signature)
+                        StatsMood(s: data.signature, analysed: data.shelf.analysis.done, period: period)
+                        StatsEnergy(s: data.signature)
                     } else {
                         StatsNoPlays(period: period)
                     }
-                    StatsUnplayed(shelf: vm.data!.shelf, period: period)
-                    StatsAlsoTrue(s: vm.data!.signature, spoken: vm.data!.spoken, l: l, period: period)
+                    StatsUnplayed(shelf: data.shelf, period: period)
+                    StatsAlsoTrue(s: data.signature, spoken: data.spoken, l: l, period: period)
                 }
                 StatsFalseStarts()
             }
-            .scrollTargetLayout()
             // Pad before the viewport frame: the reverse order puts the padding outside the viewport,
             // so content is 32pt too wide and clips at both edges.
             .padding(.horizontal, KimaSpacing.lg)

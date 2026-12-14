@@ -38,12 +38,9 @@ struct StatsView: View {
 
     private var content: some View {
         let period = vm.shownPeriod
-        // ScrollViewReader, not .scrollPosition(id:): a nil scrollPosition
-        // binding on a LazyVStack makes the page bounce mid-load (run 11 tree:
-        // offset -1222 at the first assertion, back to 0 at the screenshot —
-        // LazyVStack pruned the header+picker from AX while scrolled).
-        return ScrollViewReader { proxy in
-        ScrollView {
+        // No .scrollPosition(id:): a nil binding on a LazyVStack makes the page bounce mid-load
+        // (LazyVStack pruned the header+picker from AX while scrolled).
+        return ScrollView {
             LazyVStack(alignment: .leading, spacing: KimaSpacing.xxl) {
                 header(period)
                 if vm.failed {
@@ -74,7 +71,6 @@ struct StatsView: View {
                     StatsAlsoTrue(s: vm.data!.signature, spoken: vm.data!.spoken, l: l, period: period)
                 }
                 StatsFalseStarts()
-                    .id("false-starts")
             }
             .scrollTargetLayout()
             // Pad before the viewport frame: the reverse order puts the padding outside the viewport,
@@ -85,17 +81,6 @@ struct StatsView: View {
         }
         .kimaScrollTopGround()
         .kimaMiniPlayerClearance()
-        // The /stats#false-starts target lands at the audit; only that anchor scrolls, otherwise the
-        // page starts at the top. Not .scrollPosition(id:): a nil binding on a LazyVStack scrolls to the end.
-        .onAppear {
-            if env.router.statsScrollToAudit {
-                env.router.statsScrollToAudit = false
-                DispatchQueue.main.async {
-                    withAnimation { proxy.scrollTo("false-starts", anchor: .top) }
-                }
-            }
-        }
-        }
     }
 
     private func header(_ period: StatsPeriod) -> some View {

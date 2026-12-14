@@ -180,7 +180,7 @@ final class AppWalkthroughUITests: XCTestCase {
     // MARK: - The walk
 
     func testWalkTheWholeApp() throws {
-        app.launchArguments = ["-kima-no-whatsnew", "-kima-log-dump"]
+        app.launchArguments = ["-kima-log-dump"]
         app.launch()
         XCTAssertTrue(app.tabBars.buttons["home"].waitForExistence(timeout: 30), "the app never reached its tabs")
         sleep(6)
@@ -257,9 +257,6 @@ final class AppWalkthroughUITests: XCTestCase {
                 sleep(4)
                 scrollPage(name, swipes: page == "stats" || page == "settings" ? 10 : 4)
                 if page == "playlists" || page == "browse playlists" { openFirst("\(name)-open") }
-                if page == "settings", tap("changelog", swipes: 10, step: "changelog") {
-                    sleep(3); scrollPage("changelog", swipes: 3); back()
-                }
                 back()
             }
 

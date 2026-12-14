@@ -16,7 +16,7 @@ final class PodcastTransportUITests: XCTestCase {
 
     /// Launch onto the seeded "seed station" detail page with a podcast session whose engine is in `mode`.
     private func launch(seeded mode: String) {
-        app.launchArguments = ["-kima-fake-signed-in", "-kima-no-whatsnew",
+        app.launchArguments = ["-kima-fake-signed-in",
                                "-kima-open", "podcast", "-kima-fake-podcast", mode]
         app.launch()
         XCTAssertTrue(app.staticTexts["continue listening"].waitForExistence(timeout: 30),

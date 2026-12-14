@@ -135,7 +135,7 @@ extension AppShellView {
         case "browse-playlist":  env.router.selectedTab = .home
         case "podcast", "podcast-chart", "podcast-preview": env.router.selectedTab = .podcasts
         case "settings", "search": env.router.selectedTab = .more
-        case "designlab", "licenses", "changelog", "discover": env.router.selectedTab = .more
+        case "designlab", "licenses", "discover": env.router.selectedTab = .more
         case "stats": env.router.selectedTab = .more
         case "vibe":               env.router.showVibeMap = true
         case "activity":           showActivity = true

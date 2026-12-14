@@ -5,7 +5,6 @@ import SwiftUI
 struct SettingsAboutSection: View {
     @Environment(AppEnvironment.self) private var env
     @State private var update: ServerUpdateStatus?
-    @State private var openCount = 0
 
     private var versionString: String {
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"
@@ -31,20 +30,6 @@ struct SettingsAboutSection: View {
             if let update {
                 KimaHairline()
                 serverVersionRow(update)
-            }
-
-            KimaHairline()
-
-            SettingsNavRow(destination: { ChangelogView() }) {
-                HStack(spacing: KimaSpacing.sm) {
-                    Text("changelog")
-                    Spacer(minLength: 0)
-                    if openCount > 0 {
-                        Text("\(openCount) open")
-                            .font(KimaType.caption)
-                            .foregroundStyle(KimaColor.textSecondary)
-                    }
-                }
             }
 
             KimaHairline()
@@ -77,13 +62,10 @@ struct SettingsAboutSection: View {
             SettingsNavRow(destination: { IssueReportsView() }) { Text("issue reports") }
         }
         .padding(.horizontal, KimaSpacing.lg)
-        // Re-read on every appearance: an open item can settle on the server between visits.
+        // Re-read on every appearance: the server can be updated between visits.
         .task {
-            async let status = try? env.client.getServerUpdateStatus()
-            async let open = try? env.client.getOpenRequirementCount()
-            // A failed check keeps what the rows already show.
-            if let status = await status { update = status }
-            if let open = await open { openCount = open }
+            // A failed check keeps what the row already shows.
+            if let status = try? await env.client.getServerUpdateStatus() { update = status }
         }
     }
 

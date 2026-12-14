@@ -13,7 +13,7 @@ enum DebugDeepLink {
     static var requested: String? { launchArgValue("-kima-open") }
 
     /// The value following a `<flag>` launch arg, else nil (e.g.
-    /// `-kima-whatsnew 2` → "2"). Shared by the launch-arg probes.
+    /// `-kima-open album` → "album"). Shared by the launch-arg probes.
     static func launchArgValue(_ flag: String) -> String? {
         let args = CommandLine.arguments
         guard let i = args.lastIndex(of: flag), i + 1 < args.count else { return nil }

@@ -10,7 +10,7 @@ final class QueueReorderUITests: XCTestCase {
     override func tearDown() { app.terminate() }
 
     private func openQueue(tracks: Int) {
-        app.launchArguments = ["-kima-fake-signed-in", "-kima-no-whatsnew", "-kima-fake-queue", "\(tracks)",
+        app.launchArguments = ["-kima-fake-signed-in", "-kima-fake-queue", "\(tracks)",
                                "-kima-open", "queue"]
         app.launch()
         XCTAssertTrue(app.staticTexts["queue-sheet-up-next"].waitForExistence(timeout: 20))

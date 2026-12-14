@@ -3,7 +3,7 @@ import XCTest
 /// Home "made for you" rail and the mood mixer button (v1 /mixes contract). Uses the
 /// simulator's saved production session. It opens the mixer and checks the five mood tiles
 /// exist, but NEVER taps a mood tile or any save action: saving overwrites the account's
-/// single saved mood mix, which WhatsNewUITests depends on.
+/// single saved mood mix, on a production account the tests only read.
 final class MixesUITests: XCTestCase {
 
     override func setUp() { continueAfterFailure = false }
@@ -11,10 +11,6 @@ final class MixesUITests: XCTestCase {
     @MainActor
     func testMixesRailAndMoodMixerRender() throws {
         let app = XCUIApplication()
-        // `-kima-no-whatsnew`: the whats-new gate is a full-screen sheet; with a release pending
-        // for the account it covers the home feed's top section, where the mood mixer button is,
-        // and nothing scrolls into view. See DebugCardPlayDelay.swift.
-        app.launchArguments = ["-kima-no-whatsnew"]
         app.launch()
 
         // Scroll by frame, not isHittable: a partly-visible element reports hittable while its

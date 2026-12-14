@@ -15,10 +15,7 @@ class CardPlayFeedbackUITests: XCTestCase {
     @MainActor
     func testArtistCardPlayShowsLoadingThenPlays() throws {
         let app = XCUIApplication()
-        // `-kima-no-whatsnew`: the whats-new gate is a full-screen sheet; with a release pending
-        // for the account it covers the grid's "play <artist>" badges and every tap is
-        // "not hittable". See DebugCardPlayDelay.swift.
-        app.launchArguments = ["-kima-tab", "1", "-kima-card-play-delay", "2500", "-kima-no-whatsnew"]
+        app.launchArguments = ["-kima-tab", "1", "-kima-card-play-delay", "2500"]
         app.launch()
 
         // The app restores the last played track, and that chrome sits over the bottom of the grid:

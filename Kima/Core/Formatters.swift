@@ -81,3 +81,12 @@ enum Formatters {
         parseISO8601(string).map(relativeTimeString(from:)) ?? ""
     }
 }
+
+extension String {
+    /// Server prose arrives sentence-cased; the app is lowercase. Lowercases only the first letter, so proper
+    /// nouns inside the sentence keep their case.
+    func lowercasedFirstSentence() -> String {
+        guard let first = self.first, first.isUppercase else { return self }
+        return first.lowercased() + self.dropFirst()
+    }
+}

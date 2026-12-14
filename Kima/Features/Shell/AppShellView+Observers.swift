@@ -24,7 +24,8 @@ extension AppShellView {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             keyboardUp = false
         }
-        .task { await whatsNewGateLoad() }
+        // Whether this account may download and request music: the Acquire buttons read it.
+        .task { await env.acquire.refresh(client: env.client) }
         // Sync swipe state with playback — reset on track change, restore on resume.
         .onChange(of: player.currentTrack?.id) { _, id in
             swipeState.sync(trackId: id, isPlaying: player.isPlaying)

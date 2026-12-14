@@ -10,9 +10,7 @@ class HomeCardPlayUITests: XCTestCase {
     @MainActor
     func testMixCardPlayShowsLoadingThenPlays() throws {
         let app = XCUIApplication()
-        // `-kima-no-whatsnew` keeps the whats-new gate (a full-screen sheet over the home feed,
-        // server-pending per release) from covering the rail card this test taps.
-        app.launchArguments = ["-kima-tab", "0", "-kima-card-play-delay", "2500", "-kima-no-whatsnew"]
+        app.launchArguments = ["-kima-tab", "0", "-kima-card-play-delay", "2500"]
         app.launch()
 
         let card = app.buttons.matching(NSPredicate(format: "identifier == %@", "mix-card")).firstMatch
@@ -45,8 +43,7 @@ class HomeCardPlayUITests: XCTestCase {
     @MainActor
     func testContinueListeningBadgeSpinsWhileTheItemIsFetched() throws {
         let app = XCUIApplication()
-        // `-kima-no-whatsnew`: see the note in the mix test.
-        app.launchArguments = ["-kima-tab", "0", "-kima-card-play-delay", "2500", "-kima-no-whatsnew"]
+        app.launchArguments = ["-kima-tab", "0", "-kima-card-play-delay", "2500"]
         app.launch()
 
         // The rail cards carry the "play <title>" accessibility label; the spotlight card says

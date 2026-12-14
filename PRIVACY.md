@@ -52,7 +52,7 @@ makes is in its network source files.
 
 ## 5. Changes
 
-If this policy changes, the app's about screen and the changelog will say so, with the date.
+If this policy changes, the app's about screen will say so, with the date.
 
 ## 6. Source code
 

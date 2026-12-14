@@ -117,11 +117,6 @@ struct HomeView: View {
             guard vm.hasLoadedOnce else { return }
             await vm.loadAll(using: env.client, isRefresh: true)
         }
-        // The what's-new panel cleared the saved mood mix (rebuild/remove) — drop its card
-        // from the rail. Posted by MoodMixChoiceView (WhatsNewComponents.swift).
-        .onReceive(NotificationCenter.default.publisher(for: .kimaMoodMixCleared)) { _ in
-            Task { await vm.reloadMixes(using: env.client) }
-        }
         #if DEBUG
         .modifier(HomeDebugHooks(
             showMixerDebug: $showMixerDebug, showVibeMap: $showVibeMap,

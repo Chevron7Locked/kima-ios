@@ -18,7 +18,6 @@ enum LibraryRoute: Hashable {
     /// Deep-link-only settings screens (no user path reaches these from tabs).
     case designlab
     case licenses
-    case changelog
     #endif
 }
 
@@ -46,8 +45,6 @@ struct LibraryRouteDestination: View {
             DesignLabView()
         case .licenses:
             LicensesView()
-        case .changelog:
-            ChangelogView()
         #endif
         }
     }

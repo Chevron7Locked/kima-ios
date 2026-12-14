@@ -50,7 +50,7 @@ struct PrivacyPolicyView: View {
                 }
 
                 block("changes") {
-                    Text("if this policy changes, the app's about screen and the changelog will say so, with the date.")
+                    Text("if this policy changes, the app's about screen will say so, with the date.")
                 }
 
                 block("source code") {

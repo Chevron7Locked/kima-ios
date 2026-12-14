@@ -17,12 +17,4 @@ enum DebugCardPlayDelay {
         try? await Task.sleep(for: .milliseconds(millis))
     }
 }
-
-/// DEBUG-only suppression of the whats-new gate: `-kima-no-whatsnew`. The gate is server-decided
-/// (GET /whats-new/pending records nothing locally), so a release pending for the signed-in account
-/// covers every UI suite's screen with a full-screen sheet. Suppressing it here leaves the app, the
-/// API and the server-side record untouched — no account marks its release window seen.
-enum DebugNoWhatsNew {
-    static let enabled: Bool = CommandLine.arguments.contains("-kima-no-whatsnew")
-}
 #endif

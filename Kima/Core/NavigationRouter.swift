@@ -14,8 +14,7 @@ enum AppTab: Int, Hashable {
 final class NavigationRouter {
     /// Bound to AppShellView's TabView selection.
     var selectedTab: AppTab = .home
-    /// One-shot "open the stats page" request (whats-new gate go-to-target →
-    /// More tab, at the false-starts section).
+    /// One-shot "open the stats page" request (the full player's stats button → More tab).
     /// The More tab consumes it by presenting stats and clearing the flag.
     var statsRequest = false
     /// The hour-drill cell the stats clock asked to open. AppShellView presents it, not StatsView: a `.sheet`
@@ -35,9 +34,6 @@ final class NavigationRouter {
     /// A pending false-starts audit confirmation, presented by AppShellView
     /// (see StatsConfirm — dialogs from inside a tab publish no AX elements).
     var statsConfirm: StatsConfirm?
-    /// Companion to statsRequest for the #false-starts anchor (whats-new gate
-    /// only — a bare deep link opens stats at the top, web parity).
-    var statsScrollToAudit = false
 
     /// A Library route awaiting consumption by LibraryView. Set by `open`, cleared by LibraryView
     /// once appended to its NavigationStack. (Per-tab typed paths can't share one route type, so

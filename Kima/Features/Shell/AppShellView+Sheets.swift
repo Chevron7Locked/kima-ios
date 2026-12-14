@@ -11,7 +11,7 @@ extension AppShellView {
         // The stats listening-clock hour drill. Presented HERE, not by
         // StatsView: a sheet inside a tab's NavigationStack renders dark and
         // publishes zero accessibility elements (probe: sheets=0, done button
-        // absent); root sheets are fully queryable (queue/sleep/whats-new).
+        // absent); root sheets are fully queryable (queue/sleep).
         .sheet(item: Binding(get: { env.router.hourDrill }, set: { env.router.hourDrill = $0 })) { drill in
             StatsHourSheet(weekday: drill.dow, hour: drill.hour, period: drill.period)
                 .appEnvironment(env, toastCenter)
@@ -44,18 +44,6 @@ extension AppShellView {
         .sheet(item: playlistPickerSource) { _ in
             PlaylistPickerSheet()
                 .appEnvironment(env, toastCenter)
-        }
-        // What's-new release window — app-level gate (web parity: AuthenticatedLayout
-        // mounts WhatsNewGate). Queue + server-side dismissals live in env.whatsNew.
-        // Blockers close by button only — swipe-to-close is a non-answer by design.
-        .sheet(item: whatsNewCurrent) { release in
-            WhatsNewSheetView(
-                release: release,
-                onClose: { env.whatsNew.closeCurrent() },
-                onGoToTarget: { deliverWhatsNewTarget(path: $0) }
-            )
-            .presentationDetents([.large])
-            .appEnvironment(env, toastCenter)
         }
     }
 

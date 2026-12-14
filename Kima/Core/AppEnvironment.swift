@@ -74,12 +74,6 @@ final class AppEnvironment {
     /// dismiss/reopen. VibeMapView receives it as `@Bindable var vm`.
     let vibeMapViewModel = VibeMapViewModel()
 
-    /// What's-new release-window gate. Owned here (not in AppShellView) so the pending
-    /// queue is fetched ONCE per authenticated session and shared across
-    /// remounts. AppEnvironment's lifetime is exactly one
-    /// authed session (created in RootView, nilled on sign-out).
-    let whatsNew: WhatsNewGateModel
-
     /// Device-level connectivity monitor. Exposed so shell overlays and feature views can
     /// react to offline/online transitions without each spinning up their own NWPathMonitor.
     let network = NetworkMonitor()
@@ -151,7 +145,6 @@ final class AppEnvironment {
         self.stream = streamSource
         self.events = sseManager
         self.router = NavigationRouter()
-        self.whatsNew = WhatsNewGateModel(client: apiClient)
         self.playlistPicker = PlaylistPickerModel(client: apiClient)
         self.issueReports = IssueReportStore()
         // Wire syncHook before any start() so no mutation events are missed.

@@ -132,7 +132,7 @@ struct MoreView: View {
         .onChange(of: env.events.lastScan) { _, scan in
             if let scan { scanJob.apply(scan) }
         }
-        // Consume a go-to-target from the whats-new gate (routes /stats* here).
+        // Consume a stats request from outside the tab (the full player's stats button).
         // .task covers "tab created by the jump" (onChange misses first render);
         // onChange covers "tab already installed".
         .task { consumeStatsRequest() }
@@ -150,7 +150,6 @@ struct MoreView: View {
             case "discover":  destination = .discover
             case "designlab": path.append(LibraryRoute.designlab)
             case "licenses":  path.append(LibraryRoute.licenses)
-            case "changelog": path.append(LibraryRoute.changelog)
             default:         break
             }
         }

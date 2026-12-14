@@ -8,7 +8,7 @@ import XCTest
 @MainActor
 final class PodcastNextEpisodeTests: XCTestCase {
     private let time = ManualClock()
-    private var gate: ServerGate?
+    private var gate: RequestGate?
 
     override func tearDown() {
         gate?.open()   // a handler still blocked on the gate would hold its connection thread
@@ -18,11 +18,11 @@ final class PodcastNextEpisodeTests: XCTestCase {
 
     /// Playing e2 from a newest-first list [e3, e2, e1]: the list's next row is the OLDER e1. The server answers
     /// "/next" with `next`, once `gate` (when given) lets it.
-    private func controller(next: (status: Int, body: String), gate: ServerGate? = nil) throws -> PlaybackController {
+    private func controller(next: (status: Int, body: String), gate: RequestGate? = nil) throws -> PlaybackController {
         self.gate = gate
         StubURLProtocol.handler = { req in
             if req.url?.path.hasSuffix("/episodes/e2/next") == true {
-                gate?.wait()
+                gate?.hold()
                 return (next.status, Data(next.body.utf8))
             }
             return (200, Data("{}".utf8))
@@ -80,7 +80,7 @@ final class PodcastNextEpisodeTests: XCTestCase {
     }
 
     func testASlowAnswerPlaysTheListsNextRowAndALateOneMovesOn() async throws {
-        let gate = ServerGate()
+        let gate = RequestGate()
         let c = try controller(next: (200, Self.nextIsE3), gate: gate)
         c.handlePodcastEpisodeEnded(autoplay: false)
         await waitUntil(message: "the end is waiting on the answer") { time.sleepers(for: .seconds(3)) == 1 }

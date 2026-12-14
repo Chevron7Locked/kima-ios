@@ -288,7 +288,7 @@ final class DiscoverViewModelTests: XCTestCase {
     func testACancelDuringAPollReadIsNotUndoneByTheReadsAnswer() async throws {
         final class Counter: @unchecked Sendable {
             var reads = 0
-            let slowRead = DispatchSemaphore(value: 0)
+            let slowRead = RequestGate()
             var didAnswer = false
         }
         let counter = Counter()
@@ -297,7 +297,7 @@ final class DiscoverViewModelTests: XCTestCase {
             if path.hasSuffix("batch-status") {
                 counter.reads += 1
                 if counter.reads > 1 {   // the poll's read is slow: it answers when the test says
-                    _ = counter.slowRead.wait(timeout: .now() + 5)
+                    counter.slowRead.hold()
                     counter.didAnswer = true
                 }
                 return (200, Data(#"{"active":false,"generating":true}"#.utf8))
@@ -311,7 +311,7 @@ final class DiscoverViewModelTests: XCTestCase {
         let cancelled = await vm.cancelGeneration(using: KimaAPIClient.stubbed())   // its own session: not behind the slow read
         XCTAssertTrue(cancelled)
         XCTAssertFalse(vm.isGenerating)
-        counter.slowRead.signal()   // the slow read answers "generating" now
+        counter.slowRead.open()   // the slow read answers "generating" now
         await waitUntil(message: "the slow read never answered") { counter.didAnswer }
         await waitUntil(0.3, message: "an answer read before the cancel put generating back", expectTimeout: true) {
             vm.isGenerating

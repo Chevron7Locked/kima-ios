@@ -24,8 +24,8 @@ final class LongFormSessionNextTests: LongFormNextTestCase {
 
     /// An episode that has ended, its answer held at the gate and the session asleep on its deadline.
     private func endWaitingOnAnAnswer(answer: String = NextAnswers.episode("e3")) async throws
-        -> (LongFormSessionRig, ServerGate, Task<Void, Never>) {
-        let gate = ServerGate()
+        -> (LongFormSessionRig, RequestGate, Task<Void, Never>) {
+        let gate = RequestGate()
         serve(next: answer, gate: gate)
         let r = try rig()
         let chosen = r.session.episodeEnded(autoplay: false)
@@ -35,7 +35,7 @@ final class LongFormSessionNextTests: LongFormNextTestCase {
 
     /// The same, with the deadline passed: the list's next row (e1) has played and the answer is still held.
     private func endPastTheDeadline(answer: String = NextAnswers.episode("e3")) async throws
-        -> (LongFormSessionRig, ServerGate) {
+        -> (LongFormSessionRig, RequestGate) {
         let (r, gate, chosen) = try await endWaitingOnAnAnswer(answer: answer)
         r.time.advance(by: .seconds(3))
         await chosen.value
@@ -139,7 +139,7 @@ final class LongFormSessionNextTests: LongFormNextTestCase {
     // MARK: The deadline
 
     func testASlowAnswerPlaysTheListsNextRowAndALateOneMovesToTheServersEpisode() async throws {
-        let gate = ServerGate()
+        let gate = RequestGate()
         serve(gate: gate)
         let r = try rig()
         let chosen = r.session.episodeEnded(autoplay: false)
@@ -156,7 +156,7 @@ final class LongFormSessionNextTests: LongFormNextTestCase {
     }
 
     func testTheDeadlineIsTheSessionsNotAFixedThree() async throws {
-        let gate = ServerGate()
+        let gate = RequestGate()
         serve(gate: gate)
         let r = try LongFormSessionRig(nextDeadline: .seconds(7))
         rigs.append(r)

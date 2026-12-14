@@ -99,13 +99,6 @@ extension LongFormSession {
     }
 }
 
-/// An answer the server holds back until the test lets it go (the stub handler blocks its connection thread on it).
-final class ServerGate: @unchecked Sendable {
-    private let semaphore = DispatchSemaphore(value: 0)
-    func open() { semaphore.signal() }
-    func wait() { semaphore.wait() }
-}
-
 enum NextAnswers {
     /// The server's answer to "what plays after this episode": `id`.
     static func episode(_ id: String) -> String {

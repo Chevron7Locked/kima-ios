@@ -107,16 +107,16 @@ final class StatsViewModelTests: StubHostTestCase {
 
     func testTheOldFiguresStayWhileANewPeriodLoads() async {
         let vm = await loadedPage()
-        let gate = DispatchSemaphore(value: 0)
+        let gate = RequestGate()
         StubURLProtocol.handler = { req in
-            gate.wait()
+            gate.hold()
             return (200, Self.body(period: Self.requested(req), plays: 9))
         }
         vm.period = .m12
         await waitUntil(message: "the page marks itself busy") { vm.reloading }
         XCTAssertEqual(vm.data?.period, "all", "the old figures stay on screen while the new ones load")
         XCTAssertEqual(vm.shownPeriod, .m12, "the control follows the tap while the switch is loading")
-        gate.signal()
+        gate.open()
         await waitUntil(message: "the new figures replace them") { vm.data?.period == "12mo" }
         await waitUntil(message: "the busy flag clears") { !vm.reloading }
     }
@@ -154,14 +154,14 @@ final class StatsViewModelTests: StubHostTestCase {
     func testARetryClearsTheFailureAtOnceNotWhenItLands() async {
         let vm = await failedFirstLoad()
 
-        let gate = DispatchSemaphore(value: 0)
+        let gate = RequestGate()
         StubURLProtocol.handler = { req in
-            gate.wait()
+            gate.hold()
             return (200, Self.body(period: Self.requested(req)))
         }
         vm.retry()
         XCTAssertFalse(vm.failed, "the failure line stays up while the retry loads")
-        gate.signal()
+        gate.open()
         await waitUntil(message: "the retry shows the figures") { vm.data != nil }
     }
 
@@ -169,23 +169,23 @@ final class StatsViewModelTests: StubHostTestCase {
     /// answer arrives before the second's.
     func testASupersededSwitchNeverLands() async {
         let vm = await loadedPage()
-        let first = DispatchSemaphore(value: 0)
-        let second = DispatchSemaphore(value: 0)
+        let first = RequestGate()
+        let second = RequestGate()
         StubURLProtocol.handler = { req in
             let period = Self.requested(req)
-            (period == "30d" ? first : second).wait()
+            (period == "30d" ? first : second).hold()
             return (200, Self.body(period: period))
         }
         vm.period = .d30
         await waitUntil(message: "the first request starts") { StubURLProtocol.requests.count == 1 }
         vm.period = .m12
-        first.signal()
+        first.open()
         await waitUntil(message: "the second request starts") { StubURLProtocol.requests.count == 2 }
         XCTAssertEqual(vm.data?.period, "all", "the superseded switch's figures landed")
         // Let the cancelled load finish (the first response is out by now): it must not end the newer one's spinner.
         for _ in 0..<50 { await Task.yield() }
         XCTAssertTrue(vm.reloading, "the cancelled load cleared the flag of the load that replaced it")
-        second.signal()
+        second.open()
         await waitUntil(message: "the last switch's figures show") { vm.data?.period == "12mo" }
     }
 

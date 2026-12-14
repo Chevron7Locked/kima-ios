@@ -75,7 +75,7 @@ final class LongFormSessionLookupTests: LongFormNextTestCase {
     }
 
     func testAnEarlyAskStillOnItsWayIsNotAskedTwice() async throws {
-        let gate = ServerGate()
+        let gate = RequestGate()
         serve(gate: gate)
         let r = try rig()
         _ = r.session.nextEpisodeLookup(podcastId: "p", episodeId: "e2")

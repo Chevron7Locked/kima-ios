@@ -57,13 +57,13 @@ final class VibeCancellationTests: XCTestCase {
     /// Starts the vibe button's fetch and, while it is in flight, has the map start a song path.
     private func toggleOvertakenBySongPath(_ c: PlaybackController) async throws -> Task<Void, Never> {
         c.seedQueue([try Track.fixture("a")])
-        let gate = DispatchSemaphore(value: 0)
+        let gate = RequestGate()
         let body = similarJSON
-        StubURLProtocol.handler = { _ in _ = gate.wait(timeout: .now() + 2); return (200, body) }
+        StubURLProtocol.handler = { _ in gate.hold(); return (200, body) }
         let toggle = Task { await c.toggleVibeMode(client: .stubbed()) }
         await waitUntil(message: "the fetch never started") { !StubURLProtocol.requests.isEmpty }
         c.queueOrigin = .songPath
-        gate.signal()
+        gate.open()
         await waitUntil(message: "the replace question never opened") { c.vibeReplacePrompt != nil }
         return toggle
     }

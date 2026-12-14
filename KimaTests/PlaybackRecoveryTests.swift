@@ -201,12 +201,12 @@ final class PlaybackRecoveryTests: XCTestCase {
         let c = controller()
         addTeardownBlock { @MainActor in c.scriptedEngine.clear() }
         let asked = expectation(description: "the rebuild asked for a ticket")
-        let gate = DispatchSemaphore(value: 0)
-        defer { gate.signal() }  // an early exit must not leave the stub's queue blocked
+        let gate = RequestGate()
+        defer { gate.open() }  // an early exit must not leave the stub's queue blocked
         StubURLProtocol.handler = { req in
             guard req.url?.path.hasSuffix("/auth/stream-ticket") == true else { return (404, Data()) }
             asked.fulfill()
-            gate.wait()
+            gate.hold()
             return StubURLProtocol.ticketReply("fresh", expiresIn: 3600)
         }
         try arrange(c)
@@ -214,7 +214,7 @@ final class PlaybackRecoveryTests: XCTestCase {
         await fulfillment(of: [asked], timeout: 2)
         XCTAssertEqual(c.scriptedEngine.status, .error, "the skip lands while the rebuild is still fetching")
         await skip(c)
-        gate.signal()
+        gate.open()
         let url = await landed(c)
         XCTAssertNotNil(url, "the rebuild loads")
         return c

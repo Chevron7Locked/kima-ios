@@ -48,19 +48,19 @@ final class PlaylistPickerLoadTests: PlaylistPickerTestCase {
     }
 
     func testReloadShowsTheLoadingStateWhileItFetches() async throws {
-        let gate = DispatchSemaphore(value: 0)
+        let gate = RequestGate()
         StubURLProtocol.handler = { _ in
-            _ = gate.wait(timeout: .now() + 5)
+            gate.hold()
             return (200, Data(Self.playlistsJSON.utf8))
         }
         let model = PlaylistPickerModel(client: .stubbed())
         model.present(.tracks([]))
-        gate.signal()
+        gate.open()
         await model.load()
 
         let reloading = Task { await model.reloadPlaylists() }
         await waitUntil(message: "reload began") { model.isLoadingPlaylists }
-        gate.signal()
+        gate.open()
         await reloading.value
 
         XCTAssertFalse(model.isLoadingPlaylists)
@@ -68,9 +68,9 @@ final class PlaylistPickerLoadTests: PlaylistPickerTestCase {
 
     func testASecondTapWhileAddingDoesNothing() async throws {
         let model = await loadedModel(.tracks(try tracks(2)))
-        let gate = DispatchSemaphore(value: 0)
+        let gate = RequestGate()
         StubURLProtocol.handler = { _ in
-            _ = gate.wait(timeout: .now() + 5)
+            gate.hold()
             return Self.batch(added: 2)
         }
         let first = Task { await model.add(to: Self.chill, toast: toast) }
@@ -82,17 +82,17 @@ final class PlaylistPickerLoadTests: PlaylistPickerTestCase {
 
         XCTAssertEqual(StubURLProtocol.requests.count, 1, "neither tap sent anything")
         XCTAssertNil(toast.current, "and neither said anything")
-        gate.signal()
+        gate.open()
         await first.value
         XCTAssertEqual(batchPaths, ["/api/playlists/p1/items/batch"])
         XCTAssertFalse(model.isAdding)
     }
 
     func testAFlowReplacedWhileItLoadsDoesNotWriteIntoTheNewOne() async throws {
-        let gate = DispatchSemaphore(value: 0)
+        let gate = RequestGate()
         StubURLProtocol.handler = { req in
             if req.url?.path == "/api/playlists" {
-                _ = gate.wait(timeout: .now() + 5)
+                gate.hold()
                 return (200, Data(Self.playlistsJSON.utf8))
             }
             return (404, Data())
@@ -105,7 +105,7 @@ final class PlaylistPickerLoadTests: PlaylistPickerTestCase {
         }
 
         model.present(.tracks(try tracks(1)))
-        gate.signal()
+        gate.open()
         await stale.value
 
         XCTAssertTrue(model.playlists.isEmpty)
@@ -117,10 +117,10 @@ final class PlaylistPickerLoadTests: PlaylistPickerTestCase {
     /// The old flow's album request is held at the server while a new source replaces it; the answer
     /// (`albumAnswer`) must not reach the new flow.
     private func replaceFlowWhileTheAlbumLoads(albumAnswer: (status: Int, body: Data)) async throws -> PlaylistPickerModel {
-        let gate = DispatchSemaphore(value: 0)
+        let gate = RequestGate()
         StubURLProtocol.handler = { req in
             if req.url?.path.hasPrefix("/api/library/albums") == true {
-                _ = gate.wait(timeout: .now() + 5)
+                gate.hold()
                 return albumAnswer
             }
             return (200, Data(Self.playlistsJSON.utf8))
@@ -133,7 +133,7 @@ final class PlaylistPickerLoadTests: PlaylistPickerTestCase {
         }
 
         model.present(.album(id: "new"))
-        gate.signal()
+        gate.open()
         await stale.value
         return model
     }
@@ -183,9 +183,9 @@ final class PlaylistPickerLoadTests: PlaylistPickerTestCase {
 
     func testAnAddFinishingAfterTheSheetWasReplacedDoesNotCloseTheNewOneAndHoldsTheGuardUntilItEnds() async throws {
         let model = await loadedModel(.tracks(try tracks(2)))
-        let gate = DispatchSemaphore(value: 0)
+        let gate = RequestGate()
         StubURLProtocol.handler = { _ in
-            _ = gate.wait(timeout: .now() + 5)
+            gate.hold()
             return Self.batch(added: 2)
         }
         let first = Task { await model.add(to: Self.chill, toast: toast) }
@@ -193,7 +193,7 @@ final class PlaylistPickerLoadTests: PlaylistPickerTestCase {
 
         model.present(.tracks([try Track.fixture("other")]))
         XCTAssertTrue(model.isAdding, "a new flow does not clear the guard of an add still running")
-        gate.signal()
+        gate.open()
         await first.value
 
         XCTAssertNotNil(model.source, "the new sheet stays")
@@ -203,10 +203,10 @@ final class PlaylistPickerLoadTests: PlaylistPickerTestCase {
 
     func testACreateThenAddSendsTheTracksItBeganWithWhenTheSheetIsReplacedMeanwhile() async throws {
         let model = await loadedModel(.tracks(try tracks(2)))
-        let gate = DispatchSemaphore(value: 0)
+        let gate = RequestGate()
         StubURLProtocol.handler = { req in
             if req.url?.path.hasSuffix("/playlists") == true, req.httpMethod == "POST" {
-                _ = gate.wait(timeout: .now() + 5)
+                gate.hold()
                 return (200, Data(#"{"id":"new1","name":"Road trip"}"#.utf8))
             }
             return Self.batch(added: 2)
@@ -215,7 +215,7 @@ final class PlaylistPickerLoadTests: PlaylistPickerTestCase {
         await waitUntil(message: "the create reached the server") { StubURLProtocol.requests.count == 1 }
 
         model.present(.tracks([try Track.fixture("other")]))
-        gate.signal()
+        gate.open()
         await first.value
 
         XCTAssertEqual(batchedIds, [["t1", "t2"]], "not the replaced flow's empty list")
@@ -226,16 +226,16 @@ final class PlaylistPickerLoadTests: PlaylistPickerTestCase {
         StubURLProtocol.handler = Self.artistWithOneFailedAlbum
         let model = await loadedModel(.artist(id: "ar1"))
         XCTAssertEqual(model.failedAlbums, 1)
-        let gate = DispatchSemaphore(value: 0)
+        let gate = RequestGate()
         StubURLProtocol.handler = { _ in
-            _ = gate.wait(timeout: .now() + 5)
+            gate.hold()
             return Self.batch(added: 1)
         }
         let first = Task { await model.add(to: Self.chill, toast: toast) }
         await waitUntil(message: "the add reached the server") { StubURLProtocol.requests.count == 1 }
 
         model.present(.tracks([try Track.fixture("other")]))
-        gate.signal()
+        gate.open()
         await first.value
 
         XCTAssertEqual(toast.current?.message, "added 1 track to Chill. couldn't load 1 album")
@@ -250,15 +250,15 @@ final class PlaylistPickerLoadTests: PlaylistPickerTestCase {
         await model.load()
         XCTAssertFalse(model.isBusy)
 
-        let gate = DispatchSemaphore(value: 0)
+        let gate = RequestGate()
         StubURLProtocol.handler = { _ in
-            _ = gate.wait(timeout: .now() + 5)
+            gate.hold()
             return Self.batch(added: 1)
         }
         let adding = Task { await model.add(to: Self.chill, toast: toast) }
         await waitUntil(message: "the add began") { model.isAdding }
         XCTAssertTrue(model.isBusy, "adding")
-        gate.signal()
+        gate.open()
         await adding.value
     }
 }

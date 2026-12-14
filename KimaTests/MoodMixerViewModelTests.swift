@@ -67,16 +67,16 @@ final class MoodMixerViewModelTests: StubHostTestCase {
 
     /// The sheet closing cancels its load: that is not a failure, so no toast.
     func testALoadCancelledMidFlightSaysNothing() async {
-        let gate = DispatchSemaphore(value: 0)
+        let gate = RequestGate()
         StubURLProtocol.handler = { _ in
-            gate.wait()
+            gate.hold()
             return (200, Self.presets)
         }
         let vm = MoodMixerViewModel()
         let load = Task { await vm.loadPresets(client: client, toast: toast) }
         await waitUntil(message: "the request starts") { !StubURLProtocol.requests.isEmpty }
         load.cancel()
-        gate.signal()
+        gate.open()
         await load.value
         XCTAssertNil(toast.current, "a cancelled load toasted as a failure")
     }
@@ -143,10 +143,10 @@ final class MoodMixerViewModelTests: StubHostTestCase {
     }
 
     func testAMoodInFlightMarksItselfAndASecondTapIsIgnored() async {
-        let gate = DispatchSemaphore(value: 0)
+        let gate = RequestGate()
         StubURLProtocol.handler = { req in
             if req.httpMethod == "POST" { return (200, Data("{}".utf8)) }
-            gate.wait()
+            gate.hold()
             return (200, Self.mix(["a"]))
         }
         let vm = MoodMixerViewModel()
@@ -155,7 +155,7 @@ final class MoodMixerViewModelTests: StubHostTestCase {
         let second = await generate(vm, .chill)
         XCTAssertFalse(second, "a second tap while one runs does nothing")
         XCTAssertEqual(vm.generating, .happy)
-        gate.signal()
+        gate.open()
         let closes = await first.value
         XCTAssertTrue(closes)
         XCTAssertEqual(paths.filter { $0 == "/api/mixes/mood/buckets/chill" }.count, 0)

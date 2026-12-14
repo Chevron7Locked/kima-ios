@@ -8,7 +8,7 @@ import XCTest
 @MainActor
 class LongFormNextTestCase: XCTestCase {
     var rigs: [LongFormSessionRig] = []
-    private var gates: [ServerGate] = []
+    private var gates: [RequestGate] = []
 
     override func tearDown() async throws {
         gates.forEach { $0.open() }   // a handler still blocked on a gate would hold its connection thread
@@ -31,12 +31,12 @@ class LongFormNextTestCase: XCTestCase {
     /// The server answers "/next" with `next` (status 200 unless `status` says otherwise), the page of older episodes
     /// with `page`, and everything else with an empty body. `gate`, when given, holds the "/next" answer.
     func serve(next: String = NextAnswers.episode("e3"), status: Int = 200, page: String = #"{"episodes":[],"total":0}"#,
-               gate: ServerGate? = nil) {
+               gate: RequestGate? = nil) {
         if let gate { gates.append(gate) }
         StubURLProtocol.handler = { request in
             let path = request.url?.path ?? ""
             if path.hasSuffix("/next") {
-                gate?.wait()
+                gate?.hold()
                 return (status, Data(next.utf8))
             }
             if path.hasSuffix("/episodes") { return (200, Data(page.utf8)) }

@@ -54,7 +54,7 @@ final class ActiveDownloadsViewModel {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(30))
                 guard !Task.isCancelled else { break }
-                await self?.fetch(client: client, showSpinner: false)
+                await self?.fetch(client: client)
             }
         }
     }
@@ -66,12 +66,12 @@ final class ActiveDownloadsViewModel {
 
     // MARK: - Load
 
-    /// Initial load (shows the full-screen spinner on first fetch).
+    /// The first load: the full-screen spinner shows until either list arrives.
     func initialLoad(client: KimaAPIClient) async {
-        await fetch(client: client, showSpinner: true)
+        await fetch(client: client)
     }
 
-    private func fetch(client: KimaAPIClient, showSpinner: Bool) async {
+    private func fetch(client: KimaAPIClient) async {
         // Run both requests concurrently, but reconcile each list independently — a
         // failure in one must NOT discard the other's results.
         async let activeOutcome = activePage.load { try await client.getActiveDownloads() }
@@ -94,7 +94,7 @@ final class ActiveDownloadsViewModel {
             toast.show("couldn't cancel the download", style: .error)
         }
         // Success or failure, the server decides: a held row stays, a failed cancel's state is uncertain.
-        await fetch(client: client, showSpinner: false)
+        await fetch(client: client)
     }
 
     /// Cancels every active download in parallel, then re-reads the active list: a row Lidarr
@@ -117,7 +117,7 @@ final class ActiveDownloadsViewModel {
             toast.show("couldn't cancel some downloads", style: .error)
         }
         // Success or partial failure, the server decides which rows remain.
-        await fetch(client: client, showSpinner: false)
+        await fetch(client: client)
     }
 
     // MARK: - Dismiss failed

@@ -14,12 +14,6 @@ enum LongFormPlaybackType: Sendable {
         if case .track = self { return false }
         return true
     }
-
-    /// True only for audiobooks (shuffle/next/prev disabled).
-    var isAudiobook: Bool {
-        if case .audiobook = self { return true }
-        return false
-    }
 }
 
 // MARK: - RepeatMode

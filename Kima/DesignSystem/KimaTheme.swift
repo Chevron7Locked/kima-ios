@@ -16,7 +16,6 @@ enum KimaColor {
     static let surface       = Color(hex: 0x0B0510).opacity(0.80)   // cards / panels (translucent — cosmos bleeds through; sheets/fields use surfaceRaised and stay solid)
     static let surfaceRaised = Color(hex: 0x140B18)   // nested wells / sheets / fields
     static let surfaceHover  = Color(hex: 0x1A1020)   // hover / secondary button
-    static let surfaceActive = Color(hex: 0x201B13)   // selected / active
     static let vibeInk       = Color(hex: 0x08050E)   // vibe map mood labels drawn on the stars; callers set the opacity
     static let vibeInkWash   = vibeInk.opacity(0.42)   // the wash under vibe map labels and mood chips
     static let vibeLeader    = Color(hex: 0xF4EEDE).opacity(0.28)   // the vibe map's line from a selected star to its readout

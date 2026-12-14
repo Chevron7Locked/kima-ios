@@ -104,7 +104,6 @@ private struct SystemVolumeSlider: UIViewRepresentable {
                              for: [.touchDown, .touchDragInside, .touchUpInside, .touchUpOutside, .touchCancel])
             context.coordinator.slider = slider
         }
-        context.coordinator.volumeView = view
         return view
     }
 
@@ -117,7 +116,6 @@ private struct SystemVolumeSlider: UIViewRepresentable {
     final class Coordinator: NSObject {
         let parent: SystemVolumeSlider
         weak var slider: UISlider?
-        var volumeView: MPVolumeView?
         var dragging = false
         private var releaseTimer: Timer?
 

@@ -245,7 +245,7 @@ final class ScanJobTests: ScanJobTestCase {
         gone = nil
         await waitUntil(message: "a closed screen was kept alive by its own scan") { weakJob == nil }
 
-        try await Task.sleep(for: .milliseconds(50))   // a read already in flight lands
+        await waitUntil(message: "a read was still being answered") { server.inFlight == 0 }
         let settled = server.reads
         await waitUntil(quiet, message: "a gone job went on reading", expectTimeout: true) { server.reads > settled }
     }

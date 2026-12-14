@@ -185,7 +185,9 @@ final class PlayOrderPlaybackTests: XCTestCase {
         c.apiClient = .stubbed()
         c.seedRepeat(.one)
         c.prefetchNextStream()
-        try await Task.sleep(for: .milliseconds(200))
+        await waitUntil(0.2, message: "a stream was warmed", expectTimeout: true) {
+            !c.scriptedEngine.preparedStreams.isEmpty
+        }
         XCTAssertTrue(c.scriptedEngine.preparedStreams.isEmpty)
     }
 

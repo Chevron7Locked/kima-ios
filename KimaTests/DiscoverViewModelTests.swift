@@ -158,10 +158,12 @@ final class DiscoverViewModelTests: XCTestCase {
 
     func testARunningWeekIsReadOnItsOwnIntervalNotTheGenerationOne() async throws {
         serve { #"{"active":true,"status":"downloading","generating":true}"# }
-        let vm = DiscoverViewModel(pollInterval: .seconds(60), generationPollInterval: .milliseconds(20))
+        let time = ManualClock()
+        let vm = DiscoverViewModel(pollInterval: .seconds(60), generationPollInterval: .milliseconds(20), clock: time.clock)
         await vm.load(using: KimaAPIClient.stubbed())
-        try await Task.sleep(for: .milliseconds(300))
-        XCTAssertEqual(batchReads(), 1, "a running week is read on the week interval, whatever `generating` says")
+        await waitUntil(message: "the poll never waited out the week interval") { time.sleepers(for: .seconds(60)) == 1 }
+        XCTAssertEqual(time.sleepers(for: .milliseconds(20)), 0, "a running week is read on the week interval, whatever `generating` says")
+        XCTAssertEqual(batchReads(), 1)
         vm.stopPolling()
     }
 
@@ -191,16 +193,25 @@ final class DiscoverViewModelTests: XCTestCase {
     func testTheWeekGetsTheLimitFromWhenItAppeared() async throws {
         let reply = Reply(#"{"active":false,"generating":true}"#)
         serve { reply.body }
-        // 0.4 s is the week's limit; the generation waits past it first (a fixed wait: there is nothing to
-        // poll for while nothing happens). A starved main actor only delays the later assertion.
-        let vm = DiscoverViewModel(pollInterval: .milliseconds(30), generationPollInterval: .milliseconds(20), pollTimeout: 0.4)
+        // 0.4 s is the week's limit; the generation waits past it first, on a clock the test moves by hand.
+        let time = ManualClock()
+        let vm = DiscoverViewModel(pollInterval: .milliseconds(30), generationPollInterval: .milliseconds(20),
+                                   pollTimeout: 0.4, clock: time.clock)
         await vm.load(using: KimaAPIClient.stubbed())
-        try await Task.sleep(for: .milliseconds(600))
+        await waitUntil(message: "the generation was never waited on") { time.sleepers(for: .milliseconds(20)) == 1 }
+        time.advance(by: .milliseconds(600))
+        await waitUntil(message: "the generation was not read again") { time.sleepers(for: .milliseconds(20)) == 1 }
         XCTAssertFalse(vm.stoppedWatchingBuild)
         reply.body = #"{"active":true,"status":"downloading"}"#
-        await waitUntil(message: "the week never showed") { vm.batchStatus?.active == true }
+        time.advance(by: .milliseconds(20))
+        await waitUntil(message: "the week never showed") { time.sleepers(for: .milliseconds(30)) == 1 }
+        XCTAssertEqual(vm.batchStatus?.active, true)
         XCTAssertFalse(vm.stoppedWatchingBuild, "the time the generation waited does not count against the week")
         XCTAssertTrue(vm.isGenerating)
+        time.advance(by: .milliseconds(300))   // inside the week's limit
+        await waitUntil(message: "the week was not read again") { time.sleepers(for: .milliseconds(30)) == 1 }
+        XCTAssertFalse(vm.stoppedWatchingBuild)
+        time.advance(by: .milliseconds(200))   // past it
         await waitUntil(message: "the week was never given up on") { vm.stoppedWatchingBuild }
         vm.stopPolling()
     }
@@ -275,13 +286,20 @@ final class DiscoverViewModelTests: XCTestCase {
     }
 
     func testACancelDuringAPollReadIsNotUndoneByTheReadsAnswer() async throws {
-        final class Counter: @unchecked Sendable { var reads = 0 }
+        final class Counter: @unchecked Sendable {
+            var reads = 0
+            let slowRead = DispatchSemaphore(value: 0)
+            var didAnswer = false
+        }
         let counter = Counter()
         StubURLProtocol.handler = { [weekly] req in
             let path = req.url?.path ?? ""
             if path.hasSuffix("batch-status") {
                 counter.reads += 1
-                if counter.reads > 1 { Thread.sleep(forTimeInterval: 0.3) }   // the poll's read is slow
+                if counter.reads > 1 {   // the poll's read is slow: it answers when the test says
+                    _ = counter.slowRead.wait(timeout: .now() + 5)
+                    counter.didAnswer = true
+                }
                 return (200, Data(#"{"active":false,"generating":true}"#.utf8))
             }
             if path.hasSuffix("/discover/batch") { return (200, Data("{}".utf8)) }
@@ -293,7 +311,11 @@ final class DiscoverViewModelTests: XCTestCase {
         let cancelled = await vm.cancelGeneration(using: KimaAPIClient.stubbed())   // its own session: not behind the slow read
         XCTAssertTrue(cancelled)
         XCTAssertFalse(vm.isGenerating)
-        try await Task.sleep(for: .milliseconds(500))   // the slow read answers "generating" meanwhile
+        counter.slowRead.signal()   // the slow read answers "generating" now
+        await waitUntil(message: "the slow read never answered") { counter.didAnswer }
+        await waitUntil(0.3, message: "an answer read before the cancel put generating back", expectTimeout: true) {
+            vm.isGenerating
+        }
         XCTAssertFalse(vm.isGenerating, "an answer read before the cancel must not put generating back")
     }
 

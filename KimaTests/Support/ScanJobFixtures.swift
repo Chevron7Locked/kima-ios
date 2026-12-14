@@ -19,11 +19,14 @@ final class ScanServer: @unchecked Sendable {
     private let lock = NSLock()
     private var startCount = 0
     private var readCount = 0
+    private var handling = 0
     var onStart: (Int) -> Answer = { _ in (200, #"{"jobId":"7"}"#) }
     var onRead: (Int) -> Answer = { _ in ScanServer.running(10) }
 
     var starts: Int { lock.withLock { startCount } }
     var reads: Int { lock.withLock { readCount } }
+    /// Requests whose answer is still being made: a closure that blocks keeps one here until it returns.
+    var inFlight: Int { lock.withLock { handling } }
 
     /// Routes every request of the test to this server.
     func serve() {
@@ -33,10 +36,12 @@ final class ScanServer: @unchecked Sendable {
     func answer(_ request: URLRequest) -> (status: Int, body: Data) {
         let path = request.url?.path ?? ""
         let (number, answer): (Int, (Int) -> Answer) = lock.withLock {
+            handling += 1
             if path.contains("/library/scan/status/") { readCount += 1; return (readCount, onRead) }
             startCount += 1
             return (startCount, onStart)
         }
+        defer { lock.withLock { handling -= 1 } }
         let result = answer(number)
         return (result.status, Data(result.body.utf8))
     }
@@ -44,18 +49,40 @@ final class ScanServer: @unchecked Sendable {
 
 /// The scan job's waits, injected: records each wait the job asked for and returns after a
 /// millisecond, so a 10 s interval costs nothing and the test reads what the job asked for.
-/// `holdAt` freezes the job inside its nth wait (and every later one) until it is set to nil.
+/// `holdAt` freezes the job inside its nth wait (and every later one) until it is set to nil
+/// (or past the wait the job is in): the job parks, it does not poll, and a cancel frees it.
 @MainActor
 final class RecordedSleeps {
     private(set) var requested: [Duration] = []
-    var holdAt: Int?
+    var holdAt: Int? { didSet { release() } }
+    private var parked: [CheckedContinuation<Void, Never>] = []
+
+    private var isHeld: Bool {
+        guard let holdAt else { return false }
+        return requested.count >= holdAt
+    }
 
     func sleep(_ duration: Duration) async {
         requested.append(duration)
-        while let holdAt, requested.count >= holdAt, !Task.isCancelled {
-            try? await Task.sleep(for: .milliseconds(1))
-        }
+        while isHeld, !Task.isCancelled { await park() }
         try? await Task.sleep(for: .milliseconds(1))
+    }
+
+    /// Waits until `holdAt` changes or the waiting task is cancelled; the caller checks again.
+    private func park() async {
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if Task.isCancelled { continuation.resume() } else { parked.append(continuation) }
+            }
+        } onCancel: {
+            Task { @MainActor in self.release() }
+        }
+    }
+
+    private func release() {
+        let waiting = parked
+        parked = []
+        waiting.forEach { $0.resume() }
     }
 
     /// A job over these waits.
@@ -86,7 +113,8 @@ class ScanJobTestCase: XCTestCase {
     override func tearDown() async throws {
         made.forEach { $0.cancel() }
         made = []
-        try await Task.sleep(for: .milliseconds(50))   // lets a request already past cancel land first
+        // a request already past cancel lands first: nothing is still being answered when the record resets
+        await waitUntil(message: "a scan request was still being answered") { server.inFlight == 0 }
         StubURLProtocol.reset()
     }
 

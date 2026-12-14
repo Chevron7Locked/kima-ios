@@ -41,15 +41,19 @@ final class DiscoverViewModel {
     private let pollInterval: Duration
     private let generationPollInterval: Duration
     private let pollTimeout: TimeInterval
+    /// The poll's waits and its watch clock; a test drives them by hand.
+    private let clock: StreamClock
 
     init(
         pollInterval: Duration = .seconds(20),
         generationPollInterval: Duration = .seconds(10),
-        pollTimeout: TimeInterval = 300
+        pollTimeout: TimeInterval = 300,
+        clock: StreamClock = .live
     ) {
         self.pollInterval = pollInterval
         self.generationPollInterval = generationPollInterval
         self.pollTimeout = pollTimeout
+        self.clock = clock
     }
 
     // MARK: - Computed
@@ -235,10 +239,11 @@ final class DiscoverViewModel {
     private func startPolling(_ client: KimaAPIClient) {
         stopPolling()
         if let status = batchStatus { watchWeek(status) }
+        let sleep = clock.sleep
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
                 guard let interval = await self?.readInterval else { return }
-                try? await Task.sleep(for: interval)
+                try? await sleep(interval)
                 guard let self, !Task.isCancelled else { return }
                 if await self.tick(client) { return }
             }
@@ -249,7 +254,7 @@ final class DiscoverViewModel {
     /// its own task would cancel the playlist refetch that follows. Only a running week is limited
     /// (`pollTimeout`, from when it was first seen); a generation still waiting is read until it ends.
     private func tick(_ client: KimaAPIClient) async -> Bool {
-        if let start = weekWatchStart, Date().timeIntervalSince(start) > pollTimeout {
+        if let start = weekWatchStart, clock.now().timeIntervalSince(start) > pollTimeout {
             endPolling()
             isGenerating = false
             stoppedWatchingBuild = true
@@ -275,7 +280,7 @@ final class DiscoverViewModel {
 
     /// A running week starts the clock the first time it is seen; no week clears it.
     private func watchWeek(_ status: DiscoverBatchStatus) {
-        weekWatchStart = status.active ? (weekWatchStart ?? Date()) : nil
+        weekWatchStart = status.active ? (weekWatchStart ?? clock.now()) : nil
     }
 
     /// Lets go of the running poll without cancelling it.

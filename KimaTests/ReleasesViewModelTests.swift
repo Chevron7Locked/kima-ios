@@ -14,7 +14,7 @@ final class ReleasesViewModelTests: XCTestCase {
         XCTAssertTrue(first)
         guard case .loaded = vm.phase else { return XCTFail("expected loaded") }
 
-        StubURLProtocol.handler = { _ in (500, Data()) }
+        respond(500)
         let second = await vm.load(using: client)
         XCTAssertFalse(second)
         guard case .loaded(let r) = vm.phase else { return XCTFail("feed was blanked") }
@@ -22,7 +22,7 @@ final class ReleasesViewModelTests: XCTestCase {
     }
 
     func testFirstLoadFailureShowsFailed() async {
-        StubURLProtocol.handler = { _ in (500, Data()) }
+        respond(500)
         let vm = ReleasesViewModel()
         _ = await vm.load(using: KimaAPIClient.stubbed())
         guard case .failed = vm.phase else { return XCTFail("expected failed") }

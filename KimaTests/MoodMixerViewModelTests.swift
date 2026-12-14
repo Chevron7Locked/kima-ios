@@ -54,7 +54,7 @@ final class MoodMixerViewModelTests: StubHostTestCase {
     }
 
     func testAFailedLoadToastsOnceAndLeavesTheTilesEmpty() async {
-        StubURLProtocol.handler = { _ in (500, Data()) }
+        respond(500)
         let vm = MoodMixerViewModel()
         await vm.loadPresets(client: client, toast: toast)
         XCTAssertFalse(vm.isLoading, "the sheet shows its tiles, disabled, not a spinner")
@@ -120,7 +120,7 @@ final class MoodMixerViewModelTests: StubHostTestCase {
     }
 
     func testAFailedMixRequestToastsAndKeepsTheSheetOpen() async {
-        StubURLProtocol.handler = { _ in (500, Data()) }
+        respond(500)
         let vm = MoodMixerViewModel()
         let closes = await generate(vm)
         XCTAssertFalse(closes)

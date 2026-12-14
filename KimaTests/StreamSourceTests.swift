@@ -20,7 +20,7 @@ final class StreamSourceTests: KeychainLoginTestCase {
     // MARK: - Playable URL answers
 
     func testFirstAskMintsTheTicketAndTheUrlCarriesItNotTheJwt() async {
-        StubURLProtocol.handler = { _ in (200, Data(#"{"ticket":"st-9","expiresIn":3600}"#.utf8)) }
+        StubURLProtocol.handler = { _ in StubURLProtocol.ticketReply("st-9", expiresIn: 3600) }
         let source = StreamSource(server: server, client: .stubbed(credential: .jwt(jwt)))
         guard case .url(let url) = await source.playableURL(trackId: "trk-1") else {
             return XCTFail("expected a playable URL from a ticketed server")
@@ -32,7 +32,7 @@ final class StreamSourceTests: KeychainLoginTestCase {
     }
 
     func testTicketIsCachedUntilHalfItsLifeAndRenewedAfter() async {
-        StubURLProtocol.handler = { _ in (200, Data(#"{"ticket":"st-9","expiresIn":3600}"#.utf8)) }
+        StubURLProtocol.handler = { _ in StubURLProtocol.ticketReply("st-9", expiresIn: 3600) }
         let time = ManualClock()
         let source = StreamSource(server: server, client: .stubbed(credential: .jwt(jwt)), clock: time.clock)
 
@@ -51,7 +51,7 @@ final class StreamSourceTests: KeychainLoginTestCase {
     /// The mint-side half of the renewal schedule: a ticket with less than a minute of life left
     /// is renewed even while it's younger than half its TTL — that floor exists once, in the module.
     func testTheRenewalPointNeverSitsCloserThanSixtySecondsToExpiry() async {
-        StubURLProtocol.handler = { _ in (200, Data(#"{"ticket":"st-9","expiresIn":90}"#.utf8)) }
+        StubURLProtocol.handler = { _ in StubURLProtocol.ticketReply("st-9", expiresIn: 90) }
         let time = ManualClock()
         let source = StreamSource(server: server, client: .stubbed(credential: .jwt(jwt)), clock: time.clock)
 
@@ -62,7 +62,7 @@ final class StreamSourceTests: KeychainLoginTestCase {
     }
 
     func testConcurrentAsksShareOneInFlightMint() async {
-        StubURLProtocol.handler = { _ in (200, Data(#"{"ticket":"st-9","expiresIn":3600}"#.utf8)) }
+        StubURLProtocol.handler = { _ in StubURLProtocol.ticketReply("st-9", expiresIn: 3600) }
         let source = StreamSource(server: server, client: .stubbed(credential: .jwt(jwt)))
         async let a = source.playableURL(trackId: "trk-a")
         async let b = source.playableURL(trackId: "trk-b")
@@ -75,7 +75,7 @@ final class StreamSourceTests: KeychainLoginTestCase {
     /// The page preview rows ask this source too (album, browse-playlist, artist): the server's
     /// preview proxy path carrying a ticket — no page mints or assembles any of it.
     func testPreviewAnswerCarriesTheTicketOnTheProxyPath() async {
-        StubURLProtocol.handler = { _ in (200, Data(#"{"ticket":"st-9","expiresIn":3600}"#.utf8)) }
+        StubURLProtocol.handler = { _ in StubURLProtocol.ticketReply("st-9", expiresIn: 3600) }
         let source = StreamSource(server: server, client: .stubbed(credential: .jwt(jwt)))
         guard case .url(let url) = await source.previewURL(artistName: "ABBA", trackTitle: "Dancing Queen") else {
             return XCTFail("expected a preview URL from a ticketed server")
@@ -88,7 +88,7 @@ final class StreamSourceTests: KeychainLoginTestCase {
     }
 
     func testPreviewAndPlayAsksShareOneCachedMint() async {
-        StubURLProtocol.handler = { _ in (200, Data(#"{"ticket":"st-9","expiresIn":3600}"#.utf8)) }
+        StubURLProtocol.handler = { _ in StubURLProtocol.ticketReply("st-9", expiresIn: 3600) }
         let source = StreamSource(server: server, client: .stubbed(credential: .jwt(jwt)))
         let clip = await source.previewURL(artistName: "ABBA", trackTitle: "Gimme").url
         XCTAssertNotNil(clip, "the preview answer should have landed a URL")
@@ -99,7 +99,7 @@ final class StreamSourceTests: KeychainLoginTestCase {
 
     func testPreviewAnswerOnATicketlessServerRidesTheLoginToken() async {
         storeLogin(jwt, for: server)
-        StubURLProtocol.handler = { _ in (404, Data()) }
+        respond(404)
         let source = StreamSource(server: server, client: .stubbed(credential: .jwt(jwt)))
         guard case .url(let url) = await source.previewURL(artistName: "ABBA", trackTitle: "Gimme") else {
             return XCTFail("a ticketless server still answers previews with its login token")
@@ -110,7 +110,7 @@ final class StreamSourceTests: KeychainLoginTestCase {
     /// The pages' fallback contract: a mint that fails answers `noTicket` — the page then offers
     /// its payload's raw link (or nothing), and no all-scope token rides the clip URL.
     func testFailedPreviewMintAnswersNoTicketForThePagesToFallBackOn() async {
-        StubURLProtocol.handler = { _ in (500, Data()) }
+        respond(500)
         let source = StreamSource(server: server, client: .stubbed(credential: .jwt(jwt)))
         assertNoAnswer(await source.previewURL(artistName: "ABBA", trackTitle: "Gimme"))
     }
@@ -121,7 +121,7 @@ final class StreamSourceTests: KeychainLoginTestCase {
     /// accepts, so it rides the URL — for THIS server's login and nobody else's.
     func testTicketlessServerFallsBackToItsOwnLoginToken() async {
         storeLogin(jwt, for: server)
-        StubURLProtocol.handler = { _ in (404, Data()) }
+        respond(404)
         let source = StreamSource(server: server, client: .stubbed(credential: .jwt(jwt)))
         guard case .url(let url) = await source.playableURL(trackId: "trk-1") else {
             return XCTFail("a ticketless server still gets a playable URL via the login token")
@@ -131,7 +131,7 @@ final class StreamSourceTests: KeychainLoginTestCase {
 
     func testTicketlessServerNeverFallsBackToAnotherServersToken() async {
         storeLogin(jwt, for: KimaServer(baseURL: URL(string: "https://other.test")!))
-        StubURLProtocol.handler = { _ in (404, Data()) }
+        respond(404)
         let source = StreamSource(server: server, client: .stubbed(credential: .jwt(jwt)))
         assertNoAnswer(await source.playableURL(trackId: "trk-1"))
     }
@@ -167,7 +167,7 @@ final class StreamSourceTests: KeychainLoginTestCase {
     }
 
     func testDroppingTheTicketMakesTheNextAskMintAFreshOne() async {
-        StubURLProtocol.handler = { _ in (200, Data(#"{"ticket":"st-9","expiresIn":3600}"#.utf8)) }
+        StubURLProtocol.handler = { _ in StubURLProtocol.ticketReply("st-9", expiresIn: 3600) }
         let source = StreamSource(server: server, client: .stubbed(credential: .jwt(jwt)))
         _ = await source.playableURL(trackId: "trk-1")
         source.dropTicket()   // what a mid-stream rebuild does first: the server just rejected this ticket
@@ -178,7 +178,7 @@ final class StreamSourceTests: KeychainLoginTestCase {
     // MARK: - Warm keeper and rotation-drop
 
     func testStartingMintsAheadOfTheFirstTapAndSleepsToTheRenewalPoint() async {
-        StubURLProtocol.handler = { _ in (200, Data(#"{"ticket":"st-9","expiresIn":14400}"#.utf8)) }
+        StubURLProtocol.handler = { _ in StubURLProtocol.ticketReply("st-9") }
         let time = ManualClock()
         _ = startedSource(clock: time.clock)
         await waitUntil(message: "the head start is one mint at sign-in, no tap needed") { ticketMints == 1 && !time.requested.isEmpty }
@@ -189,7 +189,7 @@ final class StreamSourceTests: KeychainLoginTestCase {
     /// The schedule floor stated once inside the module: a pathological tiny TTL whose renewal
     /// point is already past must not spin the loop.
     func testKeeperFloorOnATinyTicketLifetime() async {
-        StubURLProtocol.handler = { _ in (200, Data(#"{"ticket":"st-9","expiresIn":40}"#.utf8)) }
+        StubURLProtocol.handler = { _ in StubURLProtocol.ticketReply("st-9", expiresIn: 40) }
         let time = ManualClock()
         _ = startedSource(clock: time.clock)
         await waitUntil { ticketMints == 1 && !time.requested.isEmpty }
@@ -200,7 +200,7 @@ final class StreamSourceTests: KeychainLoginTestCase {
     /// five-minute rhythm instead of never (nil) or instantly (busy loop).
     func testKeeperRhythmOnATicketlessServer() async {
         storeLogin(jwt, for: server)
-        StubURLProtocol.handler = { _ in (404, Data()) }
+        respond(404)
         let time = ManualClock()
         _ = startedSource(clock: time.clock)
         await waitUntil { ticketMints == 1 && !time.requested.isEmpty }
@@ -208,7 +208,7 @@ final class StreamSourceTests: KeychainLoginTestCase {
     }
 
     func testKeeperStopsWhenTheServerRefuses() async {
-        StubURLProtocol.handler = { _ in (500, Data()) }
+        respond(500)
         let time = ManualClock()
         _ = startedSource(clock: time.clock)
         await waitUntil { ticketMints == 1 }
@@ -218,7 +218,7 @@ final class StreamSourceTests: KeychainLoginTestCase {
     }
 
     func testTokenRotationDropsTheTicketAndRemakesItWarm() async {
-        StubURLProtocol.handler = { _ in (200, Data(#"{"ticket":"st-9","expiresIn":14400}"#.utf8)) }
+        StubURLProtocol.handler = { _ in StubURLProtocol.ticketReply("st-9") }
         let time = ManualClock()
         _ = startedSource(clock: time.clock)
         await waitUntil { ticketMints == 1 && !time.requested.isEmpty }
@@ -227,7 +227,7 @@ final class StreamSourceTests: KeychainLoginTestCase {
     }
 
     func testRotationAfterStopDoesNothing() async {
-        StubURLProtocol.handler = { _ in (200, Data(#"{"ticket":"st-9","expiresIn":14400}"#.utf8)) }
+        StubURLProtocol.handler = { _ in StubURLProtocol.ticketReply("st-9") }
         let time = ManualClock()
         let source = startedSource(clock: time.clock)
         await waitUntil { ticketMints == 1 && !time.requested.isEmpty }

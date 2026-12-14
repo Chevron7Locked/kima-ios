@@ -33,7 +33,7 @@ final class AudiobookDetailLoadTests: StubHostTestCase {
     }
 
     func testAFailedFirstLoadShowsTheErrorsOwnText() async {
-        StubURLProtocol.handler = { _ in (500, Data()) }
+        respond(500)
         let vm = AudiobookDetailViewModel()
         await vm.load(id: "b1", client: client)
         var expected = ""
@@ -44,7 +44,7 @@ final class AudiobookDetailLoadTests: StubHostTestCase {
     }
 
     func testARetryAfterAFailedLoadShowsTheBook() async {
-        StubURLProtocol.handler = { _ in (500, Data()) }
+        respond(500)
         let vm = AudiobookDetailViewModel()
         await vm.load(id: "b1", client: client)
         serve(Self.bookJSON)
@@ -56,7 +56,7 @@ final class AudiobookDetailLoadTests: StubHostTestCase {
         serve(Self.bookJSON)
         let vm = AudiobookDetailViewModel()
         await vm.load(id: "b1", client: client)
-        StubURLProtocol.handler = { _ in (500, Data()) }
+        respond(500)
         await vm.load(id: "b1", client: client)
         XCTAssertEqual(vm.audiobook?.title, "the book")
         XCTAssertNil(vm.phase.failureText)

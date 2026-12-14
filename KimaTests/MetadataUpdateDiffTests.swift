@@ -70,7 +70,7 @@ final class MetadataUpdateDiffTests: XCTestCase {
 
     func testSaveWithNoChangesSendsNothing() async throws {
         defer { StubURLProtocol.reset() }
-        StubURLProtocol.handler = { _ in (200, Data("{}".utf8)) }
+        respond(200, "{}")
         let album = try JSONDecoder().decode(Album.self, from: Data(#"{"id":"al1","title":"t"}"#.utf8))
         let vm = MetadataEditorViewModel(kind: .album(album))
         let sent = try await vm.save(client: .stubbed())

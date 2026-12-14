@@ -46,7 +46,7 @@ final class LibraryShelfSummaryTests: XCTestCase {
     }
 
     func testFailureLeavesNoMeter() async {
-        StubURLProtocol.handler = { _ in (500, Data()) }
+        respond(500)
         let s = LibraryShelfSummary()
         await s.load(using: .stubbed())
         XCTAssertNil(s.playedPercent)

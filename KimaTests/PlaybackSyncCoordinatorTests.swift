@@ -36,7 +36,7 @@ final class PlaybackSyncCoordinatorTests: XCTestCase {
     }
 
     func testNoPollingWhileAQueueIsLoaded() async throws {
-        StubURLProtocol.handler = { _ in (200, Data("null".utf8)) }
+        respond(200, "null")
         let c = try controller(queued: ["a"])
         let sync = PlaybackSyncCoordinator(controller: c, client: .stubbed())
         sync.pollInterval = .milliseconds(50)
@@ -47,7 +47,7 @@ final class PlaybackSyncCoordinatorTests: XCTestCase {
     }
 
     func testPollingWhileNothingIsLoaded() async throws {
-        StubURLProtocol.handler = { _ in (200, Data("null".utf8)) }
+        respond(200, "null")
         let c = try controller(queued: [])
         let sync = PlaybackSyncCoordinator(controller: c, client: .stubbed())
         sync.pollInterval = .milliseconds(50)
@@ -62,7 +62,7 @@ final class PlaybackSyncCoordinatorTests: XCTestCase {
         // reach the server while the first is unanswered. `StubURLProtocol` answers one request at a time per client:
         // the newer save could never overtake the older one there, and this test could not fail.
         HeldURLProtocol.heldPath = Self.savePath
-        StubURLProtocol.handler = { _ in (200, Data(#"{"playbackType":"track","currentIndex":0,"isShuffle":false}"#.utf8)) }
+        respond(200, #"{"playbackType":"track","currentIndex":0,"isShuffle":false}"#)
         let c = try controller(queued: ["a", "b"])
         let sync = PlaybackSyncCoordinator(controller: c, client: .held(baseURL: Self.serverURL))
         sync.saveDelay = .milliseconds(10)
@@ -83,7 +83,7 @@ final class PlaybackSyncCoordinatorTests: XCTestCase {
     }
 
     func testSavesInAQuickRowSendOnlyTheNewest() async throws {
-        StubURLProtocol.handler = { _ in (200, Data(#"{"playbackType":"track","currentIndex":0,"isShuffle":false}"#.utf8)) }
+        respond(200, #"{"playbackType":"track","currentIndex":0,"isShuffle":false}"#)
         let c = try controller(queued: ["a", "b", "c"])
         let sync = PlaybackSyncCoordinator(controller: c, client: .stubbed())
         sync.saveDelay = .milliseconds(50)

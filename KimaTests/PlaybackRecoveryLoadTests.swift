@@ -13,7 +13,7 @@ final class PlaybackRecoveryLoadTests: PendingLoadTestCase {
         c.apiClient = .stubbed()
         StubURLProtocol.handler = { req in
             if req.url?.path.hasSuffix("/auth/stream-ticket") == true {
-                return (200, Data(#"{"ticket":"t","expiresIn":14400}"#.utf8))
+                return StubURLProtocol.ticketReply()
             }
             return (streamStatus, Data())
         }

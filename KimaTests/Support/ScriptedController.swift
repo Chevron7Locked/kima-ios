@@ -24,7 +24,7 @@ extension PlaybackController {
     /// that never answers, as `https://192.0.2.1`) passes it.
     @MainActor
     static func scriptedLoading(baseURL: String = "https://stub.test", orderSeed: UInt64? = nil) -> PlaybackController {
-        StubURLProtocol.handler = { _ in (200, Data(#"{"ticket":"t","expiresIn":14400}"#.utf8)) }
+        StubURLProtocol.handler = { _ in StubURLProtocol.ticketReply() }
         return scripted(baseURL: baseURL, orderSeed: orderSeed)
     }
 

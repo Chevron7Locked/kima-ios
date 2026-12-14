@@ -9,22 +9,17 @@ final class LibraryScanStatusTests: XCTestCase {
     override func setUp() { StubURLProtocol.reset() }
     override func tearDown() { StubURLProtocol.reset() }
 
-    /// The status route answers `status`.
-    private func serve(status: Int, body: String = #"{"error":"Job not found"}"#) {
-        StubURLProtocol.handler = { _ in (status, Data(body.utf8)) }
-    }
-
     // MARK: the shared read
 
     func testA404StatusReadIsACompletedScan() async throws {
-        serve(status: 404)
+        respond(404, #"{"error":"Job not found"}"#)
         let status = try await KimaAPIClient.stubbed().libraryScanStatus(jobId: "7")
         XCTAssertEqual(status.status, "completed")
         XCTAssertEqual(status.progress, 100)
     }
 
     func testA500StatusReadStillThrows() async {
-        serve(status: 500, body: "{}")
+        respond(500, "{}")
         do {
             _ = try await KimaAPIClient.stubbed().libraryScanStatus(jobId: "7")
             XCTFail("a 500 must not read as a scan outcome")

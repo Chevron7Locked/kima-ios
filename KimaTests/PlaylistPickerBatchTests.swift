@@ -87,7 +87,7 @@ final class PlaylistPickerBatchTests: PlaylistPickerTestCase {
 
     func testCreateThatFailsAddsNothingAndKeepsTheSheetOpen() async throws {
         let model = await loadedModel(.tracks(try tracks(3)))
-        StubURLProtocol.handler = { _ in (500, Data()) }
+        respond(500)
 
         await model.createAndAdd(named: "Road trip", toast: toast)
 

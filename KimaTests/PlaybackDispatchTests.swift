@@ -270,7 +270,7 @@ final class PlaybackDispatchTests: StubHostTestCase {
         c.playbackType = .audiobook(BookSession(bookId: "bk1", totalDuration: 100,
             files: [AudiobookTrack(index: 1, startOffset: 0, duration: 100)]))
         c.scriptedEngine.show(EngineScene(status: .paused))
-        StubURLProtocol.handler = { _ in (500, Data()) }
+        respond(500)
 
         let opened = await c.openBook(id: "bk1", client: client)
 
@@ -288,7 +288,7 @@ final class PlaybackDispatchTests: StubHostTestCase {
             if req.url?.path == "/api/audiobooks/bk1" {
                 return (200, Data(#"{"id":"bk1","title":"the book","author":"a","duration":100}"#.utf8))
             }
-            return (200, Data(#"{"ticket":"t","expiresIn":14400}"#.utf8))
+            return StubURLProtocol.ticketReply()
         }
 
         let opened = await c.openBook(id: "bk1", client: client)
@@ -303,7 +303,7 @@ final class PlaybackDispatchTests: StubHostTestCase {
     func testOpeningABookThatCannotBeFetchedReportsItAndStartsNothing() async throws {
         let c = PlaybackController.scripted()
         c.seedQueue([try Track.fixture("a")])
-        StubURLProtocol.handler = { _ in (500, Data()) }
+        respond(500)
 
         let opened = await c.openBook(id: "bk1", client: client)
 
@@ -317,7 +317,7 @@ final class PlaybackDispatchTests: StubHostTestCase {
     func testOpeningABookThatCannotBeFetchedSetsThePlayerNotice() async throws {
         let c = PlaybackController.scripted()
         c.seedQueue([try Track.fixture("a")])
-        StubURLProtocol.handler = { _ in (500, Data()) }
+        respond(500)
 
         _ = await c.openBook(id: "bk1", client: client)
 
@@ -330,7 +330,7 @@ final class PlaybackDispatchTests: StubHostTestCase {
         c.playbackType = .audiobook(BookSession(bookId: "bk1", totalDuration: 100,
             files: [AudiobookTrack(index: 1, startOffset: 0, duration: 100)]))
         c.scriptedEngine.show(EngineScene(status: .paused))
-        StubURLProtocol.handler = { _ in (500, Data()) }
+        respond(500)
 
         _ = await c.openBook(id: "bk1", client: client)
 

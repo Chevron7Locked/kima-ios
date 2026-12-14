@@ -15,7 +15,7 @@ final class PlaybackRecoveryTests: XCTestCase {
         let c = PlaybackController.scripted(baseURL: "https://192.0.2.1")
         StubURLProtocol.handler = { req in
             req.url?.path.hasSuffix("/auth/stream-ticket") == true
-                ? (200, Data(#"{"ticket":"fresh","expiresIn":3600}"#.utf8))
+                ? StubURLProtocol.ticketReply("fresh", expiresIn: 3600)
                 : (404, Data())
         }
         return c
@@ -207,7 +207,7 @@ final class PlaybackRecoveryTests: XCTestCase {
             guard req.url?.path.hasSuffix("/auth/stream-ticket") == true else { return (404, Data()) }
             asked.fulfill()
             gate.wait()
-            return (200, Data(#"{"ticket":"fresh","expiresIn":3600}"#.utf8))
+            return StubURLProtocol.ticketReply("fresh", expiresIn: 3600)
         }
         try arrange(c)
         c.scriptedEngine.stall()
@@ -259,7 +259,7 @@ final class PlaybackRecoveryTests: XCTestCase {
         let c = controller()
         c.apiClient = .stubbed()
         c.seedQueue([try Track.fixture("a")])
-        StubURLProtocol.handler = { _ in (401, Data()) }
+        respond(401)
         c.loadCurrentTrack(autoplay: true)
         await waitUntil(message: "the load never failed") { c.scriptedEngine.status == .error }
         XCTAssertEqual(c.scriptedEngine.audioError, "session expired. please sign in again.")
@@ -269,7 +269,7 @@ final class PlaybackRecoveryTests: XCTestCase {
         let c = controller()
         c.apiClient = .stubbed()
         c.seedQueue([try Track.fixture("a")])
-        StubURLProtocol.handler = { _ in (503, Data()) }
+        respond(503)
         c.loadCurrentTrack(autoplay: true)
         await waitUntil(message: "the load never failed") { c.scriptedEngine.status == .error }
         XCTAssertEqual(c.scriptedEngine.audioError, "can't reach your server. tap play to try again.")

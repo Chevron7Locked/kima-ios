@@ -24,7 +24,7 @@ final class PlaylistDetailLoadTests: StubHostTestCase {
     }
 
     func testAFailedLoadShowsThePagesOwnLine() async {
-        StubURLProtocol.handler = { _ in (500, Data()) }
+        respond(500)
         let vm = PlaylistDetailViewModel()
         let landed = await vm.load(id: "p", using: client)
         XCTAssertFalse(landed)
@@ -36,7 +36,7 @@ final class PlaylistDetailLoadTests: StubHostTestCase {
         StubURLProtocol.handler = { _ in (200, Self.playlistJSON(name: "mix", tracks: ["1", "2"])) }
         let vm = PlaylistDetailViewModel()
         await vm.load(id: "p", using: client)
-        StubURLProtocol.handler = { _ in (500, Data()) }
+        respond(500)
         let toast = ToastCenter()
         let landed = await vm.refresh(id: "p", using: client, toast: toast)
         XCTAssertFalse(landed)
@@ -50,7 +50,7 @@ final class PlaylistDetailLoadTests: StubHostTestCase {
         StubURLProtocol.handler = { _ in (200, Self.playlistJSON(name: "mix", tracks: ["1", "2"])) }
         let vm = PlaylistDetailViewModel()
         await vm.load(id: "p", using: client)
-        StubURLProtocol.handler = { _ in (500, Data()) }
+        respond(500)
         let landed = await vm.load(id: "p", using: client)
         XCTAssertFalse(landed)
         XCTAssertEqual(vm.playlist?.items?.count, 2, "a failed revisit replaced the list")
@@ -75,7 +75,7 @@ final class PlaylistDetailLoadTests: StubHostTestCase {
         let vm = PlaylistDetailViewModel()
         let toast = ToastCenter()
         await vm.load(id: "p", using: client)
-        StubURLProtocol.handler = { _ in (500, Data()) }
+        respond(500)
         await vm.toggleReverse(playlistId: "p", using: client, toast: toast)
         XCTAssertEqual(vm.playlist?.items?.map(\.id), ["i1", "i2"], "the optimistic flip was not undone")
         XCTAssertNotEqual(vm.playlist?.reverseOrder, true)

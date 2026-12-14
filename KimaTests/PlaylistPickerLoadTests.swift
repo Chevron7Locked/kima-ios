@@ -246,7 +246,7 @@ final class PlaylistPickerLoadTests: PlaylistPickerTestCase {
         model.present(.tracks([try Track.fixture("t1")]))
         XCTAssertTrue(model.isBusy, "resolving")
 
-        StubURLProtocol.handler = { _ in (404, Data()) }
+        respond(404)
         await model.load()
         XCTAssertFalse(model.isBusy)
 

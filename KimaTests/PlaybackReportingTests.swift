@@ -34,7 +34,7 @@ final class PlaybackReportingTests: XCTestCase {
     }
 
     func testAPlayReportIsRetriedOnlyOnce() async throws {
-        StubURLProtocol.handler = { _ in (503, Data()) }
+        respond(503)
         let c = controller()
         c.playReportRetryDelay = .milliseconds(50)
         c.sendPlayReport(client: .stubbed(), trackId: "a", seconds: 120)
@@ -43,7 +43,7 @@ final class PlaybackReportingTests: XCTestCase {
     }
 
     func testARefusedPlayReportIsNotRetried() async throws {
-        StubURLProtocol.handler = { _ in (404, Data()) }
+        respond(404)
         let c = controller()
         c.playReportRetryDelay = .milliseconds(50)
         c.sendPlayReport(client: .stubbed(), trackId: "gone", seconds: 120)
@@ -56,7 +56,7 @@ final class PlaybackReportingTests: XCTestCase {
     private func queuedController() throws -> PlaybackController {
         StubURLProtocol.handler = { _ in
             Thread.sleep(forTimeInterval: 0.2)   // a slow ticket
-            return (200, Data(#"{"ticket":"t","expiresIn":3600}"#.utf8))
+            return StubURLProtocol.ticketReply(expiresIn: 3600)
         }
         let c = controller()
         c.apiClient = .stubbed()

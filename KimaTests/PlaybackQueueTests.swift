@@ -203,7 +203,7 @@ final class PlaybackQueueTests: XCTestCase {
     }
 
     func testManualNextWrapsAtTheEndWithRepeatAllAndRepeatOneButNotOff() throws {
-        StubURLProtocol.handler = { _ in (404, Data()) }
+        respond(404)
         for (mode, expected) in [(RepeatMode.off, 1), (.one, 0), (.all, 0)] {
             let c = PlaybackController.scripted()
             c.apiClient = .stubbed()

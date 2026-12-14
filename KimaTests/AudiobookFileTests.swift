@@ -15,7 +15,7 @@ final class AudiobookFileTests: XCTestCase {
         let c = PlaybackController.scripted(baseURL: "https://192.0.2.1")
         StubURLProtocol.handler = { req in
             req.url?.path.hasSuffix("/auth/stream-ticket") == true
-                ? (200, Data(#"{"ticket":"fresh","expiresIn":3600}"#.utf8))
+                ? StubURLProtocol.ticketReply("fresh", expiresIn: 3600)
                 : (200, Data("{}".utf8))
         }
         c.playbackType = .audiobook(BookSession(bookId: "b", totalDuration: 200, files: [

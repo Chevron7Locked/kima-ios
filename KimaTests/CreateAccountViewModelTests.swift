@@ -36,7 +36,7 @@ final class CreateAccountViewModelTests: KeychainLoginTestCase {
     }
 
     func testServerWithoutRefreshTokenStillEstablishes() async {
-        StubURLProtocol.handler = { _ in (200, Data(#"{"token":"jwt-3"}"#.utf8)) }
+        respond(200, #"{"token":"jwt-3"}"#)
         let vm = makeVM()
         fill(vm)
         await vm.submit()

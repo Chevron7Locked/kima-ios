@@ -23,14 +23,14 @@ final class DiscoverViewModelTests: XCTestCase {
         await vm.load(using: client)
         guard case .loaded = vm.playlistPhase else { return XCTFail("expected loaded") }
 
-        StubURLProtocol.handler = { _ in (500, Data()) }
+        respond(500)
         await vm.load(using: client)
         guard case .loaded(let p) = vm.playlistPhase else { return XCTFail("feed was blanked") }
         XCTAssertEqual(p.weekStart, "2026-10-05")
     }
 
     func testFirstLoadFailureShowsFailed() async {
-        StubURLProtocol.handler = { _ in (500, Data()) }
+        respond(500)
         let vm = DiscoverViewModel()
         await vm.load(using: KimaAPIClient.stubbed())
         guard case .failed = vm.playlistPhase else { return XCTFail("expected failed") }

@@ -62,7 +62,7 @@ final class ActiveDownloadsCancelTests: XCTestCase {
     }
 
     func testAFirstLoadTheTaskCancelledIsNotShownAsAnError() async {
-        StubURLProtocol.handler = { _ in (500, Data()) }
+        respond(500)
         let client = KimaAPIClient.stubbed()
         let vm = ActiveDownloadsViewModel()
         let task = Task { await vm.initialLoad(client: client) }
@@ -73,7 +73,7 @@ final class ActiveDownloadsCancelTests: XCTestCase {
     }
 
     func testAFirstLoadThatFailsShowsTheError() async {
-        StubURLProtocol.handler = { _ in (500, Data()) }
+        respond(500)
         let vm = ActiveDownloadsViewModel()
         await vm.initialLoad(client: KimaAPIClient.stubbed())
         XCTAssertNotNil(vm.error)
@@ -84,7 +84,7 @@ final class ActiveDownloadsCancelTests: XCTestCase {
         serve(rows: ["a"], held: [])
         let client = KimaAPIClient.stubbed()
         let vm = await loaded(client)
-        StubURLProtocol.handler = { _ in (500, Data()) }
+        respond(500)
         await vm.cancelDownload(id: "zzz", client: client, toast: ToastCenter())   // ends in a re-read that fails
         XCTAssertEqual(vm.downloads.map(\.id), ["a"])
         XCTAssertNil(vm.error)

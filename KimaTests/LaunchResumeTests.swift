@@ -17,10 +17,6 @@ final class LaunchResumeTests: KeychainLoginTestCase {
         // No refresh token is stored: a 401 propagates instead of looping (the -kima-jwt rule).
     }
 
-    private func respond(_ status: Int, _ body: String = "{}") {
-        StubURLProtocol.handler = { _ in (status, Data(body.utf8)) }
-    }
-
     func testResumeWithLiveSessionLandsAuthenticated() async {
         respond(200, #"{"id":"u1","username":"kima"}"#)
         let session = SessionStore(sessions: StubSessionFactory())
@@ -32,7 +28,7 @@ final class LaunchResumeTests: KeychainLoginTestCase {
     func testResumeWithRevokedLoginFallsBackToSignIn() async {
         // The 401 interceptor already tried a refresh in send(); with no refresh token stored the
         // 401 arrives here as "both credentials are dead": wipe them and show Connect.
-        respond(401)
+        respond(401, "{}")
         let session = SessionStore(sessions: StubSessionFactory())
         await session.resume()
         XCTAssertEqual(session.phase, .unauthenticated)

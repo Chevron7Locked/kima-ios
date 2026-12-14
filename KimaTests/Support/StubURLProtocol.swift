@@ -44,6 +44,11 @@ final class StubURLProtocol: URLProtocol {
         }
     }
 
+    /// A stream-ticket mint's answer (`POST /auth/stream-ticket`). `expiresIn` defaults to the server's four hours.
+    static func ticketReply(_ ticket: String = "t", expiresIn: Int = 14400) -> (status: Int, body: Data) {
+        (200, Data(#"{"ticket":"\#(ticket)","expiresIn":\#(expiresIn)}"#.utf8))
+    }
+
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
@@ -110,6 +115,11 @@ final class FailingURLProtocol: URLProtocol {
 }
 
 extension XCTestCase {
+    /// Answers every request with `status` and `body` until the test sets another handler.
+    func respond(_ status: Int, _ body: String = "") {
+        StubURLProtocol.handler = { _ in (status, Data(body.utf8)) }
+    }
+
     /// A recorded request's query items as a dictionary, for asserting on request shape.
     @MainActor
     func query(_ request: URLRequest) -> [String: String] {

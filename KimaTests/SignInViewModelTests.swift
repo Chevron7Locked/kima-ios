@@ -29,7 +29,7 @@ final class SignInViewModelTests: KeychainLoginTestCase {
     }
 
     func testWrongPasswordStoresNothing() async {
-        StubURLProtocol.handler = { _ in (401, Data(#"{"error":"Invalid credentials"}"#.utf8)) }
+        respond(401, #"{"error":"Invalid credentials"}"#)
         let vm = makeVM()
         vm.username = "user"
         vm.password = "wrong"

@@ -7,10 +7,6 @@ import XCTest
 final class AcquirePermissionTests: XCTestCase {
     override func tearDown() { StubURLProtocol.reset() }
 
-    private func answer(_ status: Int, _ body: String) {
-        StubURLProtocol.handler = { _ in (status, Data(body.utf8)) }
-    }
-
     func testDecodesWithAndWithoutTheField() throws {
         let old = try JSONDecoder().decode(PublicConfig.self, from: Data(#"{"publicUrl":null}"#.utf8))
         XCTAssertTrue(old.canAcquire)
@@ -19,7 +15,7 @@ final class AcquirePermissionTests: XCTestCase {
     }
 
     func testAServerWithoutTheFieldAllowsDownloads() async {
-        answer(200, #"{"publicUrl":null}"#)
+        respond(200, #"{"publicUrl":null}"#)
         let permission = AcquirePermission()
         await permission.refresh(client: .stubbed())
         XCTAssertTrue(permission.canAcquire)
@@ -27,24 +23,24 @@ final class AcquirePermissionTests: XCTestCase {
     }
 
     func testAServerWithoutTheRouteAllowsDownloads() async {
-        answer(404, #"{"error":"Not found"}"#)
+        respond(404, #"{"error":"Not found"}"#)
         let permission = AcquirePermission()
         await permission.refresh(client: .stubbed())
         XCTAssertTrue(permission.canAcquire)
     }
 
     func testAnUnreadableAnswerLocksNothingAndIsAskedAgain() async {
-        answer(200, #"{"canAcquire":"yes"}"#)
+        respond(200, #"{"canAcquire":"yes"}"#)
         let permission = AcquirePermission()
         await permission.refresh(client: .stubbed())
         XCTAssertFalse(permission.isLocked, "an answer the app can't read is not a refusal")
-        answer(200, #"{"publicUrl":null,"canAcquire":true}"#)
+        respond(200, #"{"publicUrl":null,"canAcquire":true}"#)
         await permission.refresh(client: .stubbed())
         XCTAssertTrue(permission.canAcquire, "the next refresh asks again")
     }
 
     func testARefusalLocks() async {
-        answer(200, #"{"publicUrl":null,"canAcquire":false}"#)
+        respond(200, #"{"publicUrl":null,"canAcquire":false}"#)
         let permission = AcquirePermission()
         await permission.refresh(client: .stubbed())
         XCTAssertFalse(permission.canAcquire)

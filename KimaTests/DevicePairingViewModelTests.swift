@@ -22,10 +22,6 @@ final class DevicePairingViewModelTests: KeychainLoginTestCase {
                                       currentPhase: { phase }, onLinked: { [unowned self] in linked += 1 })
     }
 
-    private func respond(_ status: Int, _ body: String = "{}") {
-        StubURLProtocol.handler = { _ in (status, Data(body.utf8)) }
-    }
-
     func testOpeningALinkSendsNothingUntilConfirm() async {
         let vm = makeVM()
         XCTAssertEqual(vm.step, .confirm(link))
@@ -93,7 +89,7 @@ final class DevicePairingViewModelTests: KeychainLoginTestCase {
     }
 
     func testTimeoutRetrySendsTheSameCode() async {
-        respond(408)
+        respond(408, "{}")
         let vm = makeVM()
         vm.confirm()
         await vm.linkTask?.value

@@ -43,7 +43,7 @@ class LongFormSessionTestCase: XCTestCase {
     func answer(nextBody: String?) {
         StubURLProtocol.handler = { req in
             let path = req.url?.path ?? ""
-            if path.hasSuffix("/auth/stream-ticket") { return (200, Data(#"{"ticket":"t","expiresIn":14400}"#.utf8)) }
+            if path.hasSuffix("/auth/stream-ticket") { return StubURLProtocol.ticketReply() }
             if path.hasSuffix("/next"), let nextBody { return (200, Data(nextBody.utf8)) }
             return NextAnswers.other(req)
         }

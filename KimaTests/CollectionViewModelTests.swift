@@ -204,7 +204,7 @@ final class CollectionViewModelTests: XCTestCase {
 
     func testCardPlayFailureIsReportedNotSwallowed() async throws {
         defer { StubURLProtocol.reset() }
-        StubURLProtocol.handler = { _ in (500, Data(#"{"error":"boom"}"#.utf8)) }
+        respond(500, #"{"error":"boom"}"#)
         let vm = CollectionViewModel()
         let toast = ToastCenter()
 

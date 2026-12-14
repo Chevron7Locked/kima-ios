@@ -44,7 +44,7 @@ final class ActivityStoreLoadTests: StubHostTestCase {
     }
 
     func testAFailedFirstLoadShowsTheTabsOwnLineAndARetryLoads() async {
-        StubURLProtocol.handler = { _ in (500, Data()) }
+        respond(500)
         let store = ActivityStore()
         await store.loadHistory(client: client)
         XCTAssertEqual(store.historyPage.phase.failureText, "couldn't load download history")
@@ -56,7 +56,7 @@ final class ActivityStoreLoadTests: StubHostTestCase {
 
     func testAFailedReloadKeepsTheListAndSaysNothing() async {
         let store = await storeShowing(["a", "b"])
-        StubURLProtocol.handler = { _ in (500, Data()) }
+        respond(500)
         await store.loadHistory(client: client)
         XCTAssertEqual(store.history.map(\.id), ["a", "b"])
         XCTAssertNil(store.historyPage.phase.failureText)
@@ -83,7 +83,7 @@ final class ActivityStoreLoadTests: StubHostTestCase {
 
     func testAFailedClearPutsTheRowBackWhereItWasAndToasts() async {
         let store = await storeShowing(["a", "b", "c"])
-        StubURLProtocol.handler = { _ in (500, Data()) }
+        respond(500)
         let toast = ToastCenter()
         await store.clearHistoryItem(id: "b", client: client, toast: toast)
         XCTAssertEqual(store.history.map(\.id), ["a", "b", "c"])
@@ -93,7 +93,7 @@ final class ActivityStoreLoadTests: StubHostTestCase {
 
     func testAClearTheServerRefusesWithSuccessFalseIsAFailureToo() async {
         let store = await storeShowing(["a", "b"])
-        StubURLProtocol.handler = { _ in (200, Data(#"{"success":false}"#.utf8)) }
+        respond(200, #"{"success":false}"#)
         let toast = ToastCenter()
         await store.clearHistoryItem(id: "a", client: client, toast: toast)
         XCTAssertEqual(store.history.map(\.id), ["a", "b"])
@@ -123,7 +123,7 @@ final class ActivityStoreLoadTests: StubHostTestCase {
 
     func testAFailedClearAllBringsEveryRowBackAndToasts() async {
         let store = await storeShowing(["a", "b"])
-        StubURLProtocol.handler = { _ in (500, Data()) }
+        respond(500)
         let toast = ToastCenter()
         await store.clearAllHistory(client: client, toast: toast)
         XCTAssertEqual(store.history.map(\.id), ["a", "b"])
@@ -182,7 +182,7 @@ final class ActivityStoreLoadTests: StubHostTestCase {
     }
 
     func testAFailedImportsLoadShowsTheTabsOwnLine() async {
-        StubURLProtocol.handler = { _ in (500, Data()) }
+        respond(500)
         let store = ActivityStore()
         await store.loadImports(client: client)
         XCTAssertEqual(store.importsPage.phase.failureText, "couldn't load imports")
@@ -192,7 +192,7 @@ final class ActivityStoreLoadTests: StubHostTestCase {
         StubURLProtocol.handler = { _ in (200, Self.importJSON(["j1"])) }
         let store = ActivityStore()
         await store.loadImports(client: client)
-        StubURLProtocol.handler = { _ in (500, Data()) }
+        respond(500)
         await store.loadImports(client: client)
         XCTAssertEqual(store.imports.map(\.id), ["j1"])
     }

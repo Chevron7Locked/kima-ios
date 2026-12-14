@@ -46,7 +46,7 @@ final class KimaAPIClientTests: XCTestCase {
     }
 
     func test401WithoutRefreshTokenIsUnauthorizedAfterOneRequest() async {
-        StubURLProtocol.handler = { _ in (401, Data()) }
+        respond(401)
         do {
             let _: Item = try await KimaAPIClient.stubbed(credential: .apiKey("k")).get("/a", authed: true)
             XCTFail("expected unauthorized")
@@ -84,7 +84,7 @@ final class KimaAPIClientTests: XCTestCase {
         defer { login.restore() }
         let other = KimaServer(baseURL: URL(string: "https://other.test")!)
         XCTAssertTrue(KeychainStore.setCredential("other-refresh", for: KeychainStore.refreshToken, server: other))
-        StubURLProtocol.handler = { _ in (401, Data()) }
+        respond(401)
         do {
             let _: Item = try await KimaAPIClient.stubbed(credential: .jwt("old-access")).get("/things", authed: true)
             XCTFail("expected unauthorized")
@@ -133,11 +133,11 @@ final class KimaAPIClientTests: XCTestCase {
     }
 
     func testDeleteCheckedSucceedsOn204AndMaps404() async throws {
-        StubURLProtocol.handler = { _ in (204, Data()) }
+        respond(204)
         try await KimaAPIClient.stubbed().deleteChecked("/things/1", authed: true)
         XCTAssertEqual(StubURLProtocol.requests[0].httpMethod, "DELETE")
 
-        StubURLProtocol.handler = { _ in (404, Data()) }
+        respond(404)
         do {
             try await KimaAPIClient.stubbed().deleteChecked("/things/1", authed: true)
             XCTFail("expected http error")

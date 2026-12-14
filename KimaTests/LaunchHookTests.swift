@@ -93,7 +93,7 @@ final class LaunchHookTests: KeychainLoginTestCase {
     /// Seeding alone stores the login, then resumes it like any stored login: against the seeded
     /// server, with the seeded token.
     func testSeedingStoresTheLoginAndResumesIt() async {
-        StubURLProtocol.handler = { _ in (200, Data(#"{"id":"u1","username":"kima"}"#.utf8)) }
+        respond(200, #"{"id":"u1","username":"kima"}"#)
         let session = await launch(with: seedingArguments)
         XCTAssertEqual(session.phase, .authenticated(host: "seeded.test"))
         assertTheSeededLoginIsStored()

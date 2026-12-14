@@ -17,7 +17,7 @@ final class ArtistPreviewFallbackTests: XCTestCase {
     }
 
     func testTicketedServerAnswersTheProxyUrlNotTheRawLink() async {
-        StubURLProtocol.handler = { _ in (200, Data(#"{"ticket":"st-9","expiresIn":3600}"#.utf8)) }
+        StubURLProtocol.handler = { _ in StubURLProtocol.ticketReply("st-9", expiresIn: 3600) }
         let stream = StreamSource(server: server, client: .stubbed(credential: .jwt("SECRET.LOGIN.JWT")))
 
         let url = await ArtistDetailViewModel().previewURL(
@@ -33,7 +33,7 @@ final class ArtistPreviewFallbackTests: XCTestCase {
     /// A mint that fails is not a reason to leak the login token or dead-end the row: the raw
     /// Deezer link plays instead (the established no-ticket fallback).
     func testNoTicketFallsBackToTheRawPreviewLink() async {
-        StubURLProtocol.handler = { _ in (500, Data()) }
+        respond(500)
         let stream = StreamSource(server: server, client: .stubbed(credential: .jwt("SECRET.LOGIN.JWT")))
 
         let url = await ArtistDetailViewModel().previewURL(
@@ -44,7 +44,7 @@ final class ArtistPreviewFallbackTests: XCTestCase {
     }
 
     func testNoTicketAndNoRawLinkAnswersNothing() async {
-        StubURLProtocol.handler = { _ in (500, Data()) }
+        respond(500)
         let stream = StreamSource(server: server, client: .stubbed(credential: .jwt("SECRET.LOGIN.JWT")))
 
         let url = await ArtistDetailViewModel().previewURL(

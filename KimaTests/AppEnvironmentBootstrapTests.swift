@@ -42,7 +42,7 @@ final class AppEnvironmentBootstrapTests: KeychainLoginTestCase {
     static func sessionHandler(_ req: URLRequest) -> (status: Int, body: Data) {
         switch req.url?.path {
         case "/api/events/ticket": return (200, Data(#"{"ticket":"ev-1"}"#.utf8))
-        case "/api/auth/stream-ticket": return (200, Data(#"{"ticket":"st-1","expiresIn":14400}"#.utf8))
+        case "/api/auth/stream-ticket": return StubURLProtocol.ticketReply("st-1")
         case "/api/events": return (200, Data())
         case "/api/notifications": return (200, Data("[]".utf8))
         default: return (404, Data())   // incl. /api/playback-state: nothing saved yet

@@ -114,7 +114,7 @@ final class PodcastNextEpisodeTests: XCTestCase {
             let c = try controller(next: (200, Self.nextIsE3))
             StubURLProtocol.handler = { req in
                 let path = req.url?.path ?? ""
-                if path.hasSuffix("/auth/stream-ticket") { return (200, Data(#"{"ticket":"t","expiresIn":3600}"#.utf8)) }
+                if path.hasSuffix("/auth/stream-ticket") { return StubURLProtocol.ticketReply(expiresIn: 3600) }
                 if path.hasSuffix("/episodes/e2/next") { return (200, Data(Self.nextIsE3.utf8)) }
                 return (200, Data("{}".utf8))
             }
@@ -131,7 +131,7 @@ final class PodcastNextEpisodeTests: XCTestCase {
         let c = try controller(next: (200, Self.nextIsE3))
         StubURLProtocol.handler = { req in
             let path = req.url?.path ?? ""
-            if path.hasSuffix("/auth/stream-ticket") { return (200, Data(#"{"ticket":"t","expiresIn":3600}"#.utf8)) }
+            if path.hasSuffix("/auth/stream-ticket") { return StubURLProtocol.ticketReply(expiresIn: 3600) }
             if path.hasSuffix("/episodes/e2/next") { return (200, Data(Self.nextIsE3.utf8)) }
             return (200, Data("{}".utf8))
         }

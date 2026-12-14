@@ -46,7 +46,7 @@ final class StatsViewModelTests: StubHostTestCase {
 
     /// A page whose first load failed (the server answers 500), showing the error line.
     private func failedFirstLoad() async -> StatsViewModel {
-        StubURLProtocol.handler = { _ in (500, Data()) }
+        respond(500)
         let vm = StatsViewModel(client: client)
         vm.load()
         await waitUntil(message: "the load fails") { vm.phase.failureText != nil }
@@ -56,7 +56,7 @@ final class StatsViewModelTests: StubHostTestCase {
     /// A page showing "all" whose switch to 30 days failed, keeping the figures.
     private func failedSwitch() async -> StatsViewModel {
         let vm = await loadedPage()
-        StubURLProtocol.handler = { _ in (500, Data()) }
+        respond(500)
         vm.period = .d30
         await waitUntil(message: "the switch fails") { vm.failed }
         return vm

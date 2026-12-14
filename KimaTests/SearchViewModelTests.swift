@@ -9,7 +9,7 @@ final class SearchViewModelTests: XCTestCase {
     private let emptyLibrary = #"{"artists":[],"albums":[],"tracks":[],"podcasts":[],"audiobooks":[],"episodes":[]}"#
 
     func testSearchFailedWhenBothRequestsFail() async {
-        StubURLProtocol.handler = { _ in (500, Data()) }
+        respond(500)
         let vm = SearchViewModel()
         await vm.performSearch(query: "ab", client: .stubbed())
         XCTAssertTrue(vm.searchFailed)

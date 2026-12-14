@@ -83,7 +83,7 @@ final class ArtistDetailPlayAllTests: XCTestCase {
 
     func testPlayAllFailureIsReportedNotSwallowed() async throws {
         defer { StubURLProtocol.reset() }
-        StubURLProtocol.handler = { _ in (500, Data(#"{"error":"boom"}"#.utf8)) }
+        respond(500, #"{"error":"boom"}"#)
         let vm = ArtistDetailViewModel()
         let toast = ToastCenter()
 

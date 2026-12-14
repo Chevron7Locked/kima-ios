@@ -74,7 +74,7 @@ final class AlbumDetailLoadTests: StubHostTestCase {
         StubURLProtocol.handler = { _ in (200, Data(json.utf8)) }
         let vm = AlbumDetailViewModel()
         await vm.load(id: "a1", using: client)
-        StubURLProtocol.handler = { _ in (500, Data()) }
+        respond(500)
         let toast = ToastCenter()
         await vm.refresh(id: "a1", using: client, toast: toast)
         XCTAssertEqual(albumTitle(vm), "Library")
@@ -89,7 +89,7 @@ final class AlbumDetailLoadTests: StubHostTestCase {
         StubURLProtocol.handler = { _ in (200, Data(json.utf8)) }
         let vm = AlbumDetailViewModel()
         await vm.load(id: "a1", using: client)
-        StubURLProtocol.handler = { _ in (500, Data()) }
+        respond(500)
         await vm.load(id: "a1", using: client)
         XCTAssertEqual(albumTitle(vm), "Library", "a failed revisit replaced the album")
         XCTAssertEqual(vm.cachedOwnedQueue.map(\.id), ["t1"])

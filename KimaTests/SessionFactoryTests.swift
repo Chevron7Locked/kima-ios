@@ -59,7 +59,7 @@ final class SessionFactoryTests: XCTestCase {
     func testStubAdapterAnswersThroughTheStub() async throws {
         StubURLProtocol.reset()
         addTeardownBlock { StubURLProtocol.reset() }
-        StubURLProtocol.handler = { _ in (200, Data(#"{"ok":true}"#.utf8)) }
+        respond(200, #"{"ok":true}"#)
 
         let (data, response) = try await StubSessionFactory().makeSession()
             .data(from: URL(string: "https://stub.test/ping")!)
@@ -73,7 +73,7 @@ final class SessionFactoryTests: XCTestCase {
     func testStubbedClientRoutesLongTimeoutCallsThroughTheStub() async throws {
         StubURLProtocol.reset()
         addTeardownBlock { StubURLProtocol.reset() }
-        StubURLProtocol.handler = { _ in (200, Data("{}".utf8)) }
+        respond(200, "{}")
 
         struct Body: Encodable { let query: String }
         _ = try await KimaAPIClient.stubbed()

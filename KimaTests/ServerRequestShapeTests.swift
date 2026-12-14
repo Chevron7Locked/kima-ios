@@ -37,7 +37,7 @@ final class ServerRequestShapeTests: XCTestCase {
     }
 
     func testRadioPageQuery() async throws {
-        StubURLProtocol.handler = { _ in (200, Data(#"{"tracks":[],"next":100}"#.utf8)) }
+        respond(200, #"{"tracks":[],"next":100}"#)
         let page = try await KimaAPIClient.stubbed().getRadioPage(
             type: "mood", value: "late-night", limit: 100, seed: "abc", offset: 100, tz: "Europe/Paris")
         XCTAssertEqual(page.next, 100)

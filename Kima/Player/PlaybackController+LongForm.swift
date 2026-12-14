@@ -68,19 +68,10 @@ extension PlaybackController {
 
     // MARK: - Speed control (§4.3)
 
-    /// The speed the engine should run what is loaded at: the saved speed of its kind (music has none).
-    var wantedSpeed: Float {
-        switch playbackType {
-        case .audiobook:      return audiobookSpeed
-        case .podcastEpisode: return podcastSpeed
-        case .track:          return 1
-        }
-    }
-
     /// Tell the engine the wanted speed after a change of the saved one. The engine applies it when it runs the
     /// player: now if it is playing or buffering, at its next play if not (ADR 0003). A load carries it itself.
     func applyWantedSpeed() {
-        if engine.speed != wantedSpeed { engine.setSpeed(wantedSpeed) }
+        if engine.speed != currentSpeed { engine.setSpeed(currentSpeed) }
     }
 
     /// Set the playback rate for the current long-form type and persist in UserDefaults.

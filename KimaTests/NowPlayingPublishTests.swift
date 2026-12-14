@@ -182,4 +182,67 @@ final class NowPlayingPublishTests: XCTestCase {
         await c.lockScreenSettled()
         XCTAssertEqual(info()?[MPNowPlayingInfoPropertyPlaybackRate] as? Double, 1.25)
     }
+
+    // MARK: - The 1 Hz tick
+
+    /// A playing music session whose clock the test holds: the publish for the play has happened, and a marker key
+    /// sits in the published info, so a later publish (which replaces the whole dictionary) shows as the marker gone.
+    private func playingWithMarker(clock: @escaping () -> CFTimeInterval) async throws -> PlaybackController {
+        let c = try seededMusic()
+        c.nowPlaying?.now = clock
+        c.scriptedEngine.show(.playing)
+        await c.lockScreenSettled()
+        mark()
+        return c
+    }
+
+    private func mark() {
+        var published = info() ?? [:]
+        published["test-marker"] = true
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = published
+    }
+
+    private var marked: Bool { info()?["test-marker"] != nil }
+
+    /// While playing, the 1 s tick has nothing to say until 5 s have passed since the last position push: the
+    /// system advances the time itself from the published rate. After 5 s the tick pushes the position again.
+    func testTicksWhilePlayingPublishNothingUntilFiveSecondsPass() async throws {
+        var clock: CFTimeInterval = 100
+        let c = try await playingWithMarker { clock }
+        for second in 1...4 {
+            clock = 100 + Double(second)
+            c.scriptedEngine.tick(at: Double(second))
+        }
+        XCTAssertTrue(marked, "four ticks inside 5 s must not republish")
+        clock = 105.5
+        c.scriptedEngine.tick(at: 5.5)
+        XCTAssertFalse(marked, "the tick after 5 s republishes")
+        XCTAssertEqual(info()?[MPNowPlayingInfoPropertyElapsedPlaybackTime] as? Double, 5.5)
+    }
+
+    /// A pause, a seek and an item change are not ticks: each publishes at once, inside the 5 s.
+    func testPauseSeekAndItemChangePublishAtOnceInsideTheFiveSeconds() async throws {
+        let c = controller()
+        c.seedQueue([try Track.fixture("a"), try Track.fixture("b")])
+        c.nowPlaying?.now = { 100 }
+        c.scriptedEngine.show(.playing)
+        await c.lockScreenSettled()
+
+        mark()
+        c.scriptedEngine.tick(at: 1)
+        XCTAssertTrue(marked)
+        c.movePlayhead(to: 30)
+        await c.lockScreenSettled()
+        XCTAssertFalse(marked, "a seek publishes at once")
+
+        mark()
+        c.seedCursor(at: 1)
+        await c.lockScreenSettled()
+        XCTAssertFalse(marked, "an item change publishes at once")
+
+        mark()
+        c.scriptedEngine.show(EngineScene(status: .paused))
+        await c.lockScreenSettled()
+        XCTAssertFalse(marked, "a pause publishes at once")
+    }
 }

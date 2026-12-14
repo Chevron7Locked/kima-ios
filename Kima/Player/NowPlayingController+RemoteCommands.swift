@@ -9,6 +9,19 @@ extension NowPlayingController {
 
     // MARK: - Remote Commands (registered once in init)
 
+    /// The skip intervals and enabled buttons that fit what is loaded: 30 s skips and a speed button for
+    /// long-form, 15 s skips and next / previous for music. They change with the item kind only, so the feed's
+    /// publish sets them, not the tick.
+    func configureRemoteCommands(longForm: Bool) {
+        let rc = MPRemoteCommandCenter.shared()
+        let interval: NSNumber = longForm ? 30 : 15
+        rc.skipForwardCommand.preferredIntervals  = [interval]
+        rc.skipBackwardCommand.preferredIntervals = [interval]
+        rc.nextTrackCommand.isEnabled     = !longForm
+        rc.previousTrackCommand.isEnabled = !longForm
+        rc.changePlaybackRateCommand.isEnabled = longForm
+    }
+
     func registerRemoteCommands() {
         let rc = MPRemoteCommandCenter.shared()
 
@@ -31,13 +44,12 @@ extension NowPlayingController {
         rc.changePlaybackPositionCommand.isEnabled = true
         rc.skipForwardCommand.isEnabled       = true
         rc.skipBackwardCommand.isEnabled      = true
-        // Actual enablement is long-form-only — toggled per playback type in refresh(),
-        // mirroring the skip-interval / next-prev toggling below it.
+        // Actual enablement is long-form-only — toggled per item kind by `configureRemoteCommands`.
         rc.changePlaybackRateCommand.isEnabled = true
         rc.changePlaybackRateCommand.supportedPlaybackRates =
             CarPlayNowPlaying.rates.map { NSNumber(value: $0) }   // [0.75, 1.0, 1.25, 1.5, 1.75, 2.0]
 
-        // Intervals are updated in refresh() based on playback type (15 s music / 30 s long-form).
+        // Intervals are set by `configureRemoteCommands` per item kind (15 s music / 30 s long-form).
         rc.skipForwardCommand.preferredIntervals  = [15]
         rc.skipBackwardCommand.preferredIntervals = [15]
 

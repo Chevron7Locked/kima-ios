@@ -18,11 +18,10 @@ final class NowPlayingController {
 
     // MARK: - Artwork
 
-    /// Cover art for the currently-playing item. Single image — bounded by definition.
+    /// Cover art for the currently-playing item, wrapped once when it lands. Single image — bounded by definition.
     /// Cleared on item change; populated by fetchArtwork (which delegates storage to
-    /// ImageCache.shared so the image survives across NowPlayingController lifetimes
-    /// without this dict growing unboundedly).
-    private var currentItemArtwork: UIImage?
+    /// ImageCache.shared so the image survives across NowPlayingController lifetimes).
+    private var currentArtwork: MPMediaItemArtwork?
     private var artworkFetchTask: Task<Void, Never>?
 
     /// Generic now-playing item ID whose artwork download was last initiated — a music
@@ -30,15 +29,18 @@ final class NowPlayingController {
     /// on every `refresh()` call for the same item.
     private var lastArtworkItemId: String?
 
-    /// Cover ID last fetched for the lock screen. Keyed separately from `lastArtworkItemId`
-    /// because a bare radio/shuffle track can be hydrated with its `album.coverArt` AFTER the
+    /// Cover (a music cover id, or a long-form cover URL) last fetched for the lock screen. Keyed separately from
+    /// `lastArtworkItemId` because a bare radio/shuffle track can be hydrated with its `album.coverArt` AFTER the
     /// first push — same track id, newly-available cover — and that must still trigger a fetch.
-    private var lastArtworkCoverId: String?
+    private var lastArtworkCoverKey: String?
 
     // MARK: - Position throttle
 
-    /// Monotonic timestamp of the last `ElapsedPlaybackTime` push (CACurrentMediaTime).
+    /// Monotonic timestamp of the last `ElapsedPlaybackTime` push.
     private var lastPositionPushTime: CFTimeInterval = 0
+
+    /// The monotonic clock the position throttle reads; a test holds it.
+    var now: () -> CFTimeInterval = CACurrentMediaTime
 
     // MARK: - Init
 
@@ -50,9 +52,10 @@ final class NowPlayingController {
 
     // MARK: - Refresh
 
-    /// Rebuild and push `MPNowPlayingInfoCenter.nowPlayingInfo` from the controller's state. Safe to call often.
-    /// - Parameter isUserAction: `true` for play/pause/seek/skip/track change: always pushes `ElapsedPlaybackTime`
-    ///   and resets the throttle. `false` for the 1 Hz tick: pushes position only after 5 s.
+    /// Rebuild and push `MPNowPlayingInfoCenter.nowPlayingInfo` from the controller's state.
+    /// - Parameter isUserAction: `true` for the feed's publish (a play, pause, seek, skip, item or speed change):
+    ///   always pushes `ElapsedPlaybackTime`, resets the throttle and sets up the remote commands. `false` for the
+    ///   1 Hz tick: while playing it does nothing until 5 s have passed since the last position push.
     func refresh(isUserAction: Bool = false) {
         guard let controller else {
             MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
@@ -60,22 +63,14 @@ final class NowPlayingController {
             return
         }
 
-        // update remote-command skip intervals based on what is loaded.
+        // The one derived display value (ADR 0001): the published state maps from this, never a bare is-playing
+        // read — during a fetch window it must offer pause, not play.
+        let display = controller.transportDisplayState
+        let clock = now()
+        guard isUserAction || positionDue(display: display, at: clock) else { return }
+
         let item = controller.currentItem
-        let rc = MPRemoteCommandCenter.shared()
-        if item.isLongForm {
-            rc.skipForwardCommand.preferredIntervals  = [30]
-            rc.skipBackwardCommand.preferredIntervals = [30]
-            rc.nextTrackCommand.isEnabled     = false
-            rc.previousTrackCommand.isEnabled = false
-            rc.changePlaybackRateCommand.isEnabled = true
-        } else {
-            rc.skipForwardCommand.preferredIntervals  = [15]
-            rc.skipBackwardCommand.preferredIntervals = [15]
-            rc.nextTrackCommand.isEnabled     = true
-            rc.previousTrackCommand.isEnabled = true
-            rc.changePlaybackRateCommand.isEnabled = false
-        }
+        if isUserAction { configureRemoteCommands(longForm: item.isLongForm) }
 
         // Nothing loaded, or a long-form item whose meta is not set yet → clear the lock screen entirely.
         guard let item, let meta = item.metadata else {
@@ -84,133 +79,56 @@ final class NowPlayingController {
             return
         }
 
-        // Long-form: the item's id keys the artwork cache — a book's bookId or an episode's id.
-        if item.isLongForm {
-            buildAndPushInfo(
-                title: meta.title, artist: meta.artist,
-                albumTitle: nil, itemId: item.id, coverURL: meta.coverURL,
-                duration: controller.duration,     // book total or episode duration
-                currentTime: controller.currentTime,
-                playbackRate: item.isAudiobook
-                    ? Double(controller.audiobookSpeed)
-                    : Double(controller.podcastSpeed),
-                displayState: controller.transportDisplayState,
-                isUserAction: isUserAction
-            )
-            return
-        }
-
-        let now    = CACurrentMediaTime()
-        // The one derived display value (ticket 03, ADR 0001): the published state maps from this,
-        // never a bare is-playing read — during a fetch window it must offer pause, not play.
-        let display   = controller.transportDisplayState
-        let currentTime = controller.currentTime
-        let duration   = controller.duration
-
-        // ── Metadata ──────────────────────────────────────────────────────────────────
-        var info: [String: Any] = [:]
-        info[MPMediaItemPropertyTitle]           = meta.title
-        if let name  = meta.artist      { info[MPMediaItemPropertyArtist]     = name  }
-        if let title = meta.albumTitle  { info[MPMediaItemPropertyAlbumTitle] = title }
-        info[MPMediaItemPropertyPlaybackDuration]         = duration
-        // A non-zero `PlaybackRate` makes the system advance the lock-screen / CarPlay time between pushes, and our
-        // 1 Hz re-push then snaps it back (a jumping scrubber while paused; `playbackState = .paused` alone does
-        // not freeze it). So zero the rate on pause. `DefaultPlaybackRate` stays 1.0 as the speed button's label.
-        info[MPNowPlayingInfoPropertyPlaybackRate]        = NSNumber(value: display == .playing ? 1.0 : 0.0)
-        info[MPNowPlayingInfoPropertyDefaultPlaybackRate] = NSNumber(value: 1.0)
-
-        // ── Position throttle ─────────────────────────────────────────────────────────
-        // Push immediately on user actions or when paused (lock-screen scrubbing must be accurate). During
-        // playback throttle to 5 s; the OS advances the display from the last push using the playbackRate.
-        let shouldPushPosition = isUserAction
-            || display != .playing
-            || (now - lastPositionPushTime >= 5.0)
-
-        if shouldPushPosition {
-            info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = currentTime
-            lastPositionPushTime = now
-        } else {
-            // Carry the existing elapsed time forward so we don't regress the display.
-            if let existing = MPNowPlayingInfoCenter.default().nowPlayingInfo,
-               let elapsed  = existing[MPNowPlayingInfoPropertyElapsedPlaybackTime] {
-                info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = elapsed
-            }
-        }
-
-        // ── Artwork ───────────────────────────────────────────────────────────────────
-        // Keyed on the resolved coverId, not the track id: a bare radio/shuffle/vibe track is hydrated with its
-        // cover later under the same id, and that must still trigger a fetch. On a real track change the cover
-        // key is reset so art never carries across items.
-        let coverId     = meta.coverId
-        let itemChanged = lastArtworkItemId != item.id
-        if itemChanged {
+        // Artwork follows the item and its resolved cover: a bare radio/shuffle/vibe track is hydrated with its
+        // cover later under the same id, and that must still trigger a fetch. On an item change the art resets, so
+        // it never carries across items.
+        if lastArtworkItemId != item.id {
             lastArtworkItemId  = item.id
-            lastArtworkCoverId = nil
-            currentItemArtwork = nil
+            lastArtworkCoverKey = nil
+            currentArtwork = nil
             artworkFetchTask?.cancel()
         }
-        let coverChanged = coverId != lastArtworkCoverId
-        if coverChanged { currentItemArtwork = nil }   // stale / newly-available cover
-        publish(info, displayState: display)
+        let coverKey = meta.coverId ?? meta.coverURL?.absoluteString
+        let coverChanged = coverKey != lastArtworkCoverKey
+        if coverChanged { currentArtwork = nil }   // stale / newly-available cover
+
+        publish(info(for: meta, duration: controller.duration, position: controller.currentTime,
+                     speed: Double(controller.currentSpeed), display: display),
+                displayState: display)
+        lastPositionPushTime = clock
 
         if coverChanged {
-            lastArtworkCoverId = coverId
-            if let coverId, let url = CoverArtURL.url(base: server, coverId: coverId, size: 512) {
-                fetchArtwork(from: url)
-            }
+            lastArtworkCoverKey = coverKey
+            let url = meta.coverId.flatMap { CoverArtURL.url(base: server, coverId: $0, size: 512) } ?? meta.coverURL
+            if let url { fetchArtwork(from: url) }
         }
     }
 
-    // MARK: - Long-form info push
+    // MARK: - Info
 
-    /// Build and push MPNowPlayingInfoCenter metadata for long-form content (audiobook or
-    /// podcast episode). Artwork mirrors the music path below: patch-not-rebuild, keyed by
-    /// `itemId`, fetched once per item via the shared `fetchArtwork(from:)`.
-    private func buildAndPushInfo(
-        title: String,
-        artist: String?,
-        albumTitle: String?,
-        itemId: String?,
-        coverURL: URL?,
-        duration: Double,
-        currentTime: Double,
-        playbackRate: Double,
-        displayState: PlaybackController.TransportDisplayState,
-        isUserAction: Bool
-    ) {
-        let now = CACurrentMediaTime()
+    /// While playing, the position is pushed at most every 5 s — the system advances the display from the last
+    /// push using the playback rate. Paused (or any other state), it is always due: lock-screen scrubbing must be
+    /// accurate.
+    private func positionDue(display: PlaybackController.TransportDisplayState, at clock: CFTimeInterval) -> Bool {
+        display != .playing || clock - lastPositionPushTime >= 5.0
+    }
+
+    /// The now-playing dictionary for `meta`. `speed` is the item's own rate (1 for music).
+    private func info(for meta: CurrentItem.Metadata, duration: Double, position: Double, speed: Double,
+                      display: PlaybackController.TransportDisplayState) -> [String: Any] {
         var info: [String: Any] = [:]
-        info[MPMediaItemPropertyTitle]  = title
-        if let artist { info[MPMediaItemPropertyArtist] = artist }
-        if let albumTitle { info[MPMediaItemPropertyAlbumTitle] = albumTitle }
-        info[MPMediaItemPropertyPlaybackDuration]         = duration
+        info[MPMediaItemPropertyTitle] = meta.title
+        if let artist = meta.artist { info[MPMediaItemPropertyArtist] = artist }
+        if let album = meta.albumTitle { info[MPMediaItemPropertyAlbumTitle] = album }
+        info[MPMediaItemPropertyPlaybackDuration] = duration
+        info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = position
         // `PlaybackRate` drives the OS elapsed-time extrapolation: a non-zero rate while paused makes the
-        // lock-screen scrubber drift forward and snap back on each 1 Hz re-push, so it is zeroed on pause.
-        // `DefaultPlaybackRate` always carries the chosen speed; CarPlay's rate button renders it as its label.
-        // The pause glyph comes from `playbackState` below.
-        info[MPNowPlayingInfoPropertyPlaybackRate]        = NSNumber(value: displayState == .playing ? playbackRate : 0.0)
-        info[MPNowPlayingInfoPropertyDefaultPlaybackRate] = NSNumber(value: playbackRate)
-
-        let shouldPushPosition = isUserAction || displayState != .playing || (now - lastPositionPushTime >= 5.0)
-        if shouldPushPosition {
-            info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = currentTime
-            lastPositionPushTime = now
-        } else if let existing = MPNowPlayingInfoCenter.default().nowPlayingInfo,
-                  let elapsed  = existing[MPNowPlayingInfoPropertyElapsedPlaybackTime] {
-            info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = elapsed
-        }
-
-        // ── Artwork ───────────────────────────────────────────────────────────────────
-        // Mirrors the music branch: on item change, clear stale art and fetch; on same-item
-        // refreshes, currentItemArtwork keeps the fetched image (guarded by itemChanged below).
-        let itemChanged = lastArtworkItemId != itemId
-        if itemChanged {
-            currentItemArtwork = nil
-            lastArtworkItemId  = itemId
-        }
-        publish(info, displayState: displayState)
-
-        if itemChanged, let coverURL { fetchArtwork(from: coverURL) }
+        // lock-screen scrubber drift forward and snap back on each re-push, so it is zeroed unless sound is
+        // playing. `DefaultPlaybackRate` always carries the chosen speed; CarPlay's rate button renders it as its
+        // label. The pause glyph comes from `playbackState`.
+        info[MPNowPlayingInfoPropertyPlaybackRate] = NSNumber(value: display == .playing ? speed : 0.0)
+        info[MPNowPlayingInfoPropertyDefaultPlaybackRate] = NSNumber(value: speed)
+        return info
     }
 
     /// Hands `info` to the system with the current item's artwork, if it has loaded. The published
@@ -219,11 +137,7 @@ final class NowPlayingController {
     /// MediaPlayer and no surface re-derives from engine identity.
     private func publish(_ info: [String: Any], displayState: PlaybackController.TransportDisplayState) {
         var info = info
-        if let image = currentItemArtwork {
-            info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(
-                boundsSize: CGSize(width: 512, height: 512)
-            ) { _ in image }
-        }
+        if let currentArtwork { info[MPMediaItemPropertyArtwork] = currentArtwork }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
         MPNowPlayingInfoCenter.default().playbackState  = Self.playbackState(for: displayState)
     }
@@ -258,12 +172,11 @@ final class NowPlayingController {
                 guard let self else { return }
 
                 // Store on self so subsequent refresh() calls include artwork without a fetch.
-                self.currentItemArtwork = image
+                let artwork = MPMediaItemArtwork(boundsSize: CGSize(width: 512, height: 512)) { _ in image }
+                self.currentArtwork = artwork
                 // Patch the lock screen without a full info rebuild.
                 if var info = MPNowPlayingInfoCenter.default().nowPlayingInfo {
-                    info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(
-                        boundsSize: CGSize(width: 512, height: 512)
-                    ) { _ in image }
+                    info[MPMediaItemPropertyArtwork] = artwork
                     MPNowPlayingInfoCenter.default().nowPlayingInfo = info
                 }
             } catch {

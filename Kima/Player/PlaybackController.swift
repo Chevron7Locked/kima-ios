@@ -50,7 +50,7 @@ final class PlaybackController {
     var syncHook: (() -> Void)?
 
     /// Owns the lock-screen / remote-command surface. Set in `init`; never nil afterwards.
-    private var nowPlaying: NowPlayingController?
+    @ObservationIgnored private(set) var nowPlaying: NowPlayingController?
 
     // MARK: - Recovery
     // Internal so the PlaybackController+ extensions can reach it across the file boundary.

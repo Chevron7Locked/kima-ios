@@ -28,7 +28,7 @@ extension PlaybackController {
             switch answer {
             case .url(let url):
                 // The wanted speed is read now, with the position: a saved-speed change during the fetch wins.
-                self.engine.load(url: url, autoplay: autoplay, seekTo: seekTo(), speed: self.wantedSpeed)
+                self.engine.load(url: url, autoplay: autoplay, seekTo: seekTo(), speed: self.currentSpeed)
                 // The playhead moved to the new stream's start (or its seek): a jump, so the lock screen is
                 // told even when item and display state are what they were (a book's next file, a rebuild).
                 self.playheadJumps += 1

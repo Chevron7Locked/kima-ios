@@ -42,4 +42,29 @@ final class RadioRefreshTests: StubHostTestCase {
         let result = await task.value
         XCTAssertEqual(result, .cancelled, "a cancelled pull reads as a failure and would toast")
     }
+
+    func testACancelledFirstLoadIsNotShownAsFailed() async {
+        stub(failing: true)
+        let vm = RadioViewModel()
+        let client = self.client
+        let task = Task { await vm.refresh(using: client) }
+        task.cancel()
+        _ = await task.value
+        for phase in [vm.moodsPhase, vm.genresPhase, vm.decadesPhase] {
+            if case .failed = phase { XCTFail("a cancelled first load shows the retry state") }
+        }
+    }
+
+    func testAFirstLoadThatWasCancelledLoadsAgainTheNextTimeAScreenAsks() async {
+        stub(failing: false)
+        let vm = RadioViewModel()
+        let client = self.client
+        let task = Task { await vm.loadIfNeeded(using: client) }
+        task.cancel()
+        await task.value
+        await vm.loadIfNeeded(using: client)
+        XCTAssertTrue(vm.moodsPhase.isLoaded, "the lists stay on the skeleton forever")
+        XCTAssertTrue(vm.genresPhase.isLoaded)
+        XCTAssertTrue(vm.decadesPhase.isLoaded)
+    }
 }

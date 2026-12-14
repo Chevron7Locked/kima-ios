@@ -60,4 +60,33 @@ final class ActiveDownloadsCancelTests: XCTestCase {
         await vm.cancelAll(client: client, toast: ToastCenter())
         XCTAssertEqual(vm.downloads.map(\.id), ["b"])
     }
+
+    func testAFirstLoadTheTaskCancelledIsNotShownAsAnError() async {
+        StubURLProtocol.handler = { _ in (500, Data()) }
+        let client = KimaAPIClient.stubbed()
+        let vm = ActiveDownloadsViewModel()
+        let task = Task { await vm.initialLoad(client: client) }
+        task.cancel()
+        await task.value
+        XCTAssertNil(vm.error, "leaving the screen mid-load shows its retry state")
+        XCTAssertFalse(vm.isLoading)
+    }
+
+    func testAFirstLoadThatFailsShowsTheError() async {
+        StubURLProtocol.handler = { _ in (500, Data()) }
+        let vm = ActiveDownloadsViewModel()
+        await vm.initialLoad(client: KimaAPIClient.stubbed())
+        XCTAssertNotNil(vm.error)
+        XCTAssertTrue(vm.downloads.isEmpty)
+    }
+
+    func testAFailedPollKeepsTheListAndShowsNoError() async {
+        serve(rows: ["a"], held: [])
+        let client = KimaAPIClient.stubbed()
+        let vm = await loaded(client)
+        StubURLProtocol.handler = { _ in (500, Data()) }
+        await vm.cancelDownload(id: "zzz", client: client, toast: ToastCenter())   // ends in a re-read that fails
+        XCTAssertEqual(vm.downloads.map(\.id), ["a"])
+        XCTAssertNil(vm.error)
+    }
 }

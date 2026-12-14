@@ -15,7 +15,10 @@ final class DiscoverViewModel {
 
     // MARK: - Observable state
 
-    var playlistPhase: LoadPhase<DiscoverPlaylist> = .loading
+    private let playlistPage = PageLoad<DiscoverPlaylist>(
+        noun: "discover weekly", failureMessage: { _ in "couldn't load discover weekly." })
+    /// A reload that fails keeps the week on screen; a first load that fails shows the line.
+    var playlistPhase: LoadPhase<DiscoverPlaylist> { playlistPage.phase }
     var batchStatus: DiscoverBatchStatus?
 
     /// True while a generation is under way: asked for here and not yet answered, a week running on
@@ -51,10 +54,7 @@ final class DiscoverViewModel {
 
     // MARK: - Computed
 
-    var playlist: DiscoverPlaylist? {
-        if case .loaded(let p) = playlistPhase { return p }
-        return nil
-    }
+    var playlist: DiscoverPlaylist? { playlistPage.value }
 
     /// Human-readable generation progress label.
     var progressLabel: String {
@@ -74,7 +74,6 @@ final class DiscoverViewModel {
 
     /// Fetch the current playlist and batch status concurrently on first appear / refresh.
     func load(using client: KimaAPIClient) async {
-        if case .loaded = playlistPhase {} else { playlistPhase = .loading }
         async let playlistFetch: Void = fetchPlaylist(client)
         async let batchFetch = syncBatchStatus(client, endsWhenIdle: true)
         _ = await (playlistFetch, batchFetch)
@@ -156,12 +155,11 @@ final class DiscoverViewModel {
     // MARK: - Like / Unlike (optimistic, per-album)
 
     func toggleLike(track: DiscoverTrack, using client: KimaAPIClient) async {
-        guard case .loaded(var p) = playlistPhase else { return }
+        guard playlistPage.value != nil else { return }
 
         // Optimistic update — flip all tracks sharing the same albumId
         let newState = !track.isLiked
-        applyLikedState(albumId: track.albumId, liked: newState, in: &p)
-        playlistPhase = .loaded(p)
+        playlistPage.edit { applyLikedState(albumId: track.albumId, liked: newState, in: &$0) }
 
         do {
             if newState {
@@ -171,9 +169,7 @@ final class DiscoverViewModel {
             }
         } catch {
             // Revert on error
-            guard case .loaded(var current) = playlistPhase else { return }
-            applyLikedState(albumId: track.albumId, liked: !newState, in: &current)
-            playlistPhase = .loaded(current)
+            playlistPage.edit { applyLikedState(albumId: track.albumId, liked: !newState, in: &$0) }
         }
     }
 
@@ -207,13 +203,7 @@ final class DiscoverViewModel {
     // MARK: - Private helpers
 
     private func fetchPlaylist(_ client: KimaAPIClient) async {
-        do {
-            playlistPhase = .loaded(try await client.getCurrentDiscoverWeekly())
-        } catch {
-            if Task.isCancelled { return }
-            if case .loaded = playlistPhase { return }
-            playlistPhase = .failed("couldn't load discover weekly.")
-        }
+        await playlistPage.load { try await client.getCurrentDiscoverWeekly() }
     }
 
     /// `endsWhenIdle`: a reload (first load, pull, a live event) that finds no batch running ends

@@ -4,19 +4,17 @@ import Observation
 // Refresh: SSE downloadTick drives updates; a 30-second poll is the safety net (startPolling).
 // Task lifecycle: pollTask is cancelled in stopPolling(), called from the view's onDisappear.
 
-/// Lightweight Sendable error carrying a display message, so per-list fetch outcomes
-/// can be returned as `Result` across the concurrent `async let` boundary.
-/// (`Result`'s `Failure` must conform to `Error`; `String` does not.)
-private struct DownloadError: Error, Sendable { let message: String }
-
 @MainActor
 @Observable
 final class ActiveDownloadsViewModel {
 
     // MARK: - Published state
 
-    var downloads: [DownloadJob] = []
-    var failedAlbums: [FailedAlbum] = []
+    private let activePage = PageLoad<[DownloadJob]>(noun: "downloads")
+    private let failedPage = PageLoad<[FailedAlbum]>(noun: "failed downloads")
+
+    var downloads: [DownloadJob] { activePage.value ?? [] }
+    var failedAlbums: [FailedAlbum] { failedPage.value ?? [] }
     var isLoading = false
     var error: String?
 
@@ -64,33 +62,16 @@ final class ActiveDownloadsViewModel {
 
         // Run both requests concurrently, but reconcile each list independently — a
         // failure in one must NOT discard the other's results.
-        async let activeOutcome = loadActive(client: client)
-        async let failedOutcome = loadFailed(client: client)
+        async let activeOutcome = activePage.load { try await client.getActiveDownloads() }
+        async let failedOutcome = failedPage.load { try await client.getFailedDownloads() }
         let active = await activeOutcome
         let failed = await failedOutcome
 
+        // A list that failed with nothing shown has the message; one that failed with rows shown keeps them.
         var firstError: String?
-        switch active {
-        case .success(let jobs): downloads = jobs
-        case .failure(let e): firstError = e.message
-        }
-        switch failed {
-        case .success(let albums): failedAlbums = albums
-        case .failure(let e): if firstError == nil { firstError = e.message }
-        }
+        if active == .failed, case .failed(let message) = activePage.phase { firstError = message }
+        if failed == .failed, firstError == nil, case .failed(let message) = failedPage.phase { firstError = message }
         if showSpinner, let firstError { error = firstError }
-    }
-
-    /// Fetch active downloads, capturing any failure as a message (Sendable `Result`).
-    private func loadActive(client: KimaAPIClient) async -> Result<[DownloadJob], DownloadError> {
-        do { return .success(try await client.getActiveDownloads()) }
-        catch { return .failure(DownloadError(message: error.localizedDescription)) }
-    }
-
-    /// Fetch failed-album notifications, capturing any failure as a message.
-    private func loadFailed(client: KimaAPIClient) async -> Result<[FailedAlbum], DownloadError> {
-        do { return .success(try await client.getFailedDownloads()) }
-        catch { return .failure(DownloadError(message: error.localizedDescription)) }
     }
 
     // MARK: - Cancel actions
@@ -143,7 +124,7 @@ final class ActiveDownloadsViewModel {
         defer { dismissingIds.remove(id) }
         do {
             try await client.deleteFailedDownload(id: id)
-            failedAlbums.removeAll { $0.id == id }
+            failedPage.edit { $0.removeAll { $0.id == id } }
         } catch {
             toast.show("couldn't remove it. try again.", style: .error)
         }

@@ -11,10 +11,14 @@ final class RadioViewModel {
 
     // MARK: - State
 
-    var genresPhase: LoadPhase<[RadioStation]> = .loading
-    var decadesPhase: LoadPhase<[RadioStation]> = .loading
+    @ObservationIgnored private let genresPage = PageLoad<[RadioStation]>(noun: "genres")
+    @ObservationIgnored private let decadesPage = PageLoad<[RadioStation]>(noun: "decades")
+    @ObservationIgnored private let moodsPage = PageLoad<[RadioStation]>(noun: "moods")
+
+    var genresPhase: LoadPhase<[RadioStation]> { genresPage.phase }
+    var decadesPhase: LoadPhase<[RadioStation]> { decadesPage.phase }
     /// The server's mood stations, in its order.
-    var moodsPhase: LoadPhase<[RadioStation]> = .loading
+    var moodsPhase: LoadPhase<[RadioStation]> { moodsPage.phase }
     /// How far the server's mood analysis has got, while it is still running; nil when it is done or unknown.
     var moodAnalysisPercent: Int?
     /// Per mood station value: the covers and artists of some of its songs, for the station's tile. Loaded when a
@@ -36,7 +40,8 @@ final class RadioViewModel {
     func loadIfNeeded(using client: KimaAPIClient) async {
         guard !loadStarted else { return }
         loadStarted = true
-        await refresh(using: client)
+        // A first load the screen's task cancelled left the lists on their skeletons: the next screen to ask loads them.
+        if await refresh(using: client) == .cancelled { loadStarted = false }
     }
 
     /// Fetches mood stations, genres and decades together. Lists already shown stay up until the new ones
@@ -48,10 +53,12 @@ final class RadioViewModel {
         async let m = loadMoods(using: client)
         async let g = loadGenres(using: client)
         async let d = loadDecades(using: client)
-        let (moodsOK, genresOK, decadesOK) = await (m, g, d)
-        if moodsOK && genresOK && decadesOK { return .loaded }
+        let outcomes = await [m, g, d]
+        if outcomes.allSatisfy({ $0 == .loaded }) { return .loaded }
         // A cancelled pull fails its fetches too, and nothing failed: only the screen's report cares.
-        return Task.isCancelled ? .cancelled : .failed
+        if Task.isCancelled || outcomes.contains(.cancelled) { return .cancelled }
+        // A list a newer load answers for (`.superseded`) is that load's to report.
+        return outcomes.contains { $0 == .failed || $0 == .keptStale } ? .failed : .loaded
     }
 
     /// How a `refresh` ended. The screen toasts a failure only: a cancellation is not one (as in `PageLoad`).
@@ -64,7 +71,6 @@ final class RadioViewModel {
     }
 
     func retryMoods(using client: KimaAPIClient) async {
-        moodsPhase = .loading
         await loadMoods(using: client)
     }
 
@@ -99,30 +105,21 @@ final class RadioViewModel {
     }
 
     func retryGenres(using client: KimaAPIClient) async {
-        genresPhase = .loading
         await loadGenres(using: client)
     }
 
     func retryDecades(using client: KimaAPIClient) async {
-        decadesPhase = .loading
         await loadDecades(using: client)
     }
 
     // MARK: - Private loaders
 
     @discardableResult
-    private func loadMoods(using client: KimaAPIClient) async -> Bool {
+    private func loadMoods(using client: KimaAPIClient) async -> PageLoad<[RadioStation]>.Outcome {
         async let progress: Void = refreshMoodProgress(using: client)
-        let ok: Bool
-        do {
-            moodsPhase = .loaded(RadioStationData.buildMoodStations(from: try await client.getMoodStations()))
-            ok = true
-        } catch {
-            if !moodsPhase.isLoaded { moodsPhase = .failed(error.localizedDescription) }
-            ok = false
-        }
+        let outcome = await moodsPage.load { RadioStationData.buildMoodStations(from: try await client.getMoodStations()) }
         await progress
-        return ok
+        return outcome
     }
 
     /// Asks how far the mood analysis has got. A server without the readout (404) or with one the app can't read shows
@@ -136,26 +133,15 @@ final class RadioViewModel {
     }
 
     @discardableResult
-    private func loadGenres(using client: KimaAPIClient) async -> Bool {
-        do {
-            let genres = try await client.getGenres().filter { $0.count >= 15 }
-            genresPhase = .loaded(RadioStationData.buildGenreStations(from: genres))
-            return true
-        } catch {
-            if !genresPhase.isLoaded { genresPhase = .failed(error.localizedDescription) }
-            return false
+    private func loadGenres(using client: KimaAPIClient) async -> PageLoad<[RadioStation]>.Outcome {
+        await genresPage.load {
+            RadioStationData.buildGenreStations(from: try await client.getGenres().filter { $0.count >= 15 })
         }
     }
 
     @discardableResult
-    private func loadDecades(using client: KimaAPIClient) async -> Bool {
-        do {
-            decadesPhase = .loaded(RadioStationData.buildDecadeStations(from: try await client.getDecades()))
-            return true
-        } catch {
-            if !decadesPhase.isLoaded { decadesPhase = .failed(error.localizedDescription) }
-            return false
-        }
+    private func loadDecades(using client: KimaAPIClient) async -> PageLoad<[RadioStation]>.Outcome {
+        await decadesPage.load { RadioStationData.buildDecadeStations(from: try await client.getDecades()) }
     }
 
     // MARK: - What this server can play

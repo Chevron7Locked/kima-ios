@@ -1,24 +1,9 @@
 import Foundation
 @testable import Kima
 
-// The audio-test isolation seam: tests that drive real audio in the shared
-// simulator host take their controller from here, so host-audio quiet is the default — the engine
-// retires its own host-facing observers (`detachHostObservers`) instead of each test reaching
-// into the plumbing by hand.
-
-extension PlaybackController {
-    /// A controller on the real `PlaybackEngine` whose host-audio noise is silenced: for the tests that need real
-    /// audio (FLAC, AIFF, the stall watchdog). A clip genuinely plays inside the shared test host, so the session
-    /// observers and the player's time-control KVO would move the engine's state mid-assertion if left attached.
-    /// A test that only needs the engine's state scripted takes `PlaybackController.scripted()` instead.
-    /// `orderSeed` seeds the shuffle, so a test's shuffled order has one exact answer (nil: the system's generator).
-    static func silent(orderSeed: UInt64? = nil) -> PlaybackController {
-        let engine = PlaybackEngine()
-        engine.detachHostObservers()
-        return PlaybackController(server: KimaServer(baseURL: URL(string: "http://test.local")!), engine: engine,
-                                  orderGenerator: SeededGenerator.forOrder(seed: orderSeed))
-    }
-}
+// Real-audio tests (FLAC, AIFF, the stall watchdog) drive a `PlaybackEngine` directly: they call its
+// `detachHostObservers()` so the host's audio session can't move the engine's state mid-assertion,
+// and load this clip. A test that only needs the engine's state scripted takes `PlaybackController.scripted()`.
 
 /// A valid 60-second silent WAV: loads and plays without failing inside the test window, and
 /// never reaches its end notification, so only the rule under test can stop it.

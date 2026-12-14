@@ -11,7 +11,7 @@ import Observation
 /// for is `loads`, `seeks`, `playCalls`...
 ///
 /// What it leaves to `PlaybackEngine`'s own tests: the player, the watchdog, FLAC seeks, interruptions and the item's
-/// KVO. A test of one of those stays on the real engine with `PlaybackController.silent()`.
+/// KVO. A test of one of those drives a real `PlaybackEngine` with `detachHostObservers()`.
 ///
 /// Where it is simpler than the real engine, on purpose: `ready()` lands the resume seek at once and goes straight
 /// to buffering or paused (the real engine keeps the seek pending until it lands, `finishResumeSeek`); `pause()`

@@ -8,7 +8,6 @@ import XCTest
 final class ScanServer: @unchecked Sendable {
     typealias Answer = (status: Int, body: String)
 
-    static let jobId = "7"
     static func running(_ progress: Double) -> Answer { (200, #"{"status":"active","progress":\#(progress)}"#) }
     static let completed: Answer = (200, #"{"status":"completed","progress":100}"#)
     static let failed: Answer = (200, #"{"status":"failed","progress":40}"#)

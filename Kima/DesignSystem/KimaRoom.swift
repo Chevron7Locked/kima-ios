@@ -64,7 +64,6 @@ extension View {
 private struct KimaCoverRoom: ViewModifier {
     let coverId: String?
 
-    @Environment(AppEnvironment.self) private var env
     @State private var palette: CoverArtPalette? = nil
     @State private var barTitle = KimaBarTitle()
 
@@ -80,9 +79,28 @@ private struct KimaCoverRoom: ViewModifier {
                 ToolbarItem(placement: .principal) { KimaBarTitleView(title: barTitle) }
             }
             .background { room.ground.ignoresSafeArea() }
-            .task(id: coverId) {
-                let landed = await CoverArtColor.palette(coverId: coverId, server: env.server)
-                withAnimation(.easeOut(duration: 0.4)) { palette = landed }
-            }
+            .kimaLoadsPalette(coverId: coverId, into: $palette)
+    }
+}
+
+extension View {
+    /// Loads the cover's palette into `palette` whenever `coverId` changes; the colour fades in when it lands.
+    /// The one place a page or card takes a cover's colours (`kimaCoverRoom` and `KimaFeatureCard` both use it).
+    func kimaLoadsPalette(coverId: String?, into palette: Binding<CoverArtPalette?>) -> some View {
+        modifier(KimaPaletteLoader(coverId: coverId, palette: palette))
+    }
+}
+
+private struct KimaPaletteLoader: ViewModifier {
+    let coverId: String?
+    @Binding var palette: CoverArtPalette?
+
+    @Environment(AppEnvironment.self) private var env
+
+    func body(content: Content) -> some View {
+        content.task(id: coverId) {
+            let landed = await CoverArtColor.palette(coverId: coverId, server: env.server)
+            withAnimation(.easeOut(duration: 0.4)) { palette = landed }
+        }
     }
 }

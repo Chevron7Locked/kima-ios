@@ -10,8 +10,8 @@ struct KimaTopInsetReader<Content: View>: View {
     }
 }
 
-/// A hero's cover art, heavily blurred and darkened, filling a page's hero backdrop (album, podcast); the page
-/// colour until the art has loaded. The caller loads the image.
+/// A cover's art, heavily blurred and darkened, filling a backdrop; the page colour until the art has loaded.
+/// The caller loads the image.
 struct KimaBlurredCoverBackdrop: View {
     let image: UIImage?
 
@@ -29,14 +29,13 @@ struct KimaBlurredCoverBackdrop: View {
     }
 }
 
-/// A cover-coloured hero backdrop (album, podcast): the cover blurred and darkened, the palette gradient over it
-/// at the page's opacities, and optionally the scrim for pale covers. Loads the art itself; the caller owns `palette`.
+/// A cover-coloured backdrop (the feature card's): the cover blurred and darkened with the palette gradient over it
+/// at the given opacities. Loads the art itself; the caller owns `palette`.
 struct KimaCoverColourBackdrop: View {
     let coverId: String?
     let palette: CoverArtPalette?
     let topOpacity: Double
     let midOpacity: Double
-    var scrim = false
 
     @Environment(AppEnvironment.self) private var env
     @State private var image: UIImage? = nil
@@ -45,7 +44,6 @@ struct KimaCoverColourBackdrop: View {
         ZStack {
             KimaBlurredCoverBackdrop(image: image)
             PaletteBackdropGradient(palette: palette, topOpacity: topOpacity, midOpacity: midOpacity, lowerOpacity: 0.90)
-            if scrim { KimaHeroScrim() }
         }
         .task(id: coverId) {
             guard let id = coverId,
@@ -54,18 +52,6 @@ struct KimaCoverColourBackdrop: View {
             }
             image = try? await ImageCache.shared.fetch(url: url)
         }
-    }
-}
-
-/// Dark-dominant scrim over a hero backdrop: keeps the bars and hero text legible when the cover is pale (a near-white
-/// sleeve or photo). Only the backdrop darkens; the art and text sit above it, and the palette tint still reads through.
-struct KimaHeroScrim: View {
-    var body: some View {
-        LinearGradient(
-            colors: [KimaColor.base.opacity(0.62), KimaColor.base.opacity(0.38), KimaColor.base.opacity(0.90)],
-            startPoint: .top,
-            endPoint: .bottom
-        )
     }
 }
 

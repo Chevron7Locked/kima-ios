@@ -22,7 +22,6 @@ struct KimaFeatureCard<Art: View>: View {
     let onPlay: () -> Void
     @ViewBuilder let art: () -> Art
 
-    @Environment(AppEnvironment.self) private var env
     @State private var palette: CoverArtPalette? = nil
 
     private static var artSide: CGFloat { 128 }
@@ -82,9 +81,6 @@ struct KimaFeatureCard<Art: View>: View {
         // element and kept the label it builds from its children ("album artwork, …"), so these never landed.
         .accessibilityLabel((spokenPrefix.map { "\($0): " } ?? "")
             + [title, byline, detail].compactMap { $0?.lowercased() }.filter { !$0.isEmpty }.joined(separator: ", "))
-        .task(id: coverId) {
-            let landed = await CoverArtColor.palette(coverId: coverId, server: env.server)
-            withAnimation(.easeOut(duration: 0.4)) { palette = landed }
-        }
+        .kimaLoadsPalette(coverId: coverId, into: $palette)
     }
 }

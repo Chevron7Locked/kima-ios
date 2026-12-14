@@ -18,11 +18,6 @@ final class PodcastDetailSupersededTests: StubHostTestCase {
 
     private typealias Answer = (status: Int, body: Data)
 
-    override func tearDown() {
-        HeldURLProtocol.reset()
-        super.tearDown()
-    }
-
     private func episode(_ id: String) -> String {
         #"{"id":"\#(id)","title":"\#(id)","duration":1,"publishedAt":"2026-01-01T00:00:00.000Z"}"#
     }

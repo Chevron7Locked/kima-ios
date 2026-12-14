@@ -15,8 +15,23 @@ final class ActiveDownloadsViewModel {
 
     var downloads: [DownloadJob] { activePage.value ?? [] }
     var failedAlbums: [FailedAlbum] { failedPage.value ?? [] }
-    var isLoading = false
-    var error: String?
+
+    /// Nothing is shown and a list is loading: the page's spinner.
+    var isLoading: Bool {
+        guard downloads.isEmpty, failedAlbums.isEmpty else { return false }
+        if case .loading = activePage.phase { return true }
+        if case .loading = failedPage.phase { return true }
+        return false
+    }
+
+    /// Nothing is shown and a list failed: its message, the active list's first. A list with rows shown keeps
+    /// them when a reload fails, so a failure never replaces rows.
+    var error: String? {
+        guard downloads.isEmpty, failedAlbums.isEmpty else { return nil }
+        if case .failed(let message) = activePage.phase { return message }
+        if case .failed(let message) = failedPage.phase { return message }
+        return nil
+    }
 
     /// IDs of jobs whose cancel button was tapped; drives per-row spinner.
     var cancellingIds: Set<String> = []
@@ -57,21 +72,11 @@ final class ActiveDownloadsViewModel {
     }
 
     private func fetch(client: KimaAPIClient, showSpinner: Bool) async {
-        if showSpinner { isLoading = true; error = nil }
-        defer { if showSpinner { isLoading = false } }
-
         // Run both requests concurrently, but reconcile each list independently — a
         // failure in one must NOT discard the other's results.
         async let activeOutcome = activePage.load { try await client.getActiveDownloads() }
         async let failedOutcome = failedPage.load { try await client.getFailedDownloads() }
-        let active = await activeOutcome
-        let failed = await failedOutcome
-
-        // A list that failed with nothing shown has the message; one that failed with rows shown keeps them.
-        var firstError: String?
-        if active == .failed, case .failed(let message) = activePage.phase { firstError = message }
-        if failed == .failed, firstError == nil, case .failed(let message) = failedPage.phase { firstError = message }
-        if showSpinner, let firstError { error = firstError }
+        _ = await (activeOutcome, failedOutcome)
     }
 
     // MARK: - Cancel actions

@@ -68,8 +68,8 @@ final class ActiveDownloadsCancelTests: XCTestCase {
         let task = Task { await vm.initialLoad(client: client) }
         task.cancel()
         await task.value
-        XCTAssertNil(vm.error, "leaving the screen mid-load shows its retry state")
-        XCTAssertFalse(vm.isLoading)
+        XCTAssertNil(vm.error, "leaving the screen mid-load shows no error")
+        XCTAssertTrue(vm.isLoading, "the page stays on its spinner until the next screen loads it again")
     }
 
     func testAFirstLoadThatFailsShowsTheError() async {

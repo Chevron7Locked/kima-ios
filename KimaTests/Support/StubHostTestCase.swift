@@ -3,7 +3,8 @@ import XCTest
 
 /// Base for a view-model test over `StubURLProtocol` on a host of its own. A subclass overrides `hostName`; the
 /// base serves the client pointed at that host, the paths requested through it (stray requests from earlier tests'
-/// cancelled tasks land on other hosts, so they cannot shift an assertion) and the reset in `tearDown`.
+/// cancelled tasks land on other hosts, so they cannot shift an assertion) and the reset in `tearDown`, of the
+/// stub record and of any request `HeldURLProtocol` parked.
 @MainActor
 class StubHostTestCase: XCTestCase {
 
@@ -20,6 +21,7 @@ class StubHostTestCase: XCTestCase {
 
     override func tearDown() {
         StubURLProtocol.reset()
+        HeldURLProtocol.reset()
         super.tearDown()
     }
 }
